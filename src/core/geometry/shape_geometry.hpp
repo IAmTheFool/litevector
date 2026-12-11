@@ -62,10 +62,14 @@ inline Path ellipsePath(const Bounds& b)
     const float hx = bezier::kCircleHandle * rx, hy = bezier::kCircleHandle * ry;
     Path p;
     p.closed = true;
-    p.anchors.push_back(Anchor{{c.x + rx, c.y}, {0, -hy}, {0, hy}, true});
-    p.anchors.push_back(Anchor{{c.x, c.y + ry}, {hx, 0}, {-hx, 0}, true});
-    p.anchors.push_back(Anchor{{c.x - rx, c.y}, {0, hy}, {0, -hy}, true});
-    p.anchors.push_back(Anchor{{c.x, c.y - ry}, {-hx, 0}, {hx, 0}, true});
+    // One allocation of the final size. Four push_backs make GCC 14 at -O3 report
+    // a false -Wstringop-overflow in the inlined vector growth.
+    p.anchors = {
+        Anchor{{c.x + rx, c.y}, {0, -hy}, {0, hy}, true},
+        Anchor{{c.x, c.y + ry}, {hx, 0}, {-hx, 0}, true},
+        Anchor{{c.x - rx, c.y}, {0, hy}, {0, -hy}, true},
+        Anchor{{c.x, c.y - ry}, {-hx, 0}, {hx, 0}, true},
+    };
     return p;
 }
 
