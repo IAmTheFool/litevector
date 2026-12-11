@@ -1,0 +1,8 @@
+/build/
+dist/
+.vs/
+.vscode/
+.cache/
+compile_commands.json
+plan.md
+tools/

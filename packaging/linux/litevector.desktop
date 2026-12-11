@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LiteVector
+Comment=Lightweight vector graphics editor
+Exec=litevector %f
+Icon=litevector
+Terminal=false
+Categories=Graphics;2DGraphics;VectorGraphics;
+MimeType=application/x-litevector;
+StartupWMClass=litevector

@@ -1,0 +1,30 @@
+# Testing
+
+```
+cmake --preset gcc-debug && cmake --build --preset gcc-debug
+ctest --preset gcc-debug              # or run build/debug/litevector_test directly
+ctest --preset gcc-debug -L tools     # one group, by tag
+```
+
+The tests are Catch2 cases, one `.inc` file per domain in `tests/cases/`, all included by `tests/litevectortests.cpp` (which also holds the shared helpers: `testRect`, `ToolRig`, `dragWith`, `clickWith`, `sameShapes`). They cover `core/`, `io/`, `workers/` and `state/`; nothing in them includes liteui, so no window is needed. The UI is covered by compiling against liteui and by [manual-tests.md](manual-tests.md).
+
+| File | Tags | What it checks |
+|---|---|---|
+| `geometry.inc` | `geometry` `bounds` `affine` `bezier` | point and box arithmetic; transform composition and the rotation direction; Bézier evaluation, flattening within tolerance, exact curve bounds |
+| `path.inc` | `path` | segment counts, handle offsets, flattening of open and closed paths, tight bounds, transforms (handles are vectors), inside tests, distance, marquee overlap |
+| `shapes.inc` | `shapes` | the rectangle, ellipse (true Bézier circle), line, polygon and star builders, the 45° snap, box construction |
+| `drawing.inc` | `drawing` `edit` `arrange` `group` `page` | ids, add/remove/clear and their undo, edit sessions (one step per drag, cancel, no-change), reordering, groups, page size, `setDocument`, snapshots, revisions |
+| `history.inc` | `history` `commands` | every command's `revert` undoes its `apply` exactly; the step limit; move-only ownership |
+| `selection.inc` | `selection` `anchors` | selecting by id, anchors, revisions, pruning |
+| `hit_test.inc` | `hit` | topmost shape, fill vs stroke hits, anchors, handles of selected anchors, marquee overlap |
+| `ops.inc` | `ops` `anchors` `clipboard` `align` | anchor editing, smooth/corner conversion, flip, rotate, group, close, delete anchors, arrange, copy/paste with groups, align |
+| `tools.inc` | `tools` `shape` | the registry, the shape tools and their modifiers, previews, cancel, style at press time |
+| `select_tools.inc` | `select` `direct` | click, Shift, marquee, move, scale, rotate, handle drags, one undo step per drag |
+| `pen_tool.inc` | `pen` | corner and smooth anchors, closing, finishing, the preview |
+| `style.inc` | `style` `styleedit` | defaults, slider maths, applying a style to the selection, gestures, syncing from the selection |
+| `litevector_file.inc` | `io` `litevector` | the exact bytes, round trips, strict reading (versions, counts, flags, truncation at every length), atomic saving |
+| `litevector_robust.inc` | `robust` | thousands of randomly damaged files never crash the reader and anything accepted round-trips |
+| `svg.inc` | `svg` | the document structure, strokes, fills, opacity, curves, order, export |
+| `app_state.inc`, `edit_commands.inc`, `state.inc`, `overlays.inc`, `file_jobs.inc` | `app` `edit` `state` `file_jobs` | tools and undo with the selection, the Edit and Object commands, dirty tracking, overlays, background file jobs |
+| `viewport.inc`, `view_geometry.inc`, `page.inc`, `hsv.inc`, `text_numbers.inc`, `workers.inc` | | the view, color maths, page presets, number text, the worker pool (inherited from LitePaint, unchanged) |
+| `layering.inc` | `layering` | include direction between layers, no liteui in `core/` `io/` `state/`, no file over 300 lines |

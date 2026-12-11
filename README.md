@@ -1,0 +1,121 @@
+# LiteVector
+
+A lightweight vector graphics editor in the spirit of Adobe Illustrator, written in C++23 on [LiteUI](third_party/liteui). It is the sibling of LitePaint and is built the same way: small, readable, header-only modules, and a test suite for everything that does not need a window.
+
+![LiteVector](docs/screenshot.png)
+
+- **Pen tool:** click for corner points, click and drag for smooth Bézier curves, click the first point to close, `Enter` to finish.
+- **Shape tools:** rectangle, ellipse, line, polygon and star. Shapes are real paths (an ellipse is four Bézier anchors), so everything you can do to a pen path you can do to them. `Shift` constrains, `Alt` draws from the center.
+- **Selection tool:** click, `Shift`-click, marquee, move, scale from eight handles (`Shift` proportional, `Alt` from the center) and rotate by dragging outside a corner (`Shift` for 15° steps).
+- **Direct Selection tool:** select and drag single anchors, pull Bézier handles (a smooth anchor keeps its handles in line, `Alt` breaks them), `Alt`-click an anchor to turn a corner smooth and back, `Delete` removes anchors.
+- **Appearance:** fill and stroke (with an Illustrator-style fill/stroke widget and "none"), stroke width, line cap, line join and opacity. The controls show, and change, the selected shapes.
+- **Object commands:** group and ungroup, four arrange commands (bring to front/forward, send backward/to back), six align commands, flip, rotate 90°, close path, copy, cut, paste, paste in place, duplicate, arrow-key nudging.
+- **Outline view** (`Ctrl+Shift+Y`), zoom about the pointer, pan, scrollbars.
+- **Undo and redo**, one step per gesture: a whole drag or color-picker drag is one step.
+- **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) and **export SVG**. Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.
+
+LiteVector is young: there are no layers, gradients, text, boolean operations or SVG/PNG import yet. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
+
+## Keys and mouse
+
+| | |
+|---|---|
+| `V` `A` `P` `R` `E` `L` `G` `S` `H` | selection, direct selection, pen, rectangle, ellipse, line, polygon, star, hand |
+| `Enter` | finish the path the Pen is drawing |
+| `[` / `]` | thinner / thicker stroke |
+| `X` / `Shift+X` | bring the fill or the stroke to the front / swap their colors |
+| `/` | none (no fill, or no stroke) |
+| `Arrow keys` / `Shift+Arrow` | nudge the selection by 1 / 10 |
+| `Delete` | delete the selection (the selected anchors, with the Direct Selection tool) |
+| `Ctrl+A` / `Ctrl+Shift+A` | select all / deselect |
+| `Ctrl+X` `Ctrl+C` `Ctrl+V` / `Ctrl+Shift+V` | cut, copy, paste / paste in place |
+| `Ctrl+D` | duplicate |
+| `Ctrl+G` / `Ctrl+Shift+G` | group / ungroup |
+| `Ctrl+]` `Ctrl+[` (add `Shift` for all the way) | bring forward / send backward |
+| `Ctrl+J` | close the selected open paths |
+| `Ctrl+N` `Ctrl+O` | new document, open |
+| `Ctrl+S` / `Ctrl+Shift+S` / `Ctrl+Shift+E` | save (asks only the first time) / save as / export SVG |
+| `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) | undo / redo |
+| `Ctrl+=` `Ctrl+-` `Ctrl+1` `Ctrl+0` | zoom in, zoom out, 100%, fit |
+| `Ctrl+Shift+Y` | outline view |
+| `Space` + drag | pan (while the canvas has focus; the hand tool always works) |
+| `Esc` | close the open popup or dialog |
+| Mouse wheel | zoom about the pointer |
+| Middle or right drag | pan |
+
+The plain-key shortcuts are ignored while a popup or dialog with a text field is open, so you can type a hex color without changing tools.
+
+## Building
+
+You need:
+
+- CMake 3.21 or newer and Ninja
+- a C++23 compiler: MSVC (Visual Studio 2022 or newer) on Windows, GCC 13 or newer on Linux
+- `git` and network access the first time, to fetch the Catch2 test framework (skip it with `-DLITEVECTOR_TESTS=OFF`)
+
+LiteUI is included in `third_party/liteui`; there is nothing else to install on Windows. On Linux the app targets Wayland and needs the development packages for Wayland, Cairo, Pango, EGL/GLES, xkbcommon, libpng and libjpeg:
+
+```
+sudo apt-get install ninja-build pkg-config libwayland-dev libcairo2-dev libpango1.0-dev \
+    libegl1-mesa-dev libgles2-mesa-dev libxkbcommon-dev libpng-dev libjpeg-dev
+```
+
+**Windows.** Open an *x64 Native Tools Command Prompt for VS* (the presets expect `cl.exe` on the `PATH`), then:
+
+```
+cmake --preset msvc-debug
+cmake --build --preset msvc-debug
+build\debug\litevector.exe
+```
+
+**Linux.**
+
+```
+cmake --preset gcc-debug
+cmake --build --preset gcc-debug
+./build/debug/litevector [file.litevector]
+```
+
+Use `msvc-release` or `gcc-release` for an optimized build. On Linux, `cpack --config build/release/CPackConfig.cmake -G DEB` after a release build makes a `.deb`.
+
+The Linux build has been compiled, tested and run here with GCC 13 (headless, under a Wayland compositor). The Windows build is inherited from LitePaint's build files (the same presets and installer script) and has **not** been built or run yet.
+
+## Tests
+
+The unit tests cover everything that does not need a window: the geometry, the document and its history, hit testing, the tools (driven with synthetic pointer events), the selection and style editing, the file format and SVG export, and the application state.
+
+```
+ctest --preset gcc-debug        (or msvc-debug)
+```
+
+Run one group by its tag, for example `ctest --preset gcc-debug -L tools`. Three more checks have presets or switches: `cmake --preset gcc-release-strict` (warnings as errors), `cmake --preset gcc-debug-asan` (the tests under AddressSanitizer and UBSan) and `-DLITEVECTOR_CLANG_TIDY=ON` (clang-tidy while building). They are described under "Checks" in [docs/architecture.md](docs/architecture.md). See [docs/testing.md](docs/testing.md) for the tags, and [docs/manual-tests.md](docs/manual-tests.md) for the checklist for what needs a window.
+
+## How the code is organized
+
+```
+src/core/    pure logic, no UI: geometry, paths, document, history, selection, tools, color, viewport
+src/io/      the .litevector format, SVG export
+src/state/   the application state: document, tools, style editing, edit commands, dialogs, status text
+src/app/     the App: wires the state, the root view and the window together
+src/ui/      everything that touches LiteUI: panels, widgets, popups, shortcuts
+tests/       Catch2 unit tests
+docs/        the documentation below
+```
+
+`core/`, `io/` and `state/` never include the UI library, which is what keeps them testable.
+
+## Documentation
+
+| | |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | how the code fits together and the rules that keep it that way |
+| [docs/headers.md](docs/headers.md) | one entry for every source file (generated by `tools/gen_headers.py`) |
+| [docs/testing.md](docs/testing.md) | running the tests, and what each group checks |
+| [docs/manual-tests.md](docs/manual-tests.md) | the by-hand checklist for the UI |
+| [docs/file-format.md](docs/file-format.md) | the `.litevector` format and the SVG export |
+| [docs/roadmap.md](docs/roadmap.md) | what is done and what comes next |
+| [docs/known-issues.md](docs/known-issues.md) | known gaps |
+
+## License
+
+MIT, see [LICENSE](LICENSE).

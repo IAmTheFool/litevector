@@ -1,0 +1,65 @@
+#pragma once
+#include <functional>
+#include <string>
+#include "liteui.hpp"
+#include "state/app_state.hpp"
+#include "state/status_text.hpp"
+#include "ui/widgets/bar.hpp"
+
+// The status bar at the bottom: the document line on the left (title, size, zoom,
+// shape count and selection), the pointer position in document units, and a hint
+// for the active tool on the right. All of it is read live from AppState, so
+// nothing is rebuilt.
+class InfoBar
+{
+public:
+    explicit InfoBar(AppState& state) : bar_(makeBar(28))
+    {
+        bar_.addChild(makeText([&state] { return statusText(state); }));
+        View spacer;
+        spacer.style.flexGrow = 1;
+        bar_.addChild(std::move(spacer));
+        // A fixed-width box, so the text on its right does not jitter while the
+        // numbers change length.
+        View cursor;
+        cursor.style.width = Size::pixel(120);
+        cursor.style.flexShrink = 0;
+        cursor.addChild(makeText([&state] { return cursorText(state); }));
+        bar_.addChild(std::move(cursor));
+        bar_.addChild(makeText([&state] { return hintFor(state.activeTool); }));
+    }
+    InfoBar(const InfoBar&) = delete;
+    InfoBar& operator=(const InfoBar&) = delete;
+
+    View& view() { return bar_; }
+
+    // One line of help for each tool: the gestures that are not obvious.
+    static std::string hintFor(ToolId id)
+    {
+        switch (id)
+        {
+        case ToolId::Select: return "drag: move   handles: scale   outside a corner: rotate   Shift/Alt: constrain";
+        case ToolId::DirectSelect: return "click an anchor, drag it or its handles   Alt+click: smooth / corner";
+        case ToolId::Pen: return "click: corner   drag: curve   click the first point to close   Enter: finish";
+        case ToolId::Rect:
+        case ToolId::Ellipse: return "drag   Shift: square / circle   Alt: from the center";
+        case ToolId::Line: return "drag   Shift: 45 degrees   Alt: from the middle";
+        case ToolId::Polygon:
+        case ToolId::Star: return "drag from the center   Shift: upright";
+        case ToolId::Hand: return "drag to move the view";
+        case ToolId::Count: break;
+        }
+        return "";
+    }
+
+private:
+    static Text makeText(std::function<std::string()> label)
+    {
+        Text t;
+        t.label = std::move(label);
+        t.fontSize = 13;
+        t.color = Color{200, 200, 200};
+        return t;
+    }
+    View bar_;
+};

@@ -1,0 +1,44 @@
+#pragma once
+#include <cmath>
+#include "core/geometry/point.hpp"
+
+// A 2D affine transform, in the layout SVG and canvas use:
+//   x' = a*x + c*y + e        y' = b*x + d*y + f
+// Applied to a point it moves it; applied to a vector (a handle offset) only the
+// linear part a, b, c, d counts, so a translation leaves handles alone.
+struct Affine
+{
+    float a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+
+    Point apply(Point p) const { return {a * p.x + c * p.y + e, b * p.x + d * p.y + f}; }
+    Point applyVector(Point v) const { return {a * v.x + c * v.y, b * v.x + d * v.y}; }
+
+    // The transform that does `first`, then this one.
+    Affine after(const Affine& first) const
+    {
+        return {a * first.a + c * first.b,
+                b * first.a + d * first.b,
+                a * first.c + c * first.d,
+                b * first.c + d * first.d,
+                a * first.e + c * first.f + e,
+                b * first.e + d * first.f + f};
+    }
+
+    friend constexpr bool operator==(const Affine&, const Affine&) = default;
+
+    static Affine translation(Point d) { return {1, 0, 0, 1, d.x, d.y}; }
+
+    // Scales by (sx, sy) about `origin`, which stays where it is. A negative
+    // factor mirrors.
+    static Affine scaling(Point origin, float sx, float sy)
+    {
+        return {sx, 0, 0, sy, origin.x - sx * origin.x, origin.y - sy * origin.y};
+    }
+
+    // Turns by `radians` about `origin` (clockwise on screen, y grows downward).
+    static Affine rotation(Point origin, float radians)
+    {
+        const float c = std::cos(radians), s = std::sin(radians);
+        return {c, s, -s, c, origin.x - c * origin.x + s * origin.y, origin.y - s * origin.x - c * origin.y};
+    }
+};

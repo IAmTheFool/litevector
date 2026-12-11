@@ -1,0 +1,104 @@
+# The .litevector file format
+
+Plain text, whitespace-separated, so a file can be read and diffed by hand.
+Written and read by `src/io/litevector_file.hpp` (the writer) and
+`src/io/litevector_read.hpp` (the reader).
+
+## Version 1 (`LITEVECTOR1`), the version written
+
+```
+LITEVECTOR1
+<width> <height>
+<shapeCount>
+<group> <closed> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <anchorCount>
+<x> <y> <inX> <inY> <outX> <outY> <smooth>
+<x> <y> <inX> <inY> <outX> <outY> <smooth>
+...
+```
+
+The last two kinds of line repeat: one shape header per shape, followed by one
+anchor line per anchor. Shapes are in drawing order, **bottom first**.
+
+| Field | Meaning | Range |
+|---|---|---|
+| `width`, `height` | page (artboard) size in document units | whole numbers, 1 to 8192 |
+| `shapeCount` | how many shapes follow | whole number; the file must hold exactly this many |
+| `group` | shapes with the same non-zero group are selected and moved together; `0` is "no group" | whole number, 0 or more |
+| `closed` | `1` if the path has a closing segment from its last anchor back to its first | `0` or `1` |
+| `hasFill`, `hasStroke` | `0` means "none": the following `r g b a` are written as `0 0 0 255` and ignored | `0` or `1` |
+| `r g b a` | color; `a` is the alpha of the color itself (the picker keeps it 255) | 0 to 255 (values outside are clamped on read) |
+| `strokeWidth` | stroke width in document units | finite number, 0 or more |
+| `cap` | line cap: `0` butt, `1` round, `2` square | `0`, `1` or `2`; anything else rejects the file |
+| `join` | line join: `0` miter, `1` round, `2` bevel | `0`, `1` or `2`; anything else rejects the file |
+| `opacity` | multiplies the alpha of the fill and the stroke | 0 to 1 (clamped on read) |
+| `anchorCount` | anchors in this path | whole number |
+| `x y` | the anchor's position in document units (not scaled by zoom) | finite numbers |
+| `inX inY`, `outX outY` | the two Bézier handles as **offsets from the anchor**; `0 0` means "no handle" | finite numbers |
+| `smooth` | `1`: the handles are kept on one line (dragging one turns the other); `0`: a corner | `0` or `1` |
+
+A path is a list of anchors joined by cubic Bézier segments: segment *i* runs
+from anchor *i* to anchor *i + 1* with control points `pos + out` and
+`next.pos + next.in`. A segment whose control points sit on its ends is a
+straight line. A rectangle is four corner anchors, an ellipse four smooth ones, a
+line two. Anchors are stored as offsets so moving an anchor never has to touch its
+handles.
+
+Example, a 640 x 480 page with one rectangle (fill `#010203`, no stroke, 1.5 wide,
+round cap, bevel join, 50% opacity):
+
+```
+LITEVECTOR1
+640 480
+1
+0 1 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 4
+0 0 0 0 0 0 0
+10 0 0 0 0 0 0
+10 5 0 0 0 0 0
+0 5 0 0 0 0 0
+```
+
+(The stroke is "none", so its color is written as `0 0 0 255` and the width,
+cap and join are kept only so a stroke added later starts from them.)
+
+## Reading
+
+The reader is strict. A file is either refused, with the open document untouched,
+or read into a drawing that writes and reads back unchanged.
+
+* The first word must be `LITEVECTOR` and a number written plainly (no sign, no
+  leading zero) that is a version this build knows.
+* The file must be exactly what its counts say: it may not stop inside a number,
+  and nothing but whitespace may follow the last anchor.
+* A value this version does not know (a flag other than 0 or 1, a cap or join
+  other than 0 to 2, a negative width or group) rejects the file rather than being
+  guessed at. Out-of-range colors and opacities are clamped.
+* Numbers are read with `std::from_chars`, never the stream's locale, so a file
+  reads the same on every machine; `nan` and `inf` are refused.
+* Counts are not trusted for memory: a file that claims billions of shapes fails
+  when the data runs out, not by allocating first.
+
+Shape ids are not stored: they are assigned 1, 2, 3 ... in order when the file is
+read, because they only need to be unique inside one document.
+
+## Writing
+
+Numbers are written in the shortest form that reads back as exactly the same
+float, the same way on every machine. A save writes `<path>.tmp` and renames it
+over the target, so a failed or interrupted save never leaves a half-written file
+where the old one was.
+
+## Changing the format
+
+Raise `kCurrentVersion` (the next change writes `LITEVECTOR2`), keep reading every
+older version, add a "which version has what" function so the reader asks "does
+this version have X?" and never "is this the current version", and update this file
+and its golden test (`tests/cases/litevector_file.inc`) in the same change.
+
+## SVG export
+
+File > Export SVG writes the page as the `viewBox` and one `<path>` per shape, in
+drawing order. Colors are `#rrggbb` with separate `fill-opacity` and
+`stroke-opacity` (the shape's opacity times the color's alpha), which is how the
+canvas paints them. Curved segments are `C`, straight ones `L`, closed paths end in
+`Z`. Shapes outside the page are written; the viewBox crops them. Groups are not
+written. SVG is an export only: there is no SVG import yet.

@@ -1,0 +1,113 @@
+#pragma once
+#include <cmath>
+#include "liteui.hpp"
+#include "core/document/drawing.hpp"
+#include "core/viewport/viewport.hpp"
+#include "ui/color_convert.hpp"
+#include "ui/panels/canvas_overlay.hpp"
+#include "ui/panels/page_geometry.hpp"
+#include "ui/panels/shape_paint.hpp"
+
+// Drawing code for the canvas panel: everything that calls CanvasContext.
+static_assert(kScrollbarSize == kScrollbarThickness,
+              "core/viewport/viewport.hpp must use liteui's scrollbar thickness");
+
+// Drawn over everything while a file is dragged over the canvas.
+inline void drawDropOverlay(CanvasContext& ctx)
+{
+    const float w = ctx.width(), h = ctx.height();
+    ctx.setFillColor(Color{0, 110, 200, 60});
+    ctx.fillRect(0, 0, w, h);
+    ctx.setStrokeColor(Color{60, 160, 255});
+    ctx.setLineWidth(4);
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+    ctx.setFillColor(Color{255, 255, 255});
+    ctx.setFont("", 18);
+    ctx.setTextAlign(TextAlign::Center);
+    ctx.setTextBaseline(TextBaseline::Middle);
+    ctx.fillText("Drop to open", w / 2, h / 2);
+}
+
+inline void drawScrollbars(CanvasContext& ctx, const Viewport& vp, const ViewGeometry& g)
+{
+    const float w = ctx.width(), h = ctx.height();
+    const float bar = kScrollbarSize;
+    const Color track{45, 45, 48}, thumb{110, 110, 115};
+    if (g.vbar)
+    {
+        ctx.setFillColor(track);
+        ctx.fillRect(w - bar, 0, bar, g.availH);
+        const Thumb t = vp.verticalThumb(g);
+        ctx.setFillColor(thumb);
+        ctx.beginPath();
+        ctx.roundRect(w - bar + 2, t.pos + 1, bar - 4, t.len - 2, 3);
+        ctx.fill();
+    }
+    if (g.hbar)
+    {
+        ctx.setFillColor(track);
+        ctx.fillRect(0, h - bar, g.availW, bar);
+        const Thumb t = vp.horizontalThumb(g);
+        ctx.setFillColor(thumb);
+        ctx.beginPath();
+        ctx.roundRect(t.pos + 1, h - bar + 2, t.len - 2, bar - 4, 3);
+        ctx.fill();
+    }
+    if (g.vbar && g.hbar) // the corner where the two bars meet
+    {
+        ctx.setFillColor(track);
+        ctx.fillRect(w - bar, h - bar, bar, bar);
+    }
+}
+
+// Everything the canvas shows besides the picture and the view.
+struct CanvasExtras
+{
+    const Selection& selection;
+    ToolId tool;
+    const ToolOverlay& toolOverlay;
+    bool outlineMode;
+    bool dropHover;
+};
+
+// Backdrop, page, shapes (bottom first, also outside the page: it is a pasteboard),
+// the selection and tool overlays, scrollbars.
+inline void paintCanvas(CanvasContext& ctx, const Viewport& vp, const Drawing& drawing, const CanvasExtras& x)
+{
+    const float w = ctx.width(), h = ctx.height();
+    ctx.setFillColor(Color{30, 30, 30});
+    ctx.fillRect(0, 0, w, h);
+
+    const PageGeometry pg = pageGeometry(vp, drawing);
+    const ViewGeometry& g = pg.view;
+    const float k = pg.k, ox = pg.ox, oy = pg.oy, pw = pg.pw, ph = pg.ph;
+
+    // Everything is clipped to the visible area, so the page never draws over
+    // the scrollbars.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, g.availW, g.availH);
+    ctx.clip();
+
+    ctx.setFillColor(Color{0, 0, 0, 90}); // drop shadow
+    ctx.fillRect(ox + 3, oy + 3, pw, ph);
+    ctx.setFillColor(toColor(kPageColor));
+    ctx.fillRect(ox, oy, pw, ph);
+    ctx.setStrokeColor(Color{90, 90, 95});
+    ctx.setLineWidth(1);
+    ctx.strokeRect(ox, oy, pw, ph);
+
+    ctx.save(); // shapes, in document units
+    ctx.translate(ox, oy);
+    ctx.scale(k, k);
+    for (const Shape& s : drawing.shapes())
+        drawShape(ctx, s, x.outlineMode, 1.0f / k);
+    ctx.restore();
+
+    paintOverlays(ctx, pg, drawing, x.selection, x.tool, x.toolOverlay, x.outlineMode);
+    ctx.restore();
+
+    drawScrollbars(ctx, vp, g);
+    if (x.dropHover)
+        drawDropOverlay(ctx);
+}

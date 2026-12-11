@@ -1,0 +1,49 @@
+#pragma once
+#include <cstddef>
+#include <vector>
+#include "core/geometry/bezier.hpp"
+#include "core/geometry/point.hpp"
+
+// One anchor point of a path. `in` and `out` are the two Bézier handles as
+// OFFSETS from `pos` (not positions), so moving an anchor moves its handles with
+// it and a corner without handles is just two zero offsets.
+//   smooth  the handles are kept on one line: dragging one turns the other.
+//           A corner's handles move on their own.
+struct Anchor
+{
+    Point pos;
+    Point in;  // offset of the handle toward the previous anchor
+    Point out; // offset of the handle toward the next anchor
+    bool smooth = false;
+
+    friend constexpr bool operator==(const Anchor&, const Anchor&) = default;
+};
+
+// An ordered list of anchors, joined by cubic segments. A closed path also has
+// a segment from the last anchor back to the first. This is the only geometry
+// the document knows: a rectangle is four corner anchors, an ellipse four
+// smooth ones, a line two.
+struct Path
+{
+    std::vector<Anchor> anchors;
+    bool closed = false;
+
+    friend constexpr bool operator==(const Path&, const Path&) = default;
+
+    // 0 for fewer than two anchors, otherwise one per gap (one more if closed).
+    std::size_t segmentCount() const
+    {
+        const std::size_t n = anchors.size();
+        if (n < 2)
+            return 0;
+        return closed ? n : n - 1;
+    }
+
+    // Segment i runs from anchor i to anchor i + 1 (wrapping, for the closing one).
+    Cubic segment(std::size_t i) const
+    {
+        const Anchor& a = anchors[i];
+        const Anchor& b = anchors[(i + 1) % anchors.size()];
+        return Cubic{a.pos, a.pos + a.out, b.pos + b.in, b.pos};
+    }
+};

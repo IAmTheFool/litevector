@@ -1,0 +1,103 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <vector>
+#include "core/geometry/bounds.hpp"
+#include "core/geometry/point.hpp"
+
+// One cubic Bézier segment: p0 and p3 are the ends, p1 and p2 the control points.
+struct Cubic
+{
+    Point p0, p1, p2, p3;
+
+    Point at(float t) const
+    {
+        const float u = 1 - t;
+        return p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t);
+    }
+
+    bool isStraight() const { return p1 == p0 && p2 == p3; }
+};
+
+namespace bezier
+{
+// The k that makes four cubic arcs a close fit to a circle (the usual
+// 4/3 * tan(pi/8)): a quarter circle of radius r has handles of length k * r.
+inline constexpr float kCircleHandle = 0.5522847498f;
+
+// Appends points along the segment, after p0 (the caller has p0 already), until
+// every piece is within `tolerance` of straight. Recursion is capped, so a
+// non-finite input cannot run away.
+inline void flattenInto(const Cubic& c, float tolerance, std::vector<Point>& out, int depth = 0)
+{
+    // Flatness: how far the control points are from the chord, an upper bound
+    // on how far the curve is from it.
+    const Point chord = c.p3 - c.p0;
+    const float len = length(chord);
+    auto offChord = [&](Point p)
+    {
+        const Point v = p - c.p0;
+        if (len < 1e-6f)
+            return length(v);
+        return std::fabs(v.x * chord.y - v.y * chord.x) / len;
+    };
+    const float flat = std::max(offChord(c.p1), offChord(c.p2));
+    if (depth >= 16 || !(flat > tolerance))
+    {
+        out.push_back(c.p3);
+        return;
+    }
+    const Point p01 = lerp(c.p0, c.p1, 0.5f), p12 = lerp(c.p1, c.p2, 0.5f), p23 = lerp(c.p2, c.p3, 0.5f);
+    const Point p012 = lerp(p01, p12, 0.5f), p123 = lerp(p12, p23, 0.5f);
+    const Point mid = lerp(p012, p123, 0.5f);
+    flattenInto(Cubic{c.p0, p01, p012, mid}, tolerance, out, depth + 1);
+    flattenInto(Cubic{mid, p123, p23, c.p3}, tolerance, out, depth + 1);
+}
+
+// The exact box of the curve: the end points plus the extremes, which are where
+// the derivative is zero on an axis (a quadratic in t, solved per axis).
+inline Bounds bounds(const Cubic& c)
+{
+    Bounds b = Bounds::fromCorners(c.p0, c.p3);
+    auto extremes = [&](float a0, float a1, float a2, float a3)
+    {
+        // d/dt of the cubic, as A t^2 + B t + C.
+        const float A = -a0 + 3 * a1 - 3 * a2 + a3, B = 2 * (a0 - 2 * a1 + a2), C = a1 - a0;
+        float ts[2];
+        int n = 0;
+        if (std::fabs(A) < 1e-9f)
+        {
+            if (std::fabs(B) > 1e-9f)
+                ts[n++] = -C / B;
+        }
+        else
+        {
+            const float disc = B * B - 4 * A * C;
+            if (disc >= 0)
+            {
+                const float s = std::sqrt(disc);
+                ts[n++] = (-B + s) / (2 * A);
+                ts[n++] = (-B - s) / (2 * A);
+            }
+        }
+        for (int i = 0; i < n; ++i)
+            if (ts[i] > 0.0f && ts[i] < 1.0f)
+            {
+                const Point p = c.at(ts[i]);
+                b = b.united(Bounds{p.x, p.y, p.x, p.y});
+            }
+    };
+    extremes(c.p0.x, c.p1.x, c.p2.x, c.p3.x);
+    extremes(c.p0.y, c.p1.y, c.p2.y, c.p3.y);
+    return b;
+}
+
+// The shortest distance from `p` to the segment a-b.
+inline float distanceToSegment(Point p, Point a, Point b)
+{
+    const Point ab = b - a;
+    const float len2 = dot(ab, ab);
+    const float t = len2 < 1e-12f ? 0.0f : std::clamp(dot(p - a, ab) / len2, 0.0f, 1.0f);
+    return distance(p, a + ab * t);
+}
+} // namespace bezier

@@ -1,0 +1,195 @@
+// Tests cover core/, workers/, io/ and state/ only: none of them include
+// liteui.hpp, so no window is needed. One .inc file per domain in cases/.
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <locale>
+#include <map>
+#include <memory>
+#include <optional>
+#include <random>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <type_traits>
+#include <typeinfo>
+#include <vector>
+
+#include "core/document/commands.hpp"
+#include "core/document/drawing.hpp"
+#include "core/document/drawing_types.hpp"
+#include "core/document/hit_test.hpp"
+#include "core/document/history.hpp"
+#include "core/document/page.hpp"
+#include "core/document/page_size.hpp"
+#include "core/document/path.hpp"
+#include "core/document/path_geometry.hpp"
+#include "core/document/selection.hpp"
+#include "core/document/shape.hpp"
+#include "core/geometry/affine.hpp"
+#include "core/geometry/bezier.hpp"
+#include "core/geometry/bounds.hpp"
+#include "core/geometry/point.hpp"
+#include "core/geometry/shape_geometry.hpp"
+#include "core/ops/align_ops.hpp"
+#include "core/ops/anchor_ops.hpp"
+#include "core/ops/clipboard_ops.hpp"
+#include "core/ops/selection_ops.hpp"
+#include "core/style/style_defaults.hpp"
+#include "core/tools/box_tools.hpp"
+#include "core/tools/direct_select_tool.hpp"
+#include "core/tools/hand_tool.hpp"
+#include "core/tools/pen_tool.hpp"
+#include "core/tools/select_handles.hpp"
+#include "core/tools/select_tool.hpp"
+#include "core/tools/shape_tool.hpp"
+#include "core/tools/tool.hpp"
+#include "core/tools/tool_registry.hpp"
+#include "core/tools/tool_set.hpp"
+#include "core/color/color_picker.hpp"
+#include "core/color/hsv.hpp"
+#include "core/color/recent_colors.hpp"
+#include "core/notice/notice.hpp"
+#include "core/viewport/view_geometry.hpp"
+#include "core/viewport/viewport.hpp"
+#include "io/file_name.hpp"
+#include "io/litevector_file.hpp"
+#include "io/litevector_read.hpp"
+#include "io/svg_export.hpp"
+#include "io/text_numbers.hpp"
+#include "workers/worker_pool.hpp"
+#include "state/app_state.hpp"
+#include "state/background_state.hpp"
+#include "state/document_session.hpp"
+#include "state/edit_commands.hpp"
+#include "state/file_jobs.hpp"
+#include "state/overlays.hpp"
+#include "state/pending_action.hpp"
+#include "state/status_text.hpp"
+#include "state/style_editing.hpp"
+#include "state/tool_state.hpp"
+#include "state/ui_state.hpp"
+
+namespace
+{
+bool near(float a, float b, float eps = 0.01f) { return std::fabs(a - b) <= eps; }
+
+// The value of an optional that a test expects to hold one. An empty one fails the
+// test (Catch2 reports the exception) instead of being dereferenced; clang-tidy
+// cannot see that a REQUIRE(x.has_value()) guards the access after it.
+template <class T>
+const T& must(const std::optional<T>& o)
+{
+    if (!o)
+        throw std::logic_error("expected a value, got an empty optional");
+    return *o;
+}
+// A temporary is returned by value, so the result never refers to it after the statement.
+template <class T>
+T must(std::optional<T>&& o)
+{
+    if (!o)
+        throw std::logic_error("expected a value, got an empty optional");
+    return std::move(*o);
+}
+
+// A closed rectangle shape in the default style.
+Shape testRect(float x0, float y0, float x1, float y1)
+{
+    Shape s;
+    s.path = shape::rectPath(Bounds{x0, y0, x1, y1});
+    return s;
+}
+
+// Everything a tool needs, owned in one place. Zoom 1: a screen unit is a document unit.
+struct ToolRig
+{
+    Drawing drawing;
+    Selection selection;
+    ShapeStyle style;
+    float px = 1.0f;
+    ToolContext ctx() { return ToolContext{drawing, selection, style, px}; }
+};
+
+PointerInfo withMods(bool shift = false, bool alt = false)
+{
+    PointerInfo info;
+    info.mods.shift = shift;
+    info.mods.alt = alt;
+    return info;
+}
+
+// A whole press-drag-release with a tool.
+void dragWith(Tool& tool, ToolRig& rig, Point from, Point to, PointerInfo info = {})
+{
+    ToolContext c = rig.ctx();
+    tool.pointerDown(c, from, info);
+    tool.pointerMove(c, to, info);
+    tool.pointerUp(c, to, info);
+}
+
+// A press and release in place.
+void clickWith(Tool& tool, ToolRig& rig, Point at, PointerInfo info = {})
+{
+    ToolContext c = rig.ctx();
+    tool.pointerDown(c, at, info);
+    tool.pointerUp(c, at, info);
+}
+
+// A path in the temp directory for a test file.
+std::string tempLitevector(const char* name)
+{
+    return (std::filesystem::temp_directory_path() / name).string();
+}
+
+// The shapes' paths and looks, without the ids (which a reload gives anew).
+bool sameShapes(const std::vector<Shape>& a, const std::vector<Shape>& b)
+{
+    if (a.size() != b.size())
+        return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (!(a[i].path == b[i].path) || !(a[i].style == b[i].style) || a[i].group != b[i].group)
+            return false;
+    return true;
+}
+} // namespace
+
+#include "cases/geometry.inc"
+#include "cases/path.inc"
+#include "cases/shapes.inc"
+#include "cases/drawing.inc"
+#include "cases/history.inc"
+#include "cases/selection.inc"
+#include "cases/hit_test.inc"
+#include "cases/ops.inc"
+#include "cases/tools.inc"
+#include "cases/select_tools.inc"
+#include "cases/pen_tool.inc"
+#include "cases/style.inc"
+#include "cases/litevector_file.inc"
+#include "cases/litevector_robust.inc"
+#include "cases/svg.inc"
+#include "cases/app_state.inc"
+#include "cases/edit_commands.inc"
+#include "cases/state.inc"
+#include "cases/overlays.inc"
+#include "cases/viewport.inc"
+#include "cases/view_geometry.inc"
+#include "cases/text_numbers.inc"
+#include "cases/page.inc"
+#include "cases/hsv.inc"
+#include "cases/layering.inc"
+#include "cases/workers.inc"
+#include "cases/file_jobs.inc"

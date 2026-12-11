@@ -1,0 +1,56 @@
+#pragma once
+#include "core/ops/align_ops.hpp"
+#include "core/ops/clipboard_ops.hpp"
+#include "core/ops/selection_ops.hpp"
+#include "state/app_state.hpp"
+#include "state/style_editing.hpp"
+
+// The Edit and Object menu commands as functions of the state, so the menus, the
+// shortcuts and the tests all run the same code. Each command is one undo step
+// (or none, when it has nothing to do). `can...` say whether a command has
+// anything to work on; the menus use them for the grey look and to guard the key.
+namespace editcmd
+{
+inline bool hasSelection(const AppState& s) { return !s.selection.empty(); }
+inline bool canGroup(const AppState& s) { return s.selection.count() >= 2; }
+inline bool canPaste(const AppState& s) { return !s.clipboard.empty(); }
+inline bool canDelete(const AppState& s) { return hasSelection(s); }
+
+inline void selectAll(AppState& s) { selops::selectAll(s.drawing, s.selection); }
+inline void deselect(AppState& s) { s.selection.clear(); }
+
+// Delete: the selected anchors when the Direct Selection tool has some selected,
+// otherwise the selected shapes.
+inline void deleteSelection(AppState& s)
+{
+    if (s.activeTool == ToolId::DirectSelect && !s.selection.anchors().empty())
+        selops::deleteAnchors(s.drawing, s.selection);
+    else
+        selops::deleteShapes(s.drawing, s.selection);
+}
+
+inline void copy(AppState& s)
+{
+    if (hasSelection(s))
+        s.clipboard = clipops::copy(s.drawing, s.selection);
+}
+inline void cut(AppState& s)
+{
+    copy(s);
+    selops::deleteShapes(s.drawing, s.selection);
+}
+inline void paste(AppState& s) { clipops::paste(s.drawing, s.selection, s.clipboard.shapes, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
+inline void pasteInPlace(AppState& s) { clipops::paste(s.drawing, s.selection, s.clipboard.shapes, Point{}); }
+inline void duplicate(AppState& s) { clipops::duplicate(s.drawing, s.selection, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
+
+// The arrow keys: moves the selection by (dx, dy) document units.
+inline void nudge(AppState& s, float dx, float dy) { selops::transform(s.drawing, s.selection, Affine::translation(Point{dx, dy})); }
+
+inline void arrange(AppState& s, ZMove m) { selops::arrange(s.drawing, s.selection, m); }
+inline void group(AppState& s) { selops::group(s.drawing, s.selection); }
+inline void ungroup(AppState& s) { selops::ungroup(s.drawing, s.selection); }
+inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a); }
+inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }
+inline void rotate90(AppState& s, bool clockwise) { selops::rotate90(s.drawing, s.selection, clockwise); }
+inline void closePaths(AppState& s) { selops::closePaths(s.drawing, s.selection); }
+} // namespace editcmd

@@ -1,0 +1,266 @@
+#pragma once
+#include <memory>
+#include <string>
+#include "liteui.hpp"
+#include "ui/damage_poller.hpp"
+#include "state/app_state.hpp"
+#include "core/color/color_picker.hpp"
+#include "state/style_editing.hpp"
+#include "ui/color_convert.hpp"
+#include "ui/widgets/color_picker_paint.hpp"
+#include "ui/widgets/recent_colors_row.hpp"
+
+// The color picker, shown as a popup over everything else: a full-window
+// Position::Absolute layer (zIndex above the rest) that swallows pointer events
+// and closes the popup when the click lands outside the panel, with the panel
+// on top of it. Hidden through Style::display, so it costs nothing while closed.
+//
+// zIndex in liteui is GLOBAL, not per parent: every absolute view in the tree is
+// one layer in a single list, sorted by zIndex, for painting and for hit
+// testing alike. So the panel (an absolute view inside the overlay) needs a
+// HIGHER zIndex than the overlay, or the overlay would sit on top of it and
+// swallow every press meant for the panel.
+//
+//   saturation/value square, hue bar, hex field, the colors drawn with recently
+//
+// The picked color goes to the target square (fill or stroke) through
+// styleedit::setTargetColor, so it changes the selection too; a drag in the square
+// or the hue bar is one gesture, hence ONE undo step. The HSV the picker needs on
+// top of that (a gray has no hue) lives in core's ColorPicker.
+// Pinned in memory: the callbacks capture `this`.
+class ColorPopup
+{
+public:
+    ColorPopup(AppState& state, DamagePoller& damage) : state_(state), damage_(damage)
+    {
+        picker_.follow(curColor());
+
+        overlay_.style.position = Position::Absolute;
+        overlay_.style.left = 0.0f;
+        overlay_.style.top = 0.0f;
+        overlay_.style.right = 0.0f;
+        overlay_.style.bottom = 0.0f;
+        overlay_.style.zIndex = kOverlayZ;
+        overlay_.style.display = [this] { return state_.overlays().isOpen(Overlay::ColorPicker) ? Display::Flex : Display::None; };
+        // A press outside the panel closes it, and nothing underneath (the
+        // canvas, the toolbars) sees that press or the wheel.
+        overlay_.onPointerDown = [this](PointerEvent& e)
+        {
+            state_.closeOverlay(Overlay::ColorPicker);
+            e.stopPropagation();
+        };
+        overlay_.onWheel = [](WheelEvent& e) { e.stopPropagation(); };
+
+        View panel;
+        panel.style.position = Position::Absolute;
+        panel.style.left = kPanelLeft;
+        panel.style.top = kPanelTop;
+        panel.style.zIndex = kOverlayZ + 1; // above the overlay: see the note at the top
+        panel.style.width = Size::pixel(kSquareW + 2 * kPad);
+        panel.style.direction = FlexDirection::Column;
+        panel.style.gap = 8;
+        panel.style.padding = EdgeInsets{kPad, kPad, kPad, kPad};
+        panel.style.backgroundColor = Color{45, 45, 48, 255};
+        panel.style.borderRadius = 8.0f;
+        panel.style.borderWidth = 1.0f;
+        panel.style.borderColor = Color{100, 100, 105, 255};
+        // Presses and wheel turns on the panel's own padding must not reach the
+        // backdrop behind it.
+        panel.onPointerDown = [](PointerEvent& e) { e.stopPropagation(); };
+        panel.onWheel = [](WheelEvent& e) { e.stopPropagation(); };
+
+        panel.addChild(makeSquare());
+        panel.addChild(makeHueBar());
+        panel.addChild(makeHexRow());
+        panel.addChild(makeRecentColorsRow(
+            state_.recentColors,
+            [this](const Rgba8& picked)
+            {
+                applyColor(picked);
+                setHexText();
+            }));
+        overlay_.addChild(std::move(panel));
+    }
+    ColorPopup(const ColorPopup&) = delete;
+    ColorPopup& operator=(const ColorPopup&) = delete;
+
+    View& view() { return overlay_; }
+
+private:
+    // Under the first toolbar, at the left edge where the fill/stroke widget is.
+    static constexpr int kOverlayZ = 100;
+    static constexpr float kPanelLeft = 12, kPanelTop = 56, kPad = 10;
+    static constexpr float kSquareW = 200, kSquareH = 150, kHueH = 16;
+
+    // The color of the target square; black while it is "none".
+    Rgba8 curColor() const { return state_.targetColor().value_or(Rgba8{0, 0, 0, 255}); }
+
+    // The color the picker shows now, applied to the target (alpha stays as it was).
+    void applyPickerToTarget()
+    {
+        Rgba8 c = picker_.color();
+        c.a = curColor().a;
+        styleedit::setTargetColor(state_, state_, c);
+        setHexText();
+    }
+
+    void applyColor(const Rgba8& c)
+    {
+        picker_.follow(c);
+        Rgba8 n = c;
+        n.a = curColor().a;
+        styleedit::setTargetColor(state_, state_, n);
+    }
+
+    // A drag in the square or the hue bar is one undo step.
+    void beginDrag(bool& flag)
+    {
+        flag = true;
+        styleedit::beginGesture(state_);
+    }
+    void endDrag(bool& flag)
+    {
+        if (!flag)
+            return;
+        flag = false;
+        styleedit::endGesture(state_);
+        styleedit::rememberTargetColor(state_);
+    }
+
+    void setHexText()
+    {
+        hexState_->text = toHex(curColor());
+        hexState_->cursor = hexState_->text.size();
+        hexState_->dirty = true;
+    }
+
+    // Called every frame by the canvases' damage watches: follows color changes made elsewhere, and repaints after a reopen.
+    bool refresh(unsigned& lastPickerRev, unsigned& lastOpening)
+    {
+        picker_.follow(curColor());
+        if (hexState_ && !hexState_->focused && hexState_->text != toHex(curColor()))
+            setHexText();
+        const bool dirty = lastPickerRev != picker_.revision() || lastOpening != state_.overlays().openings(Overlay::ColorPicker);
+        lastPickerRev = picker_.revision();
+        lastOpening = state_.overlays().openings(Overlay::ColorPicker);
+        return dirty;
+    }
+
+    // ---- saturation / value square ----
+    View makeSquare()
+    {
+        View v;
+        v.isCanvas = true;
+        v.style.width = Size::pixel(kSquareW);
+        v.style.height = Size::pixel(kSquareH);
+        v.style.flexShrink = 0;
+        v.style.cursor = Cursor::Crosshair;
+        v.onPaint = [this](CanvasContext& ctx) { paintColorSquare(ctx, picker_.hsv()); };
+        v.canvasDamage = damage_.watch([this] { return refresh(squareRev_, squareOpening_); });
+        auto pick = [this](const PointerEvent& e)
+        {
+            picker_.pickSquare(e.x, e.y, kSquareW, kSquareH);
+            applyPickerToTarget();
+        };
+        v.onPointerDown = [this, pick](PointerEvent& e)
+        {
+            if (draggingSquare_)
+                return;
+            beginDrag(draggingSquare_);
+            pick(e);
+            e.stopPropagation();
+        };
+        v.onPointerMove = [this, pick](PointerEvent& e)
+        {
+            if (draggingSquare_ && e.held(MouseButton::Left))
+                pick(e);
+        };
+        v.onPointerUp = [this](PointerEvent&) { endDrag(draggingSquare_); };
+        v.onPointerCancel = [this](PointerEvent&) { endDrag(draggingSquare_); };
+        return v;
+    }
+
+    // ---- hue bar ----
+    View makeHueBar()
+    {
+        View v;
+        v.isCanvas = true;
+        v.style.width = Size::pixel(kSquareW);
+        v.style.height = Size::pixel(kHueH);
+        v.style.flexShrink = 0;
+        v.style.cursor = Cursor::Crosshair;
+        v.onPaint = [this](CanvasContext& ctx) { paintHueBar(ctx, picker_.hsv()); };
+        v.canvasDamage = damage_.watch([this] { return refresh(hueRev_, hueOpening_); });
+        auto pick = [this](const PointerEvent& e)
+        {
+            picker_.pickHue(e.x, kSquareW);
+            applyPickerToTarget();
+        };
+        v.onPointerDown = [this, pick](PointerEvent& e)
+        {
+            if (draggingHue_)
+                return;
+            beginDrag(draggingHue_);
+            pick(e);
+            e.stopPropagation();
+        };
+        v.onPointerMove = [this, pick](PointerEvent& e)
+        {
+            if (draggingHue_ && e.held(MouseButton::Left))
+                pick(e);
+        };
+        v.onPointerUp = [this](PointerEvent&) { endDrag(draggingHue_); };
+        v.onPointerCancel = [this](PointerEvent&) { endDrag(draggingHue_); };
+        return v;
+    }
+
+    // ---- preview swatch and hex field ----
+    View makeHexRow()
+    {
+        View row;
+        row.style.direction = FlexDirection::Row;
+        row.style.alignItems = Align::Center;
+        row.style.gap = 8;
+
+        View preview;
+        preview.style.width = Size::pixel(26);
+        preview.style.height = Size::pixel(26);
+        preview.style.flexShrink = 0;
+        preview.style.borderRadius = 6.0f;
+        preview.style.borderWidth = 1.0f;
+        preview.style.borderColor = Color{110, 110, 115, 255};
+        preview.style.backgroundColor = [this] { return toColor(curColor()); };
+        row.addChild(std::move(preview));
+
+        TextInput hex;
+        hex.style.width = Size::pixel(100);
+        hex.style.height = Size::pixel(26);
+        hex.style.backgroundColor = Color{30, 30, 32, 255};
+        hex.fontSize = 14;
+        hex.textColor = Color{235, 235, 235, 255};
+        hex.caretColor = Color{235, 235, 235, 255};
+        hex.placeholder = "#RRGGBB";
+        hex.borderColor = Color{100, 100, 105, 255};
+        hex.text = toHex(curColor());
+        hex.onChange = [this](const std::string& text)
+        {
+            if (auto c = parseHex(text)) // invalid text is left alone while typing
+                applyColor(*c);
+        };
+        hex.onSubmit = [this](const std::string&) { setHexText(); }; // tidy up to #RRGGBB
+        hexState_ = hex.state;
+        hexState_->text = toHex(curColor());
+        hexState_->cursor = hexState_->text.size();
+        row.addChild(std::move(hex));
+        return row;
+    }
+
+    AppState& state_;
+    DamagePoller& damage_;
+    ColorPicker picker_;
+    std::shared_ptr<TextInputState> hexState_;
+    unsigned squareRev_ = ~0u, squareOpening_ = ~0u;
+    unsigned hueRev_ = ~0u, hueOpening_ = ~0u;
+    bool draggingSquare_ = false, draggingHue_ = false;
+    View overlay_;
+};

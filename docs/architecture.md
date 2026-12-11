@@ -1,0 +1,167 @@
+# Architecture
+
+How LiteVector is put together and the rules that keep it that way. For one entry per file see [headers.md](headers.md); for the tests see [testing.md](testing.md); for the saved format see [file-format.md](file-format.md).
+
+LiteVector is built the same way as its sibling LitePaint (same layering, same widget library, same test setup); the difference is the document: LitePaint stores pixels-as-strokes, LiteVector stores **paths**.
+
+## Layout
+
+```
+src/
+├── main.cpp          the entry point (opens the file named on the command line, if any)
+├── liteui_impl.cpp   compiles liteui's implementation: the one place that defines LITEUI_IMPLEMENTATION
+├── app/              App: wires the state, the root view and the window together
+├── ui/               everything that touches liteui widgets
+│   ├── panels/       one class per screen region or overlay (bars, tool strip, canvas, color popup,
+│   │                 dialogs); members of RootView. The canvas is five files: canvas_panel (events),
+│   │                 canvas_paint (backdrop, page, scrollbars), shape_paint (one shape),
+│   │                 canvas_overlay (selection, anchors, handles, marquee), page_geometry
+│   ├── widgets/      reusable widgets, as plain functions returning a View (fill/stroke widget,
+│   │                 slider, swatch, toggle button, tool icons, menus)
+│   ├── file_commands.hpp, save_flow.hpp   the file commands (menus, shortcuts and dialog share them)
+│   └── root_view.hpp, window_bindings.hpp, app_menus.hpp, color_convert.hpp,
+│       damage_poller.hpp   the once-per-frame "has my picture gone stale?" checks (rule 19)
+├── state/            AppState and the parts it is made of (DocumentSession, ToolState, UiState,
+│                     PendingAction), which overlays are open (Overlays), status bar text, style
+│                     editing, the Edit/Object commands, file jobs; never includes liteui.hpp
+├── core/             pure logic, never includes liteui.hpp
+│   ├── color/        Rgba8 (core's own color), Hsv and hex text, ColorPicker, RecentColors
+│   ├── geometry/     Point, Bounds, Affine, cubic Béziers, the shape builders (rect, ellipse, polygon, star)
+│   ├── document/     Path/Anchor, Shape and ShapeStyle, Page, Drawing (shapes, page size, edit
+│   │                 sessions, revision), History and its commands, Selection, hit testing, page presets
+│   ├── ops/          operations on the selection: anchors, arrange/group/flip/rotate, clipboard, align
+│   ├── style/        defaults, palette, slider maths, ColorTarget
+│   ├── tools/        the Tool interface, Select, Direct Select, Pen, Rect, Ellipse, Line, Polygon,
+│   │                 Star, Hand, the tool registry (one table row per tool), ToolSet
+│   ├── viewport/     Viewport (zoom, scroll, pan) and the scrollbar geometry it uses
+│   └── notice/       short-lived messages
+├── io/               .litevector format, SVG export, file names, number text (core only)
+└── workers/          WorkerPool: background threads, jobs finish on the UI thread (standard library only)
+tests/                Catch2 tests, one .inc file per domain in cases/
+docs/                 this file, headers.md, testing.md, roadmap.md, file-format.md, known-issues.md, manual-tests.md
+packaging/            icons, the Linux .desktop file, the Windows installer script
+tools/                gen_headers.py: regenerates docs/headers.md
+third_party/liteui/   liteui.hpp, its CMake wrapper, vendored Wayland protocols
+```
+
+## The screen
+
+```
+┌ top bar ────────────────────────────────────────────────┐  36   File Edit Object Align View Tool | title (drag) | - [] x
+├ appearance bar ─────────────────────────────────────────┤  52   fill/stroke widget, None, Swap, palette, notice / zoom
+├ stroke bar ─────────────────────────────────────────────┤  44   Stroke slider, Opacity slider, Cap, Join
+├ tool ┬──────────────────────────────────────────────────┤
+│strip │  canvas  (fills the rest)                        │
+│ 48   │                                                  │
+├──────┴──────────────────────────────────────────────────┤
+├ status bar ─────────────────────────────────────────────┤  28   title * size zoom shapes (selected) | cursor | hint
+└─────────────────────────────────────────────────────────┘
+overlays, absolute, above everything:  menu backdrop (90) < menu dropdowns (100) < color popup (100, panel 101) < New dialog (150) < "Save changes?" (200)
+```
+
+## Where state lives
+
+All state is in one `AppState`, which is made of parts that each own one kind of state (`DocumentSession`, `ToolState`, `UiState`, a `PendingAction`) plus the `Viewport`. Nothing else owns anything that outlives an event, except the canvas's interaction state (which pointer is in a gesture, whether Space is held) and the popups' own scratch state (the picker's HSV, the dialog's text fields).
+
+| State | Where | Notes |
+|---|---|---|
+| The picture, page size, undo/redo | `Drawing` | shapes (bottom first), page size and a command history; `revision()` changes on every edit |
+| What is selected | `DocumentSession::selection` (a `Selection`) | shape ids, and anchor refs for the Direct Selection tool; **not** in the undo history; `revision()` changes on every real change |
+| Zoom, scroll, drag | `Viewport` | `revision()` changes on every view change |
+| The look new shapes get | `ToolState::style` (a `ShapeStyle`) | while something is selected it mirrors the first selected shape (`styleedit::syncFromSelection`) |
+| Which color the palette changes | `ToolState::target` | fill or stroke: the front square of the fill/stroke widget |
+| Selected tool, tool objects | `ToolState`: `activeTool`, `tools` | tools keep their own preview between events (the Pen keeps its open path) |
+| Recent colors | `ToolState::recentColors` | filled when a color is applied (once per picker drag) |
+| Clipboard | `ToolState::clipboard` | LiteVector's own; survives New and Open |
+| Outline view | `UiState::outlineMode` | a view setting, not part of the document |
+| Document title, path | `DocumentSession`: `title`, `currentPath` | the path is empty until the first save or open, and after New |
+| Unsaved changes | `DocumentSession`: `savedRevision`, `dirty()` | dirty = the drawing's revision moved on since the last save or open |
+| A question waiting for an answer | `AppState::guard()` / `PendingAction` | New, Open, drops and closing wait here while "Save changes?" is up |
+| Popups and dialogs | `UiState::overlays()` (an `Overlays` set) | which overlays are open, how often each was opened, and which is on top |
+| Pointer over the canvas | `UiState::setHover()` | canvas-local coordinates; no revision, never repaints |
+
+## Rules
+
+1. Dependencies point one way: `main → app → ui → state → core`. `io` and `workers` depend on `core` only and not on each other; `state` may use both (it is where a job such as "write this file" is put together from them); `ui` and `app` may use them too. `workers` never includes `liteui.hpp` either. `core/`, `workers/`, `io/` and `state/` never include `liteui.hpp`. A file in a layer includes only layers below it (and its own), and `tests/cases/layering.inc` fails the build's tests if one does not.
+
+2. `core/` and `io/` never include `liteui.hpp`, so they stay testable without a window.
+
+3. Organize by domain (`core/viewport/`, `core/document/`), not by type. No `utils/` folder.
+
+4. One `AppState`, one `App`. Panels receive state by reference and never own global state.
+
+5. Modules start header-only (`.hpp`, everything defined in-class or `inline`), and `src/` is the include root: `#include "ui/widgets/button.hpp"`. When a header passes 300 lines, split it by responsibility (state apart from stateless arithmetic or drawing, as `viewport.hpp` / `view_geometry.hpp` and `color_popup.hpp` / `ui/widgets/color_picker_paint.hpp` were) and, when it helps, move definitions into a `.cpp` beside it; any `.cpp` under `src/` is picked up by the CMake glob. **The limit is enforced:** `tests/cases/layering.inc` fails when a file under `src/` is longer than 300 lines. `core/viewport/view_geometry.cpp` is the first `.cpp` under `core/`, so `litevector_core` is a real static library. `ui/panels/canvas_panel.hpp` (298) and `core/viewport/viewport.hpp` (297) are the closest to the limit.
+
+6. `#define LITEUI_IMPLEMENTATION` appears in exactly one `.cpp`, `liteui_impl.cpp`, and that file includes nothing of the app. Everything else (`main.cpp` and every header it pulls in) sees only liteui's declarations, so editing the app does not recompile the library's ~19,000 lines and editing the library does not recompile the app. Build options that change liteui's behavior (`LITEUI_CANVAS_GL`, `LITEUI_PROFILE`) are compile definitions of the `liteui` target, so every translation unit sees the same ones.
+
+7. UI changes the app through named operations (`drawing.addShape()`, `drawing.beginEdit()`, `selops::group()`, `styleedit::setStrokeWidth()`, `state.undo()`, `state.selectTool()`, `state.openFile()`), never by editing core data structures field by field, and never through globals.
+
+8. Repaint is driven by revision counters (`Drawing::revision()`, `Selection::revision()`, `Viewport::revision()`, `ToolSet::previewRevision()`): the canvas compares them with `!=` in the check it registers with the `DamagePoller` (rule 19), once per frame. Handlers never set a dirty flag. The one exception is the hover position, which has no revision on purpose: the status bar reads it live, so moving the mouse never repaints the canvas.
+
+9. liteui copies a `View` when it is added to a parent, so widgets are functions returning a `View`, not classes. A class (and `= delete` copy) is only for objects whose lambdas capture `this`: `RootView`, the panels, the popup and the dialogs.
+
+10. Any `static_assert` tying a core constant to liteui (e.g. `kScrollbarSize == kScrollbarThickness`) lives in `ui/`, not `core/`.
+
+11. **Tools.** A tool is a class in `core/tools/` that turns pointer events into changes of the document. The canvas converts each event to document units, builds a `ToolContext` (drawing, selection, the current style, `pxScale`) and calls the tool. A tool changes the document only through `Drawing`'s named operations (`addShape`, `beginEdit` / `editShape` / `commitEdit`, `replaceShapes`, ...) and the selection through `Selection`, and keeps no liteui types. A whole gesture (`pointerDown`, moves, then `pointerUp` or `cancel`) goes to the tool that got the press, even if the selected tool changes in the middle. Between gestures the canvas sends `hover()` (the Pen's line to the pointer). `finish()` ends what a tool has half done (Enter, or another tool being chosen: `AppState::selectTool` calls it). A tool shows what it is doing through `overlay()` (pure data: a preview shape, anchors, handle lines, a marquee) and `previewRevision()`; the canvas paints it. A tool that only moves the view (Hand) says so through `pansView()` and never receives events. Screen distances (hit tolerance, drag threshold) are measured in screen units and converted with `ctx.docDistance()`, so they feel the same at any zoom.
+
+12. **A path is the only geometry.** Every shape is a `Path` (anchors with Bézier handles, open or closed) plus a `ShapeStyle`: a rectangle is four corner anchors, an ellipse four smooth ones with the circle constant, a line two, a star ten. So selection, hit testing, transforms, the file format, the SVG export and the renderer have nothing to special-case. Handles are stored as **offsets** from their anchor, so moving an anchor moves its handles for free and a transform applies its linear part to them (`Affine::applyVector`). Flattening (`flatten`) happens only to measure or hit-test, never in the stored points. Anything new (text, gradients, boolean operations) must reduce to paths or be added here on purpose, in this file, not as a second primitive on the side.
+
+13. **Anything that can throw work away goes through `AppState::guard()`.** New, Open, a file drop and closing the window call it; it asks "Save changes?" first when `dirty()`, and runs the action at once otherwise. The file commands (`ui/file_commands.hpp`) are shared by the buttons, the shortcuts and the dialog so they cannot drift apart.
+
+14. **The viewport follows the drawing's page size.** Whatever replaces the page (`newDocument`, `openFile`) calls `syncViewportToDrawing()`; the canvas never assumes a size. Undo and redo can change the page size too (a Resize step), so the UI calls `state.undo()` / `state.redo()`, which re-sync the viewport, and never `drawing.undo()` directly.
+
+15. **Overlays.** A popup or dialog is a full-window `Position::Absolute` view added last to the root, shown while it is open in `state.overlays()`, read through a live `Style::display`. It swallows presses and the wheel (so nothing underneath reacts) and, for a popup, closes on a press outside its panel. **liteui's `zIndex` is global, not per parent:** every absolute view in the tree is one layer in a single list sorted by `zIndex`, used for painting and for hit-testing alike, and the topmost layer with a handler under the pointer wins. Two consequences: an absolute view nested inside an overlay needs a *higher* `zIndex` than the overlay, or the overlay would sit on top of it and take its presses; and a dialog's panel is simpler as an ordinary child of its overlay (the confirm and New dialogs do this) than as a second absolute view (the color popup, whose panel is at 101 over its overlay at 100). Overlay `zIndex` values: 100/101, 150, 200. **Overlays can stack** (closing the window while the New dialog is open puts the "Save changes?" question over it), so `Overlays` is a set with a fixed priority, not a single value: the order of `enum class Overlay` (`state/overlays.hpp`) is the priority, and it must match the `zIndex` order. What Escape closes (`AppState::dismissTopOverlay()`: the overlay on top), and whether the tool and file shortcuts may run (`overlays().any()`, `overlays().dialogOpen()`), are decided there, in `state/`, never by a panel or by `window_bindings.hpp` looking at flags.
+
+16. **Changing the file format** means raising `kCurrentVersion` (now 1, so the next change writes `LITEVECTOR2`), adding a "which version has what" function and nothing else to the versions before it, keeping the reader for every older version, and updating `file-format.md` and its golden tests in the same change. Never write "is this the current version" in the reader: it is how an old file gets read as a new one when the current version moves on. The writer is atomic (temporary file, then rename) and writes numbers that read back exactly. **Numbers in files go through `io/text_numbers.hpp`** (`std::to_chars` / `std::from_chars`), never through `<<` and `>>`, which follow the stream's locale. The reader is strict, and the file must be exactly what its counts say (see `file-format.md`); a file is either refused with the open document untouched, or read into a drawing that writes and reads back unchanged. The SVG export uses the same number code, so it is the same on every machine.
+
+17. **Every edit of the document is a command, and one user action is one undo step.** An edit is a `Command` (`core/document/history.hpp`: `apply()` and `revert()`; the concrete ones are in `commands.hpp`), run through `Drawing`. A command owns what it removed (it moves shapes, never copies them), and `revert()` must leave the page exactly as it was. Shapes are named by a stable **id** (`ShapeId`), never by position, so a command, the selection and a tool can all refer to a shape while others are added, removed and reordered. **A drag is an edit session**: `beginEdit(ids)` remembers the shapes as they are, `editShape()` replaces them as often as the pointer moves (the canvas shows the result live), `commitEdit()` records ONE `ModifyShapesCommand` holding both versions, `cancelEdit()` puts the shapes back. While a session is open there is nothing to undo (`canUndo()` is false) and any other operation commits it first. Tools compute each live position from the shape **as it was at `beginEdit`** (`editStart()`), never from the previous frame, so rounding does not accumulate. Any edit discards the redo steps, and `History` keeps at most `History::kMaxSteps` (1000) undo steps. Replacing the whole document (`setDocument`, `reset`) starts a fresh history. `Drawing` owns its commands, so it moves but cannot be copied.
+
+18. **Background work.** A worker thread never touches the document, the view, the notice or any `AppState` part. It is handed a copy (`Drawing::snapshot()`, a path) and returns a value; everything that uses the result runs as a *completion* on the UI thread, when the App's wake handler calls `state.background.pump()`. A completion first checks that the document is still the one the job was started for (`DocumentSession::generation()`, `Drawing::revision()`): a save marks the *snapshot's* revision as saved (`markSavedAt`), so edits made meanwhile stay unsaved, and an open whose document changed meanwhile is discarded (`JobResult::Discarded`), never written over the user's work. One file job runs at a time (`BackgroundState`). The "Save changes?" flow continues only from the completion of a save that succeeded. `App` declares its `WorkerPool` **last**, so it is joined first: liteui requires every thread that can call `wake()` to be gone before the window is destroyed. With no pool installed (the unit tests) a job runs to the end inside the call, which is how the async operations are checked against the plain ones.
+
+19. **Repaint is by revision, and the whole canvas repaints.** The canvas gives liteui a `CanvasDamage` from the `DamagePoller` (`ui/damage_poller.hpp`) through `View::canvasDamage`. `watch(fn)` says only *whether* a canvas is stale: `fn` returns true and the poller invalidates the whole canvas. `App` owns one poller (declared before `rootView_` and `ui_`) and runs `poll()` from `ui_.setPollHandler`, once per frame, before liteui reads any source. The main canvas compares one `Stamp` of the drawing's, the selection's, the viewport's and the tools' revisions plus the active tool, outline mode and the drop highlight with what its last paint showed. So a new kind of state that changes how the canvas looks must either bump one of those revisions or be added to the stamp, and nothing else is needed. A repaint may be too big, never too small. Per-region repaint is on the roadmap.
+
+20. **The selection is state, not history.** `Selection` holds shape ids (and anchor refs), is not undone, and is pruned (`Selection::prune`) after anything that can remove shapes or anchors under it: `AppState::undo()` / `redo()` do it, and so do the operations that delete. Clicking a shape selects its whole group (`Drawing::groupOf`); the Direct Selection tool works on single anchors. The shapes a tool creates become the selection.
+
+21. **The style follows the selection, and a drag in a style control is one undo step.** `styleedit` (`state/style_editing.hpp`) is the one way to change a look: every setter changes the style new shapes get and each selected shape, as one step. A slider or the color picker's square wraps its drag in `beginGesture()` / `endGesture()` so a whole drag is one step. While something is selected and no gesture is open, `syncFromSelection()` (run once per frame from the poll handler) copies the first selected shape's style into `ToolState::style`, so the controls always describe what is selected.
+
+22. **Core type names must not collide with liteui's global names.** `ui/` files include both, and liteui defines `Style`, `Align`, `LineCap` and `LineJoin` at global scope; core's are `ShapeStyle`, `Alignment`, `StrokeCap` and `StrokeJoin` for that reason, and `ui/panels/shape_paint.hpp` is the one place that maps them. The unit tests cannot catch a collision (they do not include liteui), only compiling `ui/` does. Check a new core type name against `third_party/liteui/liteui.hpp`.
+
+## Adding things
+
+| To add | Where | Also |
+|--------|-------|------|
+| Feature logic | `src/core/<domain>/` | test cases in `tests/cases/<domain>.inc` and one `#include` in `tests/litevectortests.cpp` |
+| A panel | `src/ui/panels/<name>.hpp`, as a member of `RootView` | a field in the `state/` part that fits (`UiState` for what only matters on screen) if it needs state |
+| A reusable widget | `src/ui/widgets/<name>.hpp`, a function returning `View` | follow `makeToggleButton`. A widget that repaints when something changes takes a `DamagePoller&` and sets `v.canvasDamage = damage.watch(...)` (rule 19) |
+| A tool | a `Tool` subclass in `src/core/tools/`, a value in `enum class ToolId` (before `Count`), and **one row** in `kToolInfos` (`tool_registry.hpp`: id, name, letter, factory), in enum order | **one row** in `kToolIcons` (`ui/panels/tool_strip.hpp`) and its icon in `ui/widgets/tool_icons.hpp`, and a hint in `InfoBar::hintFor`. The tool strip, tooltip, letter shortcut and `ToolSet` come from the tables; the compiler rejects a missing or misordered row or a reused letter. A shape tool derives from `ShapeTool` and only writes `make()` |
+| An edit that changes the document | a `Command` in `src/core/document/commands.hpp` and a named operation on `Drawing` (or a function in `core/ops/`) that runs it through the history | cases in `tests/cases/history.inc` (after `apply`, `revert` and `apply` again the page must be identical) and `drawing.inc`; see rule 17 |
+| An Edit or Object command | a function in `src/state/edit_commands.hpp`, a menu item in `ui/app_menus.hpp` | a case in `tests/cases/edit_commands.inc`; the menu item's enabled test says when it has something to work on |
+| A style property | a field in `ShapeStyle`, a setter in `state/style_editing.hpp`, a control in `ui/panels/stroke_bar.hpp` | the file format (rule 16), the SVG export, `shape_paint.hpp`, tests in `style.inc` and the golden file test |
+| A popup or dialog | a panel class in `src/ui/panels/` that builds an absolute overlay | a value in `enum class Overlay` (`state/overlays.hpp`) at the place that matches its priority, a `zIndex` in the same order; mind rule 15. Cases in `tests/cases/overlays.inc` |
+| What the status bar says about the state | `src/state/status_text.hpp`, a free function of the state | a case in `tests/cases/app_state.inc` |
+| A kind of state | a field in the `state/` part that owns that kind (document, tools, ui); a new part only for a new kind | the part must not include `AppState` (it is tested alone in `tests/cases/state.inc`) |
+| A guarded action (anything that may discard work) | call `state.guard(...)` | the question is shown by the existing confirm dialog |
+| A file command | `src/ui/file_commands.hpp` | the menu item, the shortcut and the dialog call it |
+| A shortcut | `src/ui/window_bindings.hpp` (or a menu item) | ignore it while a popup or dialog with text fields is open if it is a plain key |
+| Settings / file I/O | `src/io/` | depends on `core/` only; see rule 16 |
+| Background work | the generic machinery in `src/workers/`; the job itself in `src/state/` (see `state/file_jobs.hpp`) | rule 18; cases in `tests/cases/workers.inc` and `file_jobs.inc` |
+
+Free functions defined in a header must be `inline`.
+
+## Tests
+
+Tests cover `core/`, `io/`, `workers/` and `state/`, because none of them include liteui. Any `.cpp` under those directories is compiled into both the app and the test executable, so it must not include `liteui.hpp`. The `src/ui/` headers have no unit tests: they are checked by compiling against `liteui.hpp` and by hand with `docs/manual-tests.md`, which is why logic that can be decided without a window (hit testing, handle maths, the tools, the style editing, the status text, the dirty tracking) lives in `core/` or `state/` and not in a panel.
+
+## Checks
+
+What the build and CI hold LiteVector's own code to (liteui and Catch2 are treated as system headers and never judged). Each is a CMake option or preset; see `CMakeLists.txt` and `CMakePresets.json`.
+
+| Check | How to run it | What it catches |
+|---|---|---|
+| Strict warnings | on by default (`LITEVECTOR_WARNINGS`): `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wold-style-cast -Wdouble-promotion -Wformat=2 -Wimplicit-fallthrough -Wnon-virtual-dtor -Woverloaded-virtual` on GCC and Clang, `/W4` on MSVC | implicit narrowing, shadowing, C-style casts, hidden virtuals |
+| Warnings as errors | `cmake --preset gcc-release-strict` (`LITEVECTOR_WERROR`) | the same, as a failing build. CI runs it as its own job |
+| Sanitizers | `cmake --preset gcc-debug-asan` (`LITEVECTOR_SANITIZE`) | memory errors, leaks and undefined behavior in the unit tests (the app is not sanitized) |
+| clang-tidy | `-DLITEVECTOR_CLANG_TIDY=ON` (config: `.clang-tidy`) | use after move, unchecked optionals, exceptions escaping, and the static analyzer's findings |
+| Layering and size | the `[layering]` unit tests | an include that points up a layer, `liteui.hpp` in `core/`, `io/` or `state/`, a source file over 300 lines |
+
+Keep new code at zero for all of them: a warning that is not worth fixing is a sign the warning, not the code, should change, and that is a decision for `CMakeLists.txt` or `.clang-tidy`, with a reason written next to it.
