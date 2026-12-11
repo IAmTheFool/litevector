@@ -1,0 +1,205 @@
+#pragma once
+#include <map>
+#include <optional>
+#include <set>
+#include <vector>
+#include "core/document/hit_test.hpp"
+#include "core/geometry/shape_geometry.hpp"
+#include "core/ops/anchor_ops.hpp"
+#include "core/tools/tool.hpp"
+
+// Edits the anchors and handles of paths (the white arrow).
+//
+//   click a shape            selects that shape alone, showing its anchors
+//   click an anchor          selects it (Shift toggles); Alt turns a corner smooth
+//                            and a smooth point back to a corner
+//   drag a selected anchor   moves every selected anchor (Shift: along one axis)
+//   drag a handle            reshapes the curve; a smooth anchor keeps its
+//                            handles in line, Alt breaks them apart
+//   drag a shape             moves the whole selected shape
+//   drag empty space         marquee: selects the anchors inside the box
+//
+// Like the Select tool, a drag is one undo step through the edit session.
+class DirectSelectTool final : public Tool
+{
+public:
+    void pointerDown(ToolContext& ctx, Point p, const PointerInfo& info) override
+    {
+        start_ = p;
+        moved_ = false;
+        mode_ = Mode::None;
+        const float tol = ctx.docDistance(kHitTolerance);
+        const bool shift = info.mods.shift;
+
+        if (const auto h = hitHandle(ctx.drawing, ctx.selection, p, tol))
+        {
+            mode_ = Mode::Handle;
+            handle_ = *h;
+            ctx.drawing.beginEdit({h->anchor.shape});
+            return;
+        }
+        if (const auto ref = anchorAt(ctx, p, tol))
+        {
+            if (info.mods.alt)
+            {
+                Shape s = *ctx.drawing.find(ref->shape);
+                s.path = anchorops::toggleSmooth(s.path, ref->index);
+                ctx.drawing.replaceShapes({s});
+                ctx.selection.onlyAnchor(*ref);
+                return;
+            }
+            if (shift)
+            {
+                ctx.selection.toggleAnchor(*ref);
+                if (!ctx.selection.hasAnchor(*ref))
+                    return;
+            }
+            else if (!ctx.selection.hasAnchor(*ref))
+                ctx.selection.onlyAnchor(*ref);
+            mode_ = Mode::Anchors;
+            ctx.drawing.beginEdit(anchorShapes(ctx));
+            return;
+        }
+        if (const auto hit = hitShape(ctx.drawing, p, tol))
+        {
+            if (shift)
+                ctx.selection.toggle(*hit);
+            else if (!ctx.selection.has(*hit))
+                ctx.selection.only(*hit);
+            if (ctx.selection.has(*hit))
+            {
+                mode_ = Mode::Shapes;
+                ctx.drawing.beginEdit(ctx.selection.ids());
+            }
+            return;
+        }
+        if (!shift)
+            ctx.selection.clear();
+        initialShapes_ = ctx.selection.ids();
+        initialAnchors_.assign(ctx.selection.anchors().begin(), ctx.selection.anchors().end());
+        mode_ = Mode::Marquee;
+        marquee_ = Bounds{p.x, p.y, p.x, p.y};
+        ++rev_;
+    }
+
+    void pointerMove(ToolContext& ctx, Point p, const PointerInfo& info) override
+    {
+        if (mode_ == Mode::None)
+            return;
+        if (mode_ == Mode::Marquee)
+        {
+            marquee_ = Bounds::fromCorners(start_, p);
+            selectInside(ctx);
+            ++rev_;
+            return;
+        }
+        Point d = p - start_;
+        if (mode_ != Mode::Handle && !moved_ && length(d) * ctx.pxScale < kDragThreshold)
+            return;
+        moved_ = true;
+        if (mode_ == Mode::Handle)
+            dragHandle(ctx, p, info);
+        else
+        {
+            if (info.mods.shift)
+                (std::fabs(d.x) > std::fabs(d.y)) ? d.y = 0.0f : d.x = 0.0f;
+            moveLive(ctx, d);
+        }
+    }
+
+    void pointerUp(ToolContext& ctx, Point, const PointerInfo&) override { end(ctx); }
+    void cancel(ToolContext& ctx) override { end(ctx); }
+
+    void overlay(ToolOverlay& out) const override { out.marquee = marquee_; }
+    unsigned previewRevision() const override { return rev_; }
+
+private:
+    enum class Mode { None, Anchors, Shapes, Handle, Marquee };
+
+    // The selected anchor under `p`, on a selected shape (anchors of shapes that
+    // are not selected are not shown, so they cannot be grabbed).
+    static std::optional<AnchorRef> anchorAt(ToolContext& ctx, Point p, float tol)
+    {
+        const auto& shapes = ctx.drawing.shapes();
+        for (std::size_t i = shapes.size(); i-- > 0;)
+            if (ctx.selection.has(shapes[i].id))
+                if (const auto idx = hitAnchor(shapes[i].path, p, tol))
+                    return AnchorRef{shapes[i].id, *idx};
+        return std::nullopt;
+    }
+
+    static std::vector<ShapeId> anchorShapes(ToolContext& ctx)
+    {
+        std::set<ShapeId> ids;
+        for (const AnchorRef& a : ctx.selection.anchors())
+            ids.insert(a.shape);
+        return {ids.begin(), ids.end()};
+    }
+
+    void moveLive(ToolContext& ctx, Point d)
+    {
+        std::map<ShapeId, std::set<std::size_t>> byShape;
+        if (mode_ == Mode::Anchors)
+            for (const AnchorRef& a : ctx.selection.anchors())
+                byShape[a.shape].insert(a.index);
+        for (ShapeId id : ctx.selection.ids())
+            if (const Shape* before = ctx.drawing.editStart(id))
+            {
+                Shape s = *before;
+                if (mode_ == Mode::Shapes)
+                    s.path = transformed(before->path, Affine::translation(d));
+                else
+                    s.path = anchorops::moveAnchors(before->path, byShape[id], d);
+                ctx.drawing.editShape(s);
+            }
+    }
+
+    void dragHandle(ToolContext& ctx, Point p, const PointerInfo& info)
+    {
+        const Shape* before = ctx.drawing.editStart(handle_.anchor.shape);
+        if (!before || handle_.anchor.index >= before->path.anchors.size())
+            return;
+        Shape s = *before;
+        const Anchor& a = before->path.anchors[handle_.anchor.index];
+        Point offset = p - a.pos;
+        if (info.mods.shift)
+            offset = shape::constrainLine(Point{}, offset);
+        s.path.anchors[handle_.anchor.index] = anchorops::withHandle(a, handle_.side, offset, info.mods.alt);
+        ctx.drawing.editShape(s);
+    }
+
+    // The anchors inside the marquee, added to what was selected before it began.
+    void selectInside(ToolContext& ctx)
+    {
+        if (!marquee_)
+            return;
+        const Bounds marquee = *marquee_;
+        ctx.selection.set(initialShapes_);
+        for (const AnchorRef& a : initialAnchors_)
+            ctx.selection.addAnchor(a);
+        for (const Shape& s : ctx.drawing.shapes())
+            for (std::size_t i = 0; i < s.path.anchors.size(); ++i)
+                if (marquee.contains(s.path.anchors[i].pos))
+                    ctx.selection.addAnchor(AnchorRef{s.id, i});
+    }
+
+    void end(ToolContext& ctx)
+    {
+        ctx.drawing.commitEdit();
+        if (marquee_)
+        {
+            marquee_.reset();
+            ++rev_;
+        }
+        mode_ = Mode::None;
+    }
+
+    Mode mode_ = Mode::None;
+    Point start_;
+    bool moved_ = false;
+    HandleHit handle_;
+    std::vector<ShapeId> initialShapes_;
+    std::vector<AnchorRef> initialAnchors_;
+    std::optional<Bounds> marquee_;
+    unsigned rev_ = 0;
+};

@@ -5,4 +5,3 @@ dist/
 .cache/
 compile_commands.json
 plan.md
-tools/
