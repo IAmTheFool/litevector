@@ -53,7 +53,7 @@ TEST_CASE("A shape tool ignores a drag that is too small", "[tools][shape]")
     dragWith(rect, rig, {10, 10}, {11, 11});
     dragWith(ell, rig, {10, 10}, {10, 200}); // no width
     REQUIRE(rig.drawing.shapes().empty());
-    rig.px = 0.1f; // zoomed far out: 3 screen units are 30 document units
+    rig.px = 0.1; // zoomed far out: 3 screen units are 30 document units
     dragWith(rect, rig, {0, 0}, {20, 20});
     REQUIRE(rig.drawing.shapes().empty());
     dragWith(rect, rig, {0, 0}, {40, 40});
@@ -78,7 +78,7 @@ TEST_CASE("EllipseTool makes four smooth anchors", "[tools][shape]")
     const Path& p = rig.drawing.shapes()[0].path;
     REQUIRE(p.anchors.size() == 4);
     REQUIRE(p.anchors[0].smooth);
-    REQUIRE(near(must(pathBounds(p)).width(), 80.0f, 0.01f));
+    REQUIRE(near(must(pathBounds(p)).width(), 80.0, 0.01));
 }
 
 TEST_CASE("LineTool makes an unfilled stroked line, even from a style with no stroke", "[tools][shape]")
@@ -93,7 +93,7 @@ TEST_CASE("LineTool makes an unfilled stroked line, even from a style with no st
     REQUIRE_FALSE(s.style.fill.has_value());
     REQUIRE(s.style.stroke == kDefaultLineColor);
     dragWith(tool, rig, {0, 0}, {50, 3}, withMods(true)); // Shift: horizontal
-    REQUIRE(rig.drawing.shapes()[1].path.anchors[1].pos.y == 0.0f);
+    REQUIRE(rig.drawing.shapes()[1].path.anchors[1].pos.y == 0.0);
     dragWith(tool, rig, {10, 10}, {20, 10}, withMods(false, true)); // Alt: from the middle
     REQUIRE(rig.drawing.shapes()[2].path.anchors[0].pos == Point{0, 10});
 }
@@ -106,13 +106,13 @@ TEST_CASE("PolygonTool and StarTool draw from the centre, upright with Shift", "
     dragWith(poly, rig, {100, 100}, {130, 100});
     const Path& p = rig.drawing.shapes()[0].path;
     REQUIRE(p.anchors.size() == static_cast<std::size_t>(PolygonTool::kSides));
-    REQUIRE(near(p.anchors[0].pos.x, 130.0f, 1e-3f)); // the first corner is where the pointer went
+    REQUIRE(near(p.anchors[0].pos.x, 130.0, 1e-3)); // the first corner is where the pointer went
     dragWith(star, rig, {100, 100}, {130, 100}, withMods(true));
     const Path& s = rig.drawing.shapes()[1].path;
     REQUIRE(s.anchors.size() == static_cast<std::size_t>(2 * StarTool::kPoints));
-    REQUIRE(near(s.anchors[0].pos.x, 100.0f, 1e-3f)); // upright: the first tip points up
-    REQUIRE(near(s.anchors[0].pos.y, 70.0f, 1e-3f));
-    REQUIRE(near(length(s.anchors[1].pos - Point{100, 100}), 30.0f * StarTool::kInnerRatio, 1e-3f));
+    REQUIRE(near(s.anchors[0].pos.x, 100.0, 1e-3)); // upright: the first tip points up
+    REQUIRE(near(s.anchors[0].pos.y, 70.0, 1e-3));
+    REQUIRE(near(length(s.anchors[1].pos - Point{100, 100}), 30.0 * StarTool::kInnerRatio, 1e-3));
 }
 
 TEST_CASE("A shape tool shows a live preview that follows the pointer and goes away", "[tools][shape]")

@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <vector>
@@ -90,14 +91,14 @@ inline bool transform(Drawing& d, const Selection& sel, const Affine& m)
 inline bool flip(Drawing& d, const Selection& sel, bool horizontal)
 {
     const auto b = selectionBounds(d, sel);
-    return b && transform(d, sel, Affine::scaling(b->center(), horizontal ? -1.0f : 1.0f, horizontal ? 1.0f : -1.0f));
+    return b && transform(d, sel, Affine::scaling(b->center(), horizontal ? -1.0 : 1.0, horizontal ? 1.0 : -1.0));
 }
 
 // Turns the selection a quarter turn about the middle of its box.
 inline bool rotate90(Drawing& d, const Selection& sel, bool clockwise)
 {
     const auto b = selectionBounds(d, sel);
-    constexpr float kQuarter = 1.57079632679f;
+    constexpr double kQuarter = std::numbers::pi / 2;
     return b && transform(d, sel, Affine::rotation(b->center(), clockwise ? kQuarter : -kQuarter));
 }
 

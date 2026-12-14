@@ -31,7 +31,7 @@ public:
 
         if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
         {
-            const BoxHandle h = boxhandle::hit(*box, p, ctx.docDistance(1.0f));
+            const BoxHandle h = boxhandle::hit(*box, p, ctx.docDistance(1.0));
             if (h != BoxHandle::None)
             {
                 mode_ = h == BoxHandle::Rotate ? Mode::Rotate : Mode::Scale;
@@ -78,7 +78,7 @@ public:
                 return;
             moved_ = true;
             if (info.mods.shift)
-                (std::fabs(d.x) > std::fabs(d.y)) ? d.y = 0.0f : d.x = 0.0f;
+                (std::fabs(d.x) > std::fabs(d.y)) ? d.y = 0.0 : d.x = 0.0;
             applyLive(ctx, Affine::translation(d));
             break;
         }

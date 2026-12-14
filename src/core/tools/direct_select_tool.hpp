@@ -28,7 +28,7 @@ public:
         start_ = p;
         moved_ = false;
         mode_ = Mode::None;
-        const float tol = ctx.docDistance(kHitTolerance);
+        const double tol = ctx.docDistance(kHitTolerance);
         const bool shift = info.mods.shift;
 
         if (const auto h = hitHandle(ctx.drawing, ctx.selection, p, tol))
@@ -102,7 +102,7 @@ public:
         else
         {
             if (info.mods.shift)
-                (std::fabs(d.x) > std::fabs(d.y)) ? d.y = 0.0f : d.x = 0.0f;
+                (std::fabs(d.x) > std::fabs(d.y)) ? d.y = 0.0 : d.x = 0.0;
             moveLive(ctx, d);
         }
     }
@@ -118,7 +118,7 @@ private:
 
     // The selected anchor under `p`, on a selected shape (anchors of shapes that
     // are not selected are not shown, so they cannot be grabbed).
-    static std::optional<AnchorRef> anchorAt(ToolContext& ctx, Point p, float tol)
+    static std::optional<AnchorRef> anchorAt(ToolContext& ctx, Point p, double tol)
     {
         const auto& shapes = ctx.drawing.shapes();
         for (std::size_t i = shapes.size(); i-- > 0;)

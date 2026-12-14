@@ -45,7 +45,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     auto noOverlay = [&state] { return !state.overlays().any(); };
     // The commands on the selection: they wait for one, and for the dialogs to go.
     auto onSelection = [&state, noDialog] { return noDialog() && editcmd::hasSelection(state); };
-    auto zoomBy = [&state](float factor) { state.viewport.zoomAboutCenter(state.viewport.zoom() * factor); };
+    auto zoomBy = [&state](double factor) { state.viewport.zoomAboutCenter(state.viewport.zoom() * factor); };
 
     Menu file{"File", {}};
     file.items.emplace_back("New...", Key::N, ctrl,
@@ -129,7 +129,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
 
     Menu view{"View", {}};
     view.items.emplace_back("Zoom In", Key::Equal, ctrl, [zoomBy] { zoomBy(kButtonZoomStep); });
-    view.items.emplace_back("Zoom Out", Key::Minus, ctrl, [zoomBy] { zoomBy(1.0f / kButtonZoomStep); });
+    view.items.emplace_back("Zoom Out", Key::Minus, ctrl, [zoomBy] { zoomBy(1.0 / kButtonZoomStep); });
     view.items.emplace_back("Actual Size (100%)", Key::N1, ctrl, [&state] { state.viewport.zoomAboutCenter(1.0f); });
     view.items.emplace_back("Fit to Window", Key::N0, ctrl, [&state] { state.viewport.requestFit(); });
     view.items.push_back(MenuItem::sep());

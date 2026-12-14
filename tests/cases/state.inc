@@ -3,7 +3,7 @@
 
 namespace
 {
-void addDot(DocumentSession& d, float x = 0)
+void addDot(DocumentSession& d, double x = 0)
 {
     d.drawing.addShape(testRect(x, 0, x + 1, 1));
 }
@@ -65,7 +65,7 @@ TEST_CASE("DocumentSession saveTo and loadFrom round trip, and name the document
     addDot(b, 99);
     REQUIRE(b.loadFrom(path));
     REQUIRE(b.drawing.shapes().size() == 1);
-    REQUIRE(b.drawing.shapes()[0].path.anchors[0].pos.x == 4.0f);
+    REQUIRE(b.drawing.shapes()[0].path.anchors[0].pos.x == 4.0);
     REQUIRE(b.drawing.width() == 250);
     REQUIRE(b.currentPath == path);
     REQUIRE(b.title == a.title);
@@ -179,10 +179,10 @@ TEST_CASE("UiState remembers the hover position until it is cleared", "[state][s
 {
     UiState u;
     REQUIRE_FALSE(u.hoverValid());
-    u.setHover(12.5f, 30.0f);
+    u.setHover(12.5, 30.0);
     REQUIRE(u.hoverValid());
-    REQUIRE(u.hoverX() == 12.5f);
-    REQUIRE(u.hoverY() == 30.0f);
+    REQUIRE(u.hoverX() == 12.5);
+    REQUIRE(u.hoverY() == 30.0);
     u.clearHover();
     REQUIRE_FALSE(u.hoverValid());
 }
@@ -227,7 +227,7 @@ TEST_CASE("AppState file operations tell the user and re-fit the view, the sessi
 
     AppState b;
     REQUIRE(b.openFile(path));
-    REQUIRE(b.viewport.docW() == 400.0f); // the view follows the loaded page
+    REQUIRE(b.viewport.docW() == 400.0); // the view follows the loaded page
     REQUIRE(b.notice.current() == "Opened vector_test_state_compose.litevector");
 
     DocumentSession plain;                // the session alone: no view, no notice to set

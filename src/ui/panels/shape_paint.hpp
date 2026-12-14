@@ -4,6 +4,7 @@
 #include "liteui.hpp"
 #include "core/document/shape.hpp"
 #include "ui/color_convert.hpp"
+#include "ui/to_float.hpp"
 
 // Drawing one shape with the canvas path API: the one place that turns the
 // document's paths and styles into liteui calls. The caller has already set up the
@@ -34,14 +35,14 @@ inline void tracePath(CanvasContext& ctx, const Path& path)
     ctx.beginPath();
     if (path.anchors.empty())
         return;
-    ctx.moveTo(path.anchors[0].pos.x, path.anchors[0].pos.y);
+    ctx.moveTo(toF(path.anchors[0].pos.x), toF(path.anchors[0].pos.y));
     for (std::size_t i = 0; i < path.segmentCount(); ++i)
     {
         const Cubic c = path.segment(i);
         if (c.isStraight())
-            ctx.lineTo(c.p3.x, c.p3.y);
+            ctx.lineTo(toF(c.p3.x), toF(c.p3.y));
         else
-            ctx.bezierCurveTo(c.p1.x, c.p1.y, c.p2.x, c.p2.y, c.p3.x, c.p3.y);
+            ctx.bezierCurveTo(toF(c.p1.x), toF(c.p1.y), toF(c.p2.x), toF(c.p2.y), toF(c.p3.x), toF(c.p3.y));
     }
     if (path.closed)
         ctx.closePath();

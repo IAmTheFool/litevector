@@ -8,8 +8,8 @@
 // The default page (US Letter at 96 dpi), in document units. Shapes are stored in
 // document units, so a saved file is independent of zoom and display scale. The
 // actual size belongs to each Drawing (width(), height()).
-inline constexpr float kPageW = 816.0f;
-inline constexpr float kPageH = 1056.0f;
+inline constexpr double kPageW = 816.0;
+inline constexpr double kPageH = 1056.0;
 
 // The page may be any whole number of document units from 1 to 8192.
 inline constexpr int kMinPageSize = 1;

@@ -41,7 +41,7 @@ bool tnFloat(const std::string& text, float& v)
 {
     std::istringstream in(text);
     textnum::TokenReader reader(in);
-    return reader.readFloat(v);
+    return reader.readReal(v);
 }
 } // namespace
 
@@ -153,7 +153,7 @@ TEST_CASE("TokenReader reads the same under any locale", "[textnum]")
         size_t d = 0;
         REQUIRE(r.readInt(a));
         REQUIRE(r.readInt(b));
-        REQUIRE(r.readFloat(c));
+        REQUIRE(r.readReal(c));
         REQUIRE(r.readSize(d));
         REQUIRE(a == 1056);
         REQUIRE(b == -7);
@@ -181,21 +181,21 @@ TEST_CASE("textnum writes plain digits under any locale", "[textnum]")
     out.put(' ');
     textnum::putSize(out, 1000);
     out.put(' ');
-    textnum::putFloat(out, 1234.5f);
+    textnum::putReal(out, 1234.5f);
     REQUIRE(out.str() == "1234567 -8192 1000 1234.5");
 
     std::ostringstream comma;
     comma.imbue(std::locale(std::locale::classic(), new TnCommaDecimal));
-    textnum::putFloat(comma, 0.25f);
+    textnum::putReal(comma, 0.25f);
     REQUIRE(comma.str() == "0.25");
 }
 
 TEST_CASE("textnum putFloat writes a non-finite value as 0 and every float back exactly", "[textnum]")
 {
     std::ostringstream bad;
-    textnum::putFloat(bad, std::numeric_limits<float>::quiet_NaN());
+    textnum::putReal(bad, std::numeric_limits<float>::quiet_NaN());
     bad.put(' ');
-    textnum::putFloat(bad, std::numeric_limits<float>::infinity());
+    textnum::putReal(bad, std::numeric_limits<float>::infinity());
     REQUIRE(bad.str() == "0 0");
 
     for (float v : {0.0f, -0.0f, 0.1f, 1.0f / 3.0f, 1e-40f, std::numeric_limits<float>::denorm_min(),
@@ -203,7 +203,7 @@ TEST_CASE("textnum putFloat writes a non-finite value as 0 and every float back 
                     8191.99f, 3.4e10f})
     {
         std::ostringstream out;
-        textnum::putFloat(out, v);
+        textnum::putReal(out, v);
         float back = 123.0f;
         REQUIRE(tnFloat(out.str(), back));
         REQUIRE(std::bit_cast<uint32_t>(back) == std::bit_cast<uint32_t>(v)); // the same bits, the sign of zero included

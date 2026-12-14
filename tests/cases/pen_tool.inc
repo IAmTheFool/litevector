@@ -66,8 +66,8 @@ TEST_CASE("Pen: Shift constrains the handle to 45 degrees", "[pen]")
     ToolRig r;
     PenTool pen;
     dragWith(pen, r, {0, 0}, {30, 2}, withMods(true));
-    REQUIRE(pen.path().anchors[0].out.y == 0.0f);
-    REQUIRE(near(pen.path().anchors[0].out.x, length(Point{30, 2}), 1e-4f)); // the length is kept
+    REQUIRE(pen.path().anchors[0].out.y == 0.0);
+    REQUIRE(near(pen.path().anchors[0].out.x, length(Point{30, 2}), 1e-4)); // the length is kept
     REQUIRE(pen.path().anchors[0].in == -pen.path().anchors[0].out);
 }
 
@@ -98,7 +98,7 @@ TEST_CASE("Pen: the first anchor only closes a path of at least two anchors", "[
 TEST_CASE("Pen: the closing tolerance is on the screen, not in the document", "[pen]")
 {
     ToolRig r;
-    r.px = 4.0f; // zoomed in: 6 screen units are 1.5 document units
+    r.px = 4.0; // zoomed in: 6 screen units are 1.5 document units
     PenTool pen;
     penClick(pen, r, {0, 0});
     penClick(pen, r, {100, 0});

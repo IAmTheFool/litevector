@@ -43,9 +43,9 @@ constexpr std::array<ToolId, kToolCount> allTools()
 inline constexpr std::array<ToolId, kToolCount> kAllTools = tool_detail::allTools();
 
 // Distances the tools measure on the SCREEN, so they feel the same at any zoom.
-inline constexpr float kHitTolerance = 6.0f;  // how near counts as "on" a line or a point
-inline constexpr float kDragThreshold = 3.0f; // a press that moves less is a click
-inline constexpr float kShapeMinDrag = 3.0f;  // a shape dragged smaller makes nothing
+inline constexpr double kHitTolerance = 6.0;  // how near counts as "on" a line or a point
+inline constexpr double kDragThreshold = 3.0; // a press that moves less is a click
+inline constexpr double kShapeMinDrag = 3.0;  // a shape dragged smaller makes nothing
 
 // Which button started the gesture. Mirrors the pointer buttons without using
 // liteui types; ui/ converts.
@@ -79,10 +79,10 @@ struct ToolContext
     Drawing& drawing;
     Selection& selection;
     const ShapeStyle& style; // the look a new shape gets
-    float pxScale;      // logical units per document unit (Viewport::pxScale())
+    double pxScale;      // logical units per document unit (Viewport::pxScale())
 
     // A screen distance in document units.
-    float docDistance(float screenUnits) const { return screenUnits / pxScale; }
+    double docDistance(double screenUnits) const { return screenUnits / pxScale; }
 };
 
 // What a tool wants drawn on top of the picture, in document units. Pure data:

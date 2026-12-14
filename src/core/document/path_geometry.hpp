@@ -12,11 +12,11 @@
 // Measuring and moving paths. Pure functions of a Path; no document, no UI.
 
 // How close to straight the flattened curve is kept, in document units.
-inline constexpr float kFlattenTolerance = 0.05f;
+inline constexpr double kFlattenTolerance = 0.05;
 
 // The path as a polyline. A closed path ends on its first point again. An empty
 // path gives no points, a single anchor gives that one point.
-inline std::vector<Point> flatten(const Path& path, float tolerance = kFlattenTolerance)
+inline std::vector<Point> flatten(const Path& path, double tolerance = kFlattenTolerance)
 {
     std::vector<Point> out;
     if (path.anchors.empty())
@@ -63,14 +63,14 @@ inline Path transformed(const Path& path, const Affine& m)
 
 // The shortest distance from `p` to the drawn line of the path (the closing
 // segment only for a closed one). Infinity for an empty path.
-inline float distanceToPath(const Path& path, Point p)
+inline double distanceToPath(const Path& path, Point p)
 {
     const std::vector<Point> pts = flatten(path);
     if (pts.empty())
-        return std::numeric_limits<float>::infinity();
+        return std::numeric_limits<double>::infinity();
     if (pts.size() == 1)
         return distance(p, pts[0]);
-    float best = std::numeric_limits<float>::infinity();
+    double best = std::numeric_limits<double>::infinity();
     for (std::size_t i = 0; i + 1 < pts.size(); ++i)
         best = std::min(best, bezier::distanceToSegment(p, pts[i], pts[i + 1]));
     return best;
@@ -87,7 +87,7 @@ inline bool pathContains(const Path& path, Point p)
     for (std::size_t i = 0; i < pts.size(); ++i)
     {
         const Point a = pts[i], b = pts[(i + 1) % pts.size()];
-        const float cross = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y);
+        const double cross = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y);
         if (a.y <= p.y)
         {
             if (b.y > p.y && cross > 0)
@@ -107,7 +107,7 @@ inline bool segmentTouchesBounds(Point a, Point b, const Bounds& r)
     auto crosses = [](Point p, Point q, Point s, Point t)
     {
         auto side = [](Point u, Point v, Point w) { return (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x); };
-        const float d1 = side(p, q, s), d2 = side(p, q, t), d3 = side(s, t, p), d4 = side(s, t, q);
+        const double d1 = side(p, q, s), d2 = side(p, q, t), d3 = side(s, t, p), d4 = side(s, t, q);
         return ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0));
     };
     const Point tl{r.x0, r.y0}, tr{r.x1, r.y0}, br{r.x1, r.y1}, bl{r.x0, r.y1};

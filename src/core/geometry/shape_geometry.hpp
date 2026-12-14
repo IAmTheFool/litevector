@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include "core/document/path.hpp"
 #include "core/geometry/bezier.hpp"
 #include "core/geometry/bounds.hpp"
@@ -8,21 +9,21 @@
 // The paths the shape tools make, from a drag. Pure geometry in document units.
 namespace shape
 {
-inline constexpr float kPi = 3.14159265358979f;
+inline constexpr double kPi = std::numbers::pi;
 
 // Snaps the direction a -> b to the nearest multiple of 45 degrees, keeping the
 // length. a == b gives b. The eight directions are exact (no cos/sin), so a
 // horizontal or vertical result has exactly 0 in the other coordinate.
 inline Point constrainLine(Point a, Point b)
 {
-    const float dx = b.x - a.x, dy = b.y - a.y;
-    const float len = std::sqrt(dx * dx + dy * dy);
-    if (len == 0.0f)
+    const double dx = b.x - a.x, dy = b.y - a.y;
+    const double len = std::sqrt(dx * dx + dy * dy);
+    if (len == 0.0)
         return b;
     const int k = (static_cast<int>(std::lround(std::atan2(dy, dx) / (kPi / 4))) + 8) % 8;
-    constexpr float s = 0.70710678f;
-    static constexpr float ux[8] = {1, s, 0, -s, -1, -s, 0, s};
-    static constexpr float uy[8] = {0, s, 1, s, 0, -s, -1, -s};
+    constexpr double s = 0.7071067811865476;
+    static constexpr double ux[8] = {1, s, 0, -s, -1, -s, 0, s};
+    static constexpr double uy[8] = {0, s, 1, s, 0, -s, -1, -s};
     return Point{a.x + len * ux[k], a.y + len * uy[k]};
 }
 
@@ -31,10 +32,10 @@ inline Point constrainLine(Point a, Point b)
 //   fromCenter: `a` is the center and `b` a corner, so the box grows both ways.
 inline Bounds makeBox(Point a, Point b, bool square, bool fromCenter)
 {
-    float dx = b.x - a.x, dy = b.y - a.y;
+    double dx = b.x - a.x, dy = b.y - a.y;
     if (square)
     {
-        const float side = std::max(std::fabs(dx), std::fabs(dy));
+        const double side = std::max(std::fabs(dx), std::fabs(dy));
         dx = dx < 0 ? -side : side;
         dy = dy < 0 ? -side : side;
     }
@@ -58,8 +59,8 @@ inline Path rectPath(const Bounds& b)
 inline Path ellipsePath(const Bounds& b)
 {
     const Point c = b.center();
-    const float rx = b.width() / 2, ry = b.height() / 2;
-    const float hx = bezier::kCircleHandle * rx, hy = bezier::kCircleHandle * ry;
+    const double rx = b.width() / 2, ry = b.height() / 2;
+    const double hx = bezier::kCircleHandle * rx, hy = bezier::kCircleHandle * ry;
     Path p;
     p.closed = true;
     // One allocation of the final size. Four push_backs make GCC 14 at -O3 report
@@ -85,14 +86,14 @@ inline Path linePath(Point a, Point b)
 // A regular polygon with `sides` corners (at least 3) on a circle of `radius`
 // around `center`; the first corner is at `startAngle` (radians, clockwise on
 // screen from the right). Closed.
-inline Path polygonPath(Point center, float radius, int sides, float startAngle)
+inline Path polygonPath(Point center, double radius, int sides, double startAngle)
 {
     sides = std::max(sides, 3);
     Path p;
     p.closed = true;
     for (int i = 0; i < sides; ++i)
     {
-        const float t = startAngle + 2 * kPi * static_cast<float>(i) / static_cast<float>(sides);
+        const double t = startAngle + 2 * kPi * static_cast<double>(i) / static_cast<double>(sides);
         p.anchors.push_back(Anchor{{center.x + radius * std::cos(t), center.y + radius * std::sin(t)}, {}, {}, false});
     }
     return p;
@@ -100,15 +101,15 @@ inline Path polygonPath(Point center, float radius, int sides, float startAngle)
 
 // A star with `points` tips (at least 3) on the `outer` radius, and the valleys
 // between them on the `inner` one. The first tip is at `startAngle`. Closed.
-inline Path starPath(Point center, float outer, float inner, int points, float startAngle)
+inline Path starPath(Point center, double outer, double inner, int points, double startAngle)
 {
     points = std::max(points, 3);
     Path p;
     p.closed = true;
     for (int i = 0; i < 2 * points; ++i)
     {
-        const float r = i % 2 == 0 ? outer : inner;
-        const float t = startAngle + kPi * static_cast<float>(i) / static_cast<float>(points);
+        const double r = i % 2 == 0 ? outer : inner;
+        const double t = startAngle + kPi * static_cast<double>(i) / static_cast<double>(points);
         p.anchors.push_back(Anchor{{center.x + r * std::cos(t), center.y + r * std::sin(t)}, {}, {}, false});
     }
     return p;

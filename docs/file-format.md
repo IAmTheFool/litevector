@@ -83,7 +83,8 @@ read, because they only need to be unique inside one document.
 ## Writing
 
 Numbers are written in the shortest form that reads back as exactly the same
-float, the same way on every machine. A save writes `<path>.tmp` and renames it
+number, the same way on every machine. Coordinates are `double`; stroke width
+and opacity are `float`, so they are written with no more digits than they have. A save writes `<path>.tmp` and renames it
 over the target, so a failed or interrupted save never leaves a half-written file
 where the old one was.
 

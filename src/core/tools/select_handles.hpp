@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include "core/geometry/affine.hpp"
 #include "core/geometry/bounds.hpp"
 
@@ -22,8 +23,8 @@ enum class BoxHandle
 
 namespace boxhandle
 {
-inline constexpr float kHandleHit = 6.0f;  // screen units: how near a handle counts
-inline constexpr float kRotateZone = 20.0f; // screen units: how far outside a corner rotates
+inline constexpr double kHandleHit = 6.0;  // screen units: how near a handle counts
+inline constexpr double kRotateZone = 20.0; // screen units: how far outside a corner rotates
 
 inline constexpr BoxHandle kScaleHandles[8] = {BoxHandle::NW, BoxHandle::N, BoxHandle::NE, BoxHandle::E,
                                                BoxHandle::SE, BoxHandle::S, BoxHandle::SW, BoxHandle::W};
@@ -63,7 +64,7 @@ inline BoxHandle opposite(BoxHandle h)
 
 // The handle under `p`. `px` is the size of one screen unit in document units.
 // A scale handle wins over the rotate zone.
-inline BoxHandle hit(const Bounds& b, Point p, float px)
+inline BoxHandle hit(const Bounds& b, Point p, double px)
 {
     for (BoxHandle h : kScaleHandles)
         if (distance(position(b, h), p) <= kHandleHit * px)
@@ -85,14 +86,14 @@ inline Affine scale(const Bounds& b, BoxHandle handle, Point pointer, bool propo
     const Point fixed = fromCenter ? b.center() : position(b, opposite(handle));
     const bool moveX = handle != BoxHandle::N && handle != BoxHandle::S;
     const bool moveY = handle != BoxHandle::E && handle != BoxHandle::W;
-    auto factor = [](float to, float from, float fix, bool moves)
+    auto factor = [](double to, double from, double fix, bool moves)
     {
-        if (!moves || std::fabs(from - fix) < 1e-4f)
-            return 1.0f;
-        const float f = (to - fix) / (from - fix);
-        return std::fabs(f) < 0.01f ? (f < 0 ? -0.01f : 0.01f) : f;
+        if (!moves || std::fabs(from - fix) < 1e-4)
+            return 1.0;
+        const double f = (to - fix) / (from - fix);
+        return std::fabs(f) < 0.01 ? (f < 0 ? -0.01 : 0.01) : f;
     };
-    float sx = factor(pointer.x, held.x, fixed.x, moveX), sy = factor(pointer.y, held.y, fixed.y, moveY);
+    double sx = factor(pointer.x, held.x, fixed.x, moveX), sy = factor(pointer.y, held.y, fixed.y, moveY);
     if (proportional && moveX && moveY)
         sx = sy = std::fabs(sx) > std::fabs(sy) ? sx : sy;
     return Affine::scaling(fixed, sx, sy);
@@ -102,11 +103,11 @@ inline Affine scale(const Bounds& b, BoxHandle handle, Point pointer, bool propo
 // to `pointer`; with `snap` a multiple of 15 degrees.
 inline Affine rotate(Point center, Point start, Point pointer, bool snap)
 {
-    float angle = std::atan2(pointer.y - center.y, pointer.x - center.x) -
+    double angle = std::atan2(pointer.y - center.y, pointer.x - center.x) -
                   std::atan2(start.y - center.y, start.x - center.x);
     if (snap)
     {
-        constexpr float kStep = 0.2617993878f; // 15 degrees
+        constexpr double kStep = std::numbers::pi / 12; // 15 degrees
         angle = std::round(angle / kStep) * kStep;
     }
     return Affine::rotation(center, angle);

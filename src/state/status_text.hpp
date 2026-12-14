@@ -9,7 +9,7 @@
 // The zoom as a percentage, e.g. "75%".
 inline std::string zoomText(const Viewport& viewport)
 {
-    return std::to_string(std::lround(viewport.zoom() * 100.0f)) + "%";
+    return std::to_string(std::lround(viewport.zoom() * 100.0)) + "%";
 }
 
 // "x, y" in document units: the pixel under the pointer, so the page's top left

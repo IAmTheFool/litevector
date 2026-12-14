@@ -9,7 +9,7 @@
 class RectTool final : public ShapeTool
 {
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, float minDist) const override
+    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         const Bounds box = shape::makeBox(start, end, mods.shift, mods.alt);
         if (box.width() < minDist || box.height() < minDist)
@@ -23,7 +23,7 @@ protected:
 class EllipseTool final : public ShapeTool
 {
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, float minDist) const override
+    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         const Bounds box = shape::makeBox(start, end, mods.shift, mods.alt);
         if (box.width() < minDist || box.height() < minDist)
@@ -37,14 +37,14 @@ protected:
 class LineTool final : public ShapeTool
 {
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, float minDist) const override
+    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         if (mods.shift)
             end = shape::constrainLine(start, end);
         if (distance(start, end) < minDist)
             return std::nullopt;
         if (mods.alt)
-            return shape::linePath(start * 2.0f - end, end);
+            return shape::linePath(start * 2.0 - end, end);
         return shape::linePath(start, end);
     }
     ShapeStyle styleFor(const ShapeStyle& current) const override
@@ -65,12 +65,12 @@ public:
     static constexpr int kSides = 6;
 
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, float minDist) const override
+    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
-        const float r = distance(start, end);
+        const double r = distance(start, end);
         if (r < minDist)
             return std::nullopt;
-        const float angle = mods.shift ? -shape::kPi / 2 : std::atan2(end.y - start.y, end.x - start.x);
+        const double angle = mods.shift ? -shape::kPi / 2 : std::atan2(end.y - start.y, end.x - start.x);
         return shape::polygonPath(start, r, kSides, angle);
     }
 };
@@ -81,15 +81,15 @@ class StarTool final : public ShapeTool
 {
 public:
     static constexpr int kPoints = 5;
-    static constexpr float kInnerRatio = 0.5f; // inner radius / outer radius
+    static constexpr double kInnerRatio = 0.5; // inner radius / outer radius
 
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, float minDist) const override
+    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
-        const float r = distance(start, end);
+        const double r = distance(start, end);
         if (r < minDist)
             return std::nullopt;
-        const float angle = mods.shift ? -shape::kPi / 2 : std::atan2(end.y - start.y, end.x - start.x);
+        const double angle = mods.shift ? -shape::kPi / 2 : std::atan2(end.y - start.y, end.x - start.x);
         return shape::starPath(start, r, r * kInnerRatio, kPoints, angle);
     }
 };

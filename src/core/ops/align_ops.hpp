@@ -26,7 +26,7 @@ inline bool align(Drawing& d, const Selection& sel, Alignment how)
     std::vector<Shape> shapes = selops::selectedShapes(d, sel);
     if (shapes.empty())
         return false;
-    Bounds target{0, 0, static_cast<float>(d.width()), static_cast<float>(d.height())};
+    Bounds target{0, 0, static_cast<double>(d.width()), static_cast<double>(d.height())};
     if (shapes.size() > 1)
         if (const auto all = selops::selectionBounds(d, sel))
             target = *all;

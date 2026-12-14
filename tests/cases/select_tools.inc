@@ -186,9 +186,9 @@ TEST_CASE("Select: dragging outside a corner rotates, in 15 degree steps with Sh
     dragWith(r.select, r, {110, 110}, {50, 150}, withMods(true));
     const Bounds b = must(pathBounds(r.drawing.find(r.a)->path));
     // 45 degrees: the square's diagonal becomes its width.
-    REQUIRE(near(b.width(), 100.0f * std::sqrt(2.0f), 0.05f));
-    REQUIRE(near(b.center().x, 50.0f, 0.05f));
-    REQUIRE(near(b.center().y, 50.0f, 0.05f));
+    REQUIRE(near(b.width(), 100.0 * std::sqrt(2.0), 0.05));
+    REQUIRE(near(b.center().x, 50.0, 0.05));
+    REQUIRE(near(b.center().y, 50.0, 0.05));
     r.drawing.undo();
     REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{0, 0, 100, 100});
 }
@@ -203,7 +203,7 @@ TEST_CASE("Select: scaling a line (no height) does not blow up", "[select][scale
     dragWith(tool, r, {100, 0}, {200, 40}); // the bottom of a zero-height box
     const Bounds b = must(pathBounds(r.drawing.shapes()[0].path));
     REQUIRE(std::isfinite(b.x1));
-    REQUIRE(near(b.height(), 0.0f));
+    REQUIRE(near(b.height(), 0.0));
 }
 
 TEST_CASE("Select: handles only exist for a selection; without one a corner press moves the shape", "[select]")
@@ -320,10 +320,10 @@ TEST_CASE("Direct: dragging a handle reshapes the curve and a smooth anchor keep
     const Point tip = before.pos + before.out; // (100, 77.6)
     dragWith(tool, r, tip, {130, 100});
     const Anchor a = r.drawing.find(id)->path.anchors[0];
-    REQUIRE(near(a.out.x, 30.0f, 1e-3f));
-    REQUIRE(near(a.out.y, 50.0f, 1e-3f));
-    REQUIRE(near(a.in.x, -30.0f * length(before.in) / length(a.out), 1e-2f)); // opposite, old length
-    REQUIRE(near(dot(a.in, a.out), -length(a.in) * length(a.out), 1e-2f));
+    REQUIRE(near(a.out.x, 30.0, 1e-3));
+    REQUIRE(near(a.out.y, 50.0, 1e-3));
+    REQUIRE(near(a.in.x, -30.0 * length(before.in) / length(a.out), 1e-2)); // opposite, old length
+    REQUIRE(near(dot(a.in, a.out), -length(a.in) * length(a.out), 1e-2));
     REQUIRE(a.smooth);
     r.drawing.undo();
     REQUIRE(r.drawing.find(id)->path.anchors[0] == before);

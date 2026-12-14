@@ -126,6 +126,8 @@ All state is in one `AppState`, which is made of parts that each own one kind of
 
 22. **Core type names must not collide with liteui's global names.** `ui/` files include both, and liteui defines `Style`, `Align`, `LineCap` and `LineJoin` at global scope; core's are `ShapeStyle`, `Alignment`, `StrokeCap` and `StrokeJoin` for that reason, and `ui/panels/shape_paint.hpp` is the one place that maps them. The unit tests cannot catch a collision (they do not include liteui), only compiling `ui/` does. Check a new core type name against `third_party/liteui/liteui.hpp`.
 
+23. **Geometry is `double`, drawing is `float`.** Points, bounds, transforms, Béziers, hit testing, tools and the viewport use `double`. `ui/` narrows with `toF()` (`ui/to_float.hpp`) at the call into liteui and nowhere earlier. Paint values (stroke width, opacity, colors) are still `float`.
+
 ## Adding things
 
 | To add | Where | Also |

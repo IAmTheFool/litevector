@@ -126,19 +126,19 @@ TEST_CASE("An edit session is one undo step however many times the shape changes
     REQUIRE_FALSE(d.canUndo()); // a drag in progress is not an undo step yet
     for (int step = 1; step <= 5; ++step)
     {
-        const auto dx = static_cast<float>(step);
+        const auto dx = static_cast<double>(step);
         Shape s = *d.editStart(id);
         s.path = transformed(s.path, Affine::translation({dx, 0}));
         REQUIRE(d.editShape(s));
     }
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 5.0f);
-    REQUIRE(d.editStart(id)->path.anchors[0].pos.x == 0.0f); // the start is remembered
+    REQUIRE(d.find(id)->path.anchors[0].pos.x == 5.0);
+    REQUIRE(d.editStart(id)->path.anchors[0].pos.x == 0.0); // the start is remembered
     REQUIRE(d.commitEdit());
     REQUIRE_FALSE(d.editOpen());
     d.undo();
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 0.0f);
+    REQUIRE(d.find(id)->path.anchors[0].pos.x == 0.0);
     d.redo();
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 5.0f);
+    REQUIRE(d.find(id)->path.anchors[0].pos.x == 5.0);
     d.undo(); // that was the only step beyond the add
     d.undo();
     REQUIRE(d.shapes().empty());
@@ -197,7 +197,7 @@ TEST_CASE("Starting another edit or another operation commits the open one", "[d
     d.undo();
     REQUIRE(d.shapes().size() == 1);
     d.undo();
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 0.0f); // the drag was its own step
+    REQUIRE(d.find(id)->path.anchors[0].pos.x == 0.0); // the drag was its own step
 }
 
 TEST_CASE("replaceShapes changes several shapes in one step", "[drawing][edit]")
@@ -283,7 +283,7 @@ TEST_CASE("setSize keeps shapes outside the smaller page", "[drawing][page]")
     d.addShape(testRect(900, 1200, 950, 1250));
     d.setSize(100, 100);
     REQUIRE(d.shapes().size() == 1);
-    REQUIRE(d.shapes()[0].path.anchors[0].pos.x == 900.0f);
+    REQUIRE(d.shapes()[0].path.anchors[0].pos.x == 900.0);
 }
 
 TEST_CASE("setDocument replaces everything, gives ids 1..n and starts a fresh history", "[drawing]")

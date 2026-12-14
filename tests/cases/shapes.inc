@@ -3,14 +3,14 @@
 TEST_CASE("constrainLine snaps to the eight directions and keeps the length", "[shapes]")
 {
     const Point h = shape::constrainLine({0, 0}, {10, 1});
-    REQUIRE(h.y == 0.0f); // exactly horizontal, not nearly
-    REQUIRE(near(h.x, length(Point{10, 1}), 1e-4f));
+    REQUIRE(h.y == 0.0); // exactly horizontal, not nearly
+    REQUIRE(near(h.x, length(Point{10, 1}), 1e-4));
     const Point v = shape::constrainLine({0, 0}, {1, 10});
-    REQUIRE(v.x == 0.0f); // exactly vertical
-    REQUIRE(near(v.y, length(Point{1, 10}), 1e-4f));
+    REQUIRE(v.x == 0.0); // exactly vertical
+    REQUIRE(near(v.y, length(Point{1, 10}), 1e-4));
     const Point d = shape::constrainLine({0, 0}, {10, 8});
-    REQUIRE(near(d.x, d.y, 1e-4f));
-    REQUIRE(near(length(d), length(Point{10, 8}), 1e-3f));
+    REQUIRE(near(d.x, d.y, 1e-4));
+    REQUIRE(near(length(d), length(Point{10, 8}), 1e-3));
     REQUIRE(shape::constrainLine({3, 3}, {3, 3}) == Point{3, 3});
 }
 
@@ -46,15 +46,15 @@ TEST_CASE("ellipsePath is four smooth anchors on the ellipse", "[shapes]")
     for (const Anchor& a : p.anchors)
     {
         REQUIRE(a.smooth);
-        REQUIRE(near(length(a.pos - Point{50, 50}), 50.0f, 1e-3f));
-        REQUIRE(near(dot(a.in, a.out), -length(a.in) * length(a.out), 1e-2f)); // opposite handles
+        REQUIRE(near(length(a.pos - Point{50, 50}), 50.0, 1e-3));
+        REQUIRE(near(dot(a.in, a.out), -length(a.in) * length(a.out), 1e-2)); // opposite handles
     }
     // Halfway along the first arc, the curve is at 45 degrees on the circle.
-    const Point mid = p.segment(0).at(0.5f);
-    REQUIRE(near(mid.x, 50 + 50 * std::cos(shape::kPi / 4), 0.05f));
-    REQUIRE(near(mid.y, 50 + 50 * std::sin(shape::kPi / 4), 0.05f));
+    const Point mid = p.segment(0).at(0.5);
+    REQUIRE(near(mid.x, 50 + 50 * std::cos(shape::kPi / 4), 0.05));
+    REQUIRE(near(mid.y, 50 + 50 * std::sin(shape::kPi / 4), 0.05));
     // Handles are the circle constant times the radius.
-    REQUIRE(near(p.anchors[0].out.y, bezier::kCircleHandle * 50, 1e-3f));
+    REQUIRE(near(p.anchors[0].out.y, bezier::kCircleHandle * 50, 1e-3));
 }
 
 TEST_CASE("linePath is two corner anchors, open", "[shapes]")
@@ -70,10 +70,10 @@ TEST_CASE("polygonPath puts its corners on the circle, the first at the start an
     const Path p = shape::polygonPath({10, 10}, 5, 6, 0);
     REQUIRE(p.closed);
     REQUIRE(p.anchors.size() == 6);
-    REQUIRE(near(p.anchors[0].pos.x, 15.0f));
-    REQUIRE(near(p.anchors[0].pos.y, 10.0f));
+    REQUIRE(near(p.anchors[0].pos.x, 15.0));
+    REQUIRE(near(p.anchors[0].pos.y, 10.0));
     for (const Anchor& a : p.anchors)
-        REQUIRE(near(distance(a.pos, {10, 10}), 5.0f, 1e-4f));
+        REQUIRE(near(distance(a.pos, {10, 10}), 5.0, 1e-4));
     REQUIRE(shape::polygonPath({0, 0}, 1, 1, 0).anchors.size() == 3); // at least a triangle
 }
 
@@ -82,9 +82,9 @@ TEST_CASE("starPath alternates tips and valleys", "[shapes]")
     const Path p = shape::starPath({0, 0}, 10, 4, 5, -shape::kPi / 2);
     REQUIRE(p.closed);
     REQUIRE(p.anchors.size() == 10);
-    REQUIRE(near(p.anchors[0].pos.x, 0.0f, 1e-4f));
-    REQUIRE(near(p.anchors[0].pos.y, -10.0f, 1e-4f)); // the first tip points up
+    REQUIRE(near(p.anchors[0].pos.x, 0.0, 1e-4));
+    REQUIRE(near(p.anchors[0].pos.y, -10.0, 1e-4)); // the first tip points up
     for (std::size_t i = 0; i < p.anchors.size(); ++i)
-        REQUIRE(near(length(p.anchors[i].pos), i % 2 == 0 ? 10.0f : 4.0f, 1e-4f));
-    REQUIRE(shape::starPath({0, 0}, 1, 0.5f, 1, 0).anchors.size() == 6); // at least three tips
+        REQUIRE(near(length(p.anchors[i].pos), i % 2 == 0 ? 10.0 : 4.0, 1e-4));
+    REQUIRE(shape::starPath({0, 0}, 1, 0.5, 1, 0).anchors.size() == 6); // at least three tips
 }

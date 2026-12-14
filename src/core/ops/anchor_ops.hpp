@@ -28,16 +28,16 @@ inline Anchor withHandle(Anchor a, HandleSide side, Point offset, bool breakSmoo
 {
     Point& moved = side == HandleSide::In ? a.in : a.out;
     Point& other = side == HandleSide::In ? a.out : a.in;
-    const float otherLen = length(other);
+    const double otherLen = length(other);
     moved = offset;
     if (breakSmooth)
     {
         a.smooth = false;
         return a;
     }
-    const float len = length(offset);
-    if (a.smooth && len > 1e-6f)
-        other = offset * (-(otherLen > 1e-6f ? otherLen : len) / len);
+    const double len = length(offset);
+    if (a.smooth && len > 1e-6)
+        other = offset * (-(otherLen > 1e-6 ? otherLen : len) / len);
     return a;
 }
 
@@ -66,14 +66,14 @@ inline Path toggleSmooth(const Path& before, std::size_t index)
         dir = next - a.pos;
     else if (hasPrev)
         dir = a.pos - prev;
-    const float len = length(dir);
-    if (len < 1e-6f)
+    const double len = length(dir);
+    if (len < 1e-6)
         return out;
-    dir = dir * (1.0f / len);
+    dir = dir * (1.0 / len);
     if (hasNext)
-        a.out = dir * (distance(a.pos, next) / 3.0f);
+        a.out = dir * (distance(a.pos, next) / 3.0);
     if (hasPrev)
-        a.in = dir * (-distance(a.pos, prev) / 3.0f);
+        a.in = dir * (-distance(a.pos, prev) / 3.0);
     a.smooth = true;
     return out;
 }

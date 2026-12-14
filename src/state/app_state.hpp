@@ -42,7 +42,7 @@ struct AppState : DocumentSession, ToolState, UiState
     // change the page size.
     void syncViewportToDrawing()
     {
-        viewport.setDocSize(static_cast<float>(drawing.width()), static_cast<float>(drawing.height()));
+        viewport.setDocSize(static_cast<double>(drawing.width()), static_cast<double>(drawing.height()));
     }
 
     // Undo and redo. They can change the page size (a Resize step), so the

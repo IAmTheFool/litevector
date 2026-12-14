@@ -111,7 +111,7 @@ TEST_CASE("Arrange, align, flip, rotate and close through the commands", "[edit]
     editcmd::arrange(r.s, ZMove::ToFront);
     REQUIRE(r.s.drawing.shapes().back().id == r.ids[0]);
     editcmd::align(r.s, Alignment::Right);
-    REQUIRE(must(pathBounds(r.s.drawing.find(r.ids[0])->path)).x1 == 816.0f);
+    REQUIRE(must(pathBounds(r.s.drawing.find(r.ids[0])->path)).x1 == 816.0);
     editcmd::flip(r.s, true);
     editcmd::rotate90(r.s, true);
     REQUIRE(r.s.drawing.canUndo());

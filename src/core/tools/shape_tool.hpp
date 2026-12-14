@@ -68,7 +68,7 @@ public:
 protected:
     // The outline for a drag from `start` to `end` with these modifiers, or
     // nothing when the shape is too small to keep (`minDist`, document units).
-    virtual std::optional<Path> make(Point start, Point end, const PointerMods& mods, float minDist) const = 0;
+    virtual std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const = 0;
 
     // The style a new shape of this tool gets, from the current style.
     virtual ShapeStyle styleFor(const ShapeStyle& current) const { return current; }

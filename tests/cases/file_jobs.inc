@@ -12,7 +12,7 @@ namespace
 void drawShapes(AppState& s, int n)
 {
     for (int i = 0; i < n; ++i)
-        s.drawing.addShape(testRect(static_cast<float>(i), 0, static_cast<float>(i) + 1, 1));
+        s.drawing.addShape(testRect(static_cast<double>(i), 0, static_cast<double>(i) + 1, 1));
 }
 
 std::string readAll(const std::string& path)
@@ -248,7 +248,7 @@ TEST_CASE("Open on a worker replaces the document when nothing changed meanwhile
     REQUIRE(got == JobResult::Ok);
     REQUIRE(p.state.drawing.shapes().size() == 5);
     REQUIRE_FALSE(p.state.dirty());
-    REQUIRE(p.state.viewport.docW() == 500.0f); // the view follows the page, as with the plain open
+    REQUIRE(p.state.viewport.docW() == 500.0); // the view follows the page, as with the plain open
     std::filesystem::remove(path);
 }
 

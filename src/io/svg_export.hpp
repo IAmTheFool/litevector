@@ -17,7 +17,11 @@ namespace svg
 {
 namespace detail
 {
-inline void putNumber(std::ostream& out, float v) { textnum::putFloat(out, v); }
+template <std::floating_point T>
+void putNumber(std::ostream& out, T v)
+{
+    textnum::putReal(out, v);
+}
 
 inline void putPoint(std::ostream& out, Point p)
 {

@@ -18,7 +18,7 @@ struct Clipboard
 namespace clipops
 {
 // How far a paste or a duplicate lands from the original, so it can be seen.
-inline constexpr float kPasteOffset = 12.0f;
+inline constexpr double kPasteOffset = 12.0;
 
 inline Clipboard copy(const Drawing& d, const Selection& sel) { return Clipboard{selops::selectedShapes(d, sel)}; }
 

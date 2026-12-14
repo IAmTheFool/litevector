@@ -116,7 +116,7 @@ private:
         s.fill.reset();
         if (!s.stroke)
             s.stroke = Rgba8{60, 160, 255, 255};
-        s.opacity = 1.0f;
+        s.opacity = 1.0;
         return s;
     }
 

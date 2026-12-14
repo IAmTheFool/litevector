@@ -197,3 +197,28 @@ TEST_CASE("litevector load of a damaged file changes nothing", "[io][litevector]
     REQUIRE(d.width() == 640);
     std::filesystem::remove(path);
 }
+
+TEST_CASE("litevector keeps coordinates a float cannot hold", "[io][litevector]")
+{
+    // At 8000 units a float steps by about 0.0005, so this would not survive one.
+    const double x = 8000.000123456789;
+    Drawing d;
+    d.setDocument({testRect(x, 1.0 / 3.0, x + 1e-7, 2)}, 640, 480);
+    const auto loaded = must(parsed(written(d)));
+    REQUIRE(loaded.shapes[0].path == d.shapes()[0].path); // exact, not near
+}
+
+TEST_CASE("litevector rewrites a float-era file byte for byte", "[io][litevector]")
+{
+    // Numbers as the float build wrote them must not grow extra digits.
+    const std::string old = "LITEVECTOR1\n"
+                            "640 480\n"
+                            "1\n"
+                            "0 0 0 0 0 0 255 1 20 20 20 255 12.5 0 0 0.35 2\n"
+                            "0.1 -7 0 0 0 0 0\n"
+                            "1e+06 3.3333333 0 0 0 0 0\n";
+    std::istringstream in(old);
+    Drawing d;
+    REQUIRE(litevector::read(in, d));
+    REQUIRE(written(d) == old);
+}

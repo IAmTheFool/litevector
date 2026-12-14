@@ -321,6 +321,11 @@ Declares: `keyForLetter()`, `makeAppMenus()`
 ### `ui/color_convert.hpp` (6 lines)
 core/ has its own Rgba8; this is the one place it meets liteui's Color.
 
+### `ui/to_float.hpp` (5 lines)
+Geometry is double and liteui draws in float; toF() is the one narrowing step.
+
+Declares: `toF()`
+
 ### `ui/damage_poller.hpp` (75 lines)
 Turns "has this canvas's picture gone stale?" checks into CanvasDamage.  A canvas used to say so through View::canvasDirtySource, which LiteUI polled. A CanvasDamage is pushed instead: nothing repaints until someone calls invalidate() / invalidateAll() on it. Most of this app's canvases (slider, brush preview, color button, canvas panel) read state that has no place to push from (a getter, a revision number), so they still need a check that runs once per frame. This class is that one place.  v.canvasDamage = damage.watch([&] { return somethingChanged(); });  `changed` runs once per frame, before LiteUI reads any source (it is the poll handler's job, see LiteUI::setPollHandler), and a true result calls invalidateAll() on the damage it returned. Anything that does know what changed and where (a stroke, a worker tile) skips the check and invalidates the returned damage itself, which is what a retained canvas will do.  Watches live as long as the poller. It must outlive the LiteUI it polls for and the views that hold the damage.
 

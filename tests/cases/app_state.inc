@@ -46,7 +46,7 @@ TEST_CASE("toolContext carries the live zoom", "[app][tools]")
 {
     AppState s;
     s.viewport.setViewSize(1000, 700);
-    s.viewport.zoomAboutCenter(2.0f);
+    s.viewport.zoomAboutCenter(2.0);
     REQUIRE(s.toolContext().pxScale == s.viewport.pxScale());
 }
 
@@ -66,9 +66,9 @@ TEST_CASE("undo of a page resize re-fits the view", "[app][undo]")
     AppState s;
     s.drawing.setSize(2000, 1000);
     s.syncViewportToDrawing();
-    REQUIRE(s.viewport.docW() == 2000.0f);
+    REQUIRE(s.viewport.docW() == 2000.0);
     s.undo();
-    REQUIRE(s.viewport.docW() == 816.0f);
+    REQUIRE(s.viewport.docW() == 816.0);
 }
 
 TEST_CASE("New document clears the selection and the drawing", "[app][doc]")

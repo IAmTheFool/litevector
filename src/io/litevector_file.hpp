@@ -24,7 +24,7 @@
 //   ...
 // repeated per shape (one anchor line per anchor). Coordinates are in document
 // units, the handles are offsets from their anchor. Numbers are written in the
-// shortest form that reads back as exactly the same float, the same way on every
+// shortest form that reads back as exactly the same number, the same way on every
 // machine (see io/text_numbers.hpp). The format is documented in
 // docs/file-format.md. Depends on core/ only.
 namespace litevector
@@ -95,21 +95,21 @@ inline void writeDocument(std::ostream& out, int width, int height, const std::v
         out.put(' ');
         putColor(out, s.style.stroke);
         out.put(' ');
-        textnum::putFloat(out, s.style.strokeWidth);
+        textnum::putReal(out, s.style.strokeWidth);
         out.put(' ');
         textnum::putInt(out, static_cast<int>(s.style.cap));
         out.put(' ');
         textnum::putInt(out, static_cast<int>(s.style.join));
         out.put(' ');
-        textnum::putFloat(out, s.style.opacity);
+        textnum::putReal(out, s.style.opacity);
         out.put(' ');
         textnum::putSize(out, s.path.anchors.size());
         out.put('\n');
         for (const Anchor& a : s.path.anchors)
         {
-            for (const float v : {a.pos.x, a.pos.y, a.in.x, a.in.y, a.out.x, a.out.y})
+            for (const double v : {a.pos.x, a.pos.y, a.in.x, a.in.y, a.out.x, a.out.y})
             {
-                textnum::putFloat(out, v);
+                textnum::putReal(out, v);
                 out.put(' ');
             }
             textnum::putInt(out, a.smooth ? 1 : 0);

@@ -84,7 +84,7 @@
 
 namespace
 {
-bool near(float a, float b, float eps = 0.01f) { return std::fabs(a - b) <= eps; }
+bool near(double a, double b, double eps = 0.01) { return std::fabs(a - b) <= eps; }
 
 // The value of an optional that a test expects to hold one. An empty one fails the
 // test (Catch2 reports the exception) instead of being dereferenced; clang-tidy
@@ -106,7 +106,7 @@ T must(std::optional<T>&& o)
 }
 
 // A closed rectangle shape in the default style.
-Shape testRect(float x0, float y0, float x1, float y1)
+Shape testRect(double x0, double y0, double x1, double y1)
 {
     Shape s;
     s.path = shape::rectPath(Bounds{x0, y0, x1, y1});
@@ -119,7 +119,7 @@ struct ToolRig
     Drawing drawing;
     Selection selection;
     ShapeStyle style;
-    float px = 1.0f;
+    double px = 1.0;
     ToolContext ctx() { return ToolContext{drawing, selection, style, px}; }
 };
 

@@ -38,8 +38,8 @@ inline bool readColor(textnum::TokenReader& t, std::optional<Rgba8>& out)
 
 inline bool readAnchor(textnum::TokenReader& t, Anchor& a)
 {
-    return t.readFloat(a.pos.x) && t.readFloat(a.pos.y) && t.readFloat(a.in.x) && t.readFloat(a.in.y) &&
-           t.readFloat(a.out.x) && t.readFloat(a.out.y) && readFlag(t, a.smooth);
+    return t.readReal(a.pos.x) && t.readReal(a.pos.y) && t.readReal(a.in.x) && t.readReal(a.in.y) &&
+           t.readReal(a.out.x) && t.readReal(a.out.y) && readFlag(t, a.smooth);
 }
 
 inline bool readShape(textnum::TokenReader& t, Shape& s)
@@ -48,8 +48,8 @@ inline bool readShape(textnum::TokenReader& t, Shape& s)
     std::size_t anchorCount = 0;
     float opacity = 1.0f;
     if (!t.readInt(group) || group < 0 || !readFlag(t, s.path.closed) || !readColor(t, s.style.fill) ||
-        !readColor(t, s.style.stroke) || !t.readFloat(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
-        !t.readInt(cap) || !t.readInt(join) || !t.readFloat(opacity) || !t.readSize(anchorCount))
+        !readColor(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
+        !t.readInt(cap) || !t.readInt(join) || !t.readReal(opacity) || !t.readSize(anchorCount))
         return false;
     if (cap < 0 || cap > 2 || join < 0 || join > 2)
         return false; // a value this version does not know: refuse, never guess

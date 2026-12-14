@@ -2,6 +2,7 @@
 #include <cmath>
 #include "core/document/drawing.hpp"
 #include "core/viewport/viewport.hpp"
+#include "ui/to_float.hpp"
 
 // Where the page sits on the canvas, in logical units: its top-left corner, the
 // document-to-canvas scale and its size. One definition for the code that
@@ -19,13 +20,13 @@ inline PageGeometry pageGeometry(const Viewport& vp, const Drawing& drawing)
 {
     PageGeometry p;
     p.view = vp.geometry();
-    p.k = vp.pxScale();
+    p.k = toF(vp.pxScale());
     // Page origin. Rounded in DEVICE pixels (not logical units) so a 100% page
     // lands exactly on the pixel grid at any display scale, including
     // fractional ones like 125% / 150%.
-    const float d = vp.dpr();
-    p.ox = (std::floor(p.view.offX * d) - std::round(vp.scrollX() * d)) / d + kViewMargin;
-    p.oy = (std::floor(p.view.offY * d) - std::round(vp.scrollY() * d)) / d + kViewMargin;
+    const double d = vp.dpr();
+    p.ox = toF((std::floor(p.view.offX * d) - std::round(vp.scrollX() * d)) / d + kViewMargin);
+    p.oy = toF((std::floor(p.view.offY * d) - std::round(vp.scrollY() * d)) / d + kViewMargin);
     p.pw = static_cast<float>(drawing.width()) * p.k;
     p.ph = static_cast<float>(drawing.height()) * p.k;
     return p;

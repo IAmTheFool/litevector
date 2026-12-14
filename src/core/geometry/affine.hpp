@@ -8,7 +8,7 @@
 // linear part a, b, c, d counts, so a translation leaves handles alone.
 struct Affine
 {
-    float a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+    double a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
 
     Point apply(Point p) const { return {a * p.x + c * p.y + e, b * p.x + d * p.y + f}; }
     Point applyVector(Point v) const { return {a * v.x + c * v.y, b * v.x + d * v.y}; }
@@ -30,15 +30,15 @@ struct Affine
 
     // Scales by (sx, sy) about `origin`, which stays where it is. A negative
     // factor mirrors.
-    static Affine scaling(Point origin, float sx, float sy)
+    static Affine scaling(Point origin, double sx, double sy)
     {
         return {sx, 0, 0, sy, origin.x - sx * origin.x, origin.y - sy * origin.y};
     }
 
     // Turns by `radians` about `origin` (clockwise on screen, y grows downward).
-    static Affine rotation(Point origin, float radians)
+    static Affine rotation(Point origin, double radians)
     {
-        const float c = std::cos(radians), s = std::sin(radians);
+        const double c = std::cos(radians), s = std::sin(radians);
         return {c, s, -s, c, origin.x - c * origin.x + s * origin.y, origin.y - s * origin.x - c * origin.y};
     }
 };

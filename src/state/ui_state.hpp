@@ -33,7 +33,7 @@ struct UiState
     // way, not as a document point, so the shown position stays right while the
     // view zooms or scrolls under a still pointer. Hover is not part of the
     // picture or the view: it has no revision and never repaints the canvas.
-    void setHover(float x, float y)
+    void setHover(double x, double y)
     {
         hoverX_ = x;
         hoverY_ = y;
@@ -41,13 +41,13 @@ struct UiState
     }
     void clearHover() { hoverValid_ = false; }
     bool hoverValid() const { return hoverValid_; }
-    float hoverX() const { return hoverX_; }
-    float hoverY() const { return hoverY_; }
+    double hoverX() const { return hoverX_; }
+    double hoverY() const { return hoverY_; }
 
 protected:
     Overlays overlays_; // AppState also writes ConfirmSave here
 
 private:
-    float hoverX_ = 0, hoverY_ = 0;
+    double hoverX_ = 0, hoverY_ = 0;
     bool hoverValid_ = false;
 };

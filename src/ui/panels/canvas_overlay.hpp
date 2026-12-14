@@ -22,17 +22,18 @@ inline constexpr Color kWhite{255, 255, 255, 255};
 inline void square(CanvasContext& ctx, Point p, float size, float px, Color fill)
 {
     const float s = size * px;
+    const float x = toF(p.x), y = toF(p.y);
     ctx.setFillColor(fill);
-    ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+    ctx.fillRect(x - s / 2, y - s / 2, s, s);
     ctx.setStrokeColor(kBlue);
     ctx.setLineWidth(px);
-    ctx.strokeRect(p.x - s / 2, p.y - s / 2, s, s);
+    ctx.strokeRect(x - s / 2, y - s / 2, s, s);
 }
 
 inline void knob(CanvasContext& ctx, Point p, float px)
 {
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 3.0f * px, 0, 6.2831853f);
+    ctx.arc(toF(p.x), toF(p.y), 3.0f * px, 0, 6.2831853f);
     ctx.setFillColor(kBlue);
     ctx.fill();
 }
@@ -40,8 +41,8 @@ inline void knob(CanvasContext& ctx, Point p, float px)
 inline void handleLine(CanvasContext& ctx, Point from, Point to, float px)
 {
     ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
+    ctx.moveTo(toF(from.x), toF(from.y));
+    ctx.lineTo(toF(to.x), toF(to.y));
     ctx.setStrokeColor(kBlue);
     ctx.setLineWidth(px);
     ctx.stroke();
@@ -71,7 +72,7 @@ inline void selectionBox(CanvasContext& ctx, const Drawing& d, const Selection& 
         return;
     ctx.setStrokeColor(kBlue);
     ctx.setLineWidth(px);
-    ctx.strokeRect(box->x0, box->y0, box->width(), box->height());
+    ctx.strokeRect(toF(box->x0), toF(box->y0), toF(box->width()), toF(box->height()));
     for (BoxHandle h : boxhandle::kScaleHandles)
         square(ctx, boxhandle::position(*box, h), 7.0f, px, kWhite);
 }
@@ -113,11 +114,11 @@ inline void toolOverlay(CanvasContext& ctx, const ToolOverlay& o, bool outlineMo
     {
         const Bounds& m = *o.marquee;
         ctx.setFillColor(Color{40, 140, 255, 35});
-        ctx.fillRect(m.x0, m.y0, m.width(), m.height());
+        ctx.fillRect(toF(m.x0), toF(m.y0), toF(m.width()), toF(m.height()));
         ctx.setStrokeColor(kBlue);
         ctx.setLineWidth(px);
         ctx.setLineDash({4.0f * px, 3.0f * px});
-        ctx.strokeRect(m.x0, m.y0, m.width(), m.height());
+        ctx.strokeRect(toF(m.x0), toF(m.y0), toF(m.width()), toF(m.height()));
         ctx.setLineDash({});
     }
 }

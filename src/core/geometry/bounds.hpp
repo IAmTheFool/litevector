@@ -7,10 +7,10 @@
 // An axis-aligned box in document units, x0 <= x1 and y0 <= y1.
 struct Bounds
 {
-    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
 
-    float width() const { return x1 - x0; }
-    float height() const { return y1 - y0; }
+    double width() const { return x1 - x0; }
+    double height() const { return y1 - y0; }
     Point center() const { return {(x0 + x1) / 2, (y0 + y1) / 2}; }
 
     bool contains(Point p) const { return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; }
@@ -20,7 +20,7 @@ struct Bounds
     {
         return {std::min(x0, o.x0), std::min(y0, o.y0), std::max(x1, o.x1), std::max(y1, o.y1)};
     }
-    Bounds expanded(float m) const { return {x0 - m, y0 - m, x1 + m, y1 + m}; }
+    Bounds expanded(double m) const { return {x0 - m, y0 - m, x1 + m, y1 + m}; }
 
     // The box with corners a and b, in either order.
     static Bounds fromCorners(Point a, Point b)

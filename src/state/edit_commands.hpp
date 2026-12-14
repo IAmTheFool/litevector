@@ -44,7 +44,7 @@ inline void pasteInPlace(AppState& s) { clipops::paste(s.drawing, s.selection, s
 inline void duplicate(AppState& s) { clipops::duplicate(s.drawing, s.selection, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
 
 // The arrow keys: moves the selection by (dx, dy) document units.
-inline void nudge(AppState& s, float dx, float dy) { selops::transform(s.drawing, s.selection, Affine::translation(Point{dx, dy})); }
+inline void nudge(AppState& s, double dx, double dy) { selops::transform(s.drawing, s.selection, Affine::translation(Point{dx, dy})); }
 
 inline void arrange(AppState& s, ZMove m) { selops::arrange(s.drawing, s.selection, m); }
 inline void group(AppState& s) { selops::group(s.drawing, s.selection); }

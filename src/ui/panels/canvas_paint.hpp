@@ -9,7 +9,7 @@
 #include "ui/panels/shape_paint.hpp"
 
 // Drawing code for the canvas panel: everything that calls CanvasContext.
-static_assert(kScrollbarSize == kScrollbarThickness,
+static_assert(static_cast<float>(kScrollbarSize) == kScrollbarThickness,
               "core/viewport/viewport.hpp must use liteui's scrollbar thickness");
 
 // Drawn over everything while a file is dragged over the canvas.
@@ -31,26 +31,26 @@ inline void drawDropOverlay(CanvasContext& ctx)
 inline void drawScrollbars(CanvasContext& ctx, const Viewport& vp, const ViewGeometry& g)
 {
     const float w = ctx.width(), h = ctx.height();
-    const float bar = kScrollbarSize;
+    const float bar = toF(kScrollbarSize);
     const Color track{45, 45, 48}, thumb{110, 110, 115};
     if (g.vbar)
     {
         ctx.setFillColor(track);
-        ctx.fillRect(w - bar, 0, bar, g.availH);
+        ctx.fillRect(w - bar, 0, bar, toF(g.availH));
         const Thumb t = vp.verticalThumb(g);
         ctx.setFillColor(thumb);
         ctx.beginPath();
-        ctx.roundRect(w - bar + 2, t.pos + 1, bar - 4, t.len - 2, 3);
+        ctx.roundRect(w - bar + 2, toF(t.pos) + 1, bar - 4, toF(t.len) - 2, 3);
         ctx.fill();
     }
     if (g.hbar)
     {
         ctx.setFillColor(track);
-        ctx.fillRect(0, h - bar, g.availW, bar);
+        ctx.fillRect(0, h - bar, toF(g.availW), bar);
         const Thumb t = vp.horizontalThumb(g);
         ctx.setFillColor(thumb);
         ctx.beginPath();
-        ctx.roundRect(t.pos + 1, h - bar + 2, t.len - 2, bar - 4, 3);
+        ctx.roundRect(toF(t.pos) + 1, h - bar + 2, toF(t.len) - 2, bar - 4, 3);
         ctx.fill();
     }
     if (g.vbar && g.hbar) // the corner where the two bars meet
@@ -86,7 +86,7 @@ inline void paintCanvas(CanvasContext& ctx, const Viewport& vp, const Drawing& d
     // the scrollbars.
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, g.availW, g.availH);
+    ctx.rect(0, 0, toF(g.availW), toF(g.availH));
     ctx.clip();
 
     ctx.setFillColor(Color{0, 0, 0, 90}); // drop shadow

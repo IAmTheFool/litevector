@@ -34,8 +34,8 @@ TEST_CASE("withHandle on a smooth anchor turns the other handle and keeps its le
     Anchor a{{0, 0}, {-4, 0}, {4, 0}, true};
     const Anchor b = anchorops::withHandle(a, HandleSide::Out, {0, 10}, false);
     REQUIRE(b.out == Point{0, 10});
-    REQUIRE(near(b.in.x, 0.0f, 1e-5f));
-    REQUIRE(near(b.in.y, -4.0f, 1e-5f)); // opposite direction, the old length 4
+    REQUIRE(near(b.in.x, 0.0, 1e-5));
+    REQUIRE(near(b.in.y, -4.0, 1e-5)); // opposite direction, the old length 4
     REQUIRE(b.smooth);
 }
 
@@ -44,8 +44,8 @@ TEST_CASE("withHandle: a missing opposite handle takes the dragged one's length;
     Anchor a{{0, 0}, {}, {}, true};
     const Anchor b = anchorops::withHandle(a, HandleSide::In, {3, 4}, false);
     REQUIRE(b.in == Point{3, 4});
-    REQUIRE(near(b.out.x, -3.0f, 1e-5f));
-    REQUIRE(near(b.out.y, -4.0f, 1e-5f));
+    REQUIRE(near(b.out.x, -3.0, 1e-5));
+    REQUIRE(near(b.out.y, -4.0, 1e-5));
     Anchor c{{0, 0}, {-4, 0}, {4, 0}, true};
     const Anchor d = anchorops::withHandle(c, HandleSide::Out, {0, 10}, true);
     REQUIRE(d.in == Point{-4, 0}); // the other did not turn
@@ -60,9 +60,9 @@ TEST_CASE("toggleSmooth makes a corner smooth along its neighbours and back", "[
     const Anchor& a = smooth.anchors[1];
     REQUIRE(a.smooth);
     // Neighbours (0,0) and (20,0): the tangent is horizontal; a third of the way to each.
-    REQUIRE(near(a.out.x, distance({10, 10}, {20, 0}) / 3, 1e-3f));
-    REQUIRE(near(a.out.y, 0.0f, 1e-4f));
-    REQUIRE(near(a.in.x, -a.out.x, 1e-4f));
+    REQUIRE(near(a.out.x, distance({10, 10}, {20, 0}) / 3, 1e-3));
+    REQUIRE(near(a.out.y, 0.0, 1e-4));
+    REQUIRE(near(a.in.x, -a.out.x, 1e-4));
     const Path corner = anchorops::toggleSmooth(smooth, 1);
     REQUIRE(isZero(corner.anchors[1].in));
     REQUIRE(isZero(corner.anchors[1].out));
@@ -74,7 +74,7 @@ TEST_CASE("toggleSmooth at the end of an open path uses its one neighbour", "[op
     const Path p = anchorops::toggleSmooth(threeCorners(), 0);
     REQUIRE(p.anchors[0].smooth);
     REQUIRE(isZero(p.anchors[0].in)); // there is no previous anchor
-    REQUIRE(near(length(p.anchors[0].out), distance({0, 0}, {10, 10}) / 3, 1e-3f));
+    REQUIRE(near(length(p.anchors[0].out), distance({0, 0}, {10, 10}) / 3, 1e-3));
     Path lone;
     lone.anchors.push_back(Anchor{{1, 1}, {}, {}, false});
     REQUIRE(anchorops::toggleSmooth(lone, 0) == lone); // nothing to follow
@@ -122,10 +122,10 @@ TEST_CASE("transform moves every selected shape in one step and leaves the rest"
     Drawing d;
     const auto ids = d.addShapes({testRect(0, 0, 10, 10), testRect(20, 20, 30, 30)});
     REQUIRE(selops::transform(d, selectionOf({ids[0]}), Affine::translation({5, 0})));
-    REQUIRE(d.find(ids[0])->path.anchors[0].pos.x == 5.0f);
-    REQUIRE(d.find(ids[1])->path.anchors[0].pos.x == 20.0f);
+    REQUIRE(d.find(ids[0])->path.anchors[0].pos.x == 5.0);
+    REQUIRE(d.find(ids[1])->path.anchors[0].pos.x == 20.0);
     d.undo();
-    REQUIRE(d.find(ids[0])->path.anchors[0].pos.x == 0.0f);
+    REQUIRE(d.find(ids[0])->path.anchors[0].pos.x == 0.0);
     REQUIRE_FALSE(selops::transform(d, Selection{}, Affine::translation({1, 1}))); // nothing selected
 }
 
@@ -149,12 +149,12 @@ TEST_CASE("rotate90 turns a wide box into a tall one about the same centre", "[o
     const ShapeId id = d.addShape(testRect(0, 0, 10, 4));
     REQUIRE(selops::rotate90(d, selectionOf({id}), true));
     const Bounds b = must(pathBounds(d.find(id)->path));
-    REQUIRE(near(b.width(), 4.0f, 1e-3f));
-    REQUIRE(near(b.height(), 10.0f, 1e-3f));
-    REQUIRE(near(b.center().x, 5.0f, 1e-3f));
-    REQUIRE(near(b.center().y, 2.0f, 1e-3f));
+    REQUIRE(near(b.width(), 4.0, 1e-3));
+    REQUIRE(near(b.height(), 10.0, 1e-3));
+    REQUIRE(near(b.center().x, 5.0, 1e-3));
+    REQUIRE(near(b.center().y, 2.0, 1e-3));
     selops::rotate90(d, selectionOf({id}), false); // and back
-    REQUIRE(near(must(pathBounds(d.find(id)->path)).width(), 10.0f, 1e-3f));
+    REQUIRE(near(must(pathBounds(d.find(id)->path)).width(), 10.0, 1e-3));
 }
 
 TEST_CASE("group needs two shapes, gives them one group id, and ungroup takes it away", "[ops][group]")
@@ -258,10 +258,10 @@ TEST_CASE("align lines several shapes up on the selection's box", "[ops][align]"
     const auto ids = d.addShapes({testRect(10, 0, 20, 10), testRect(50, 30, 90, 40)});
     const Selection sel = selectionOf(ids);
     REQUIRE(alignops::align(d, sel, Alignment::Left));
-    REQUIRE(d.find(ids[1])->path.anchors[0].pos.x == 10.0f);
+    REQUIRE(d.find(ids[1])->path.anchors[0].pos.x == 10.0);
     REQUIRE_FALSE(alignops::align(d, sel, Alignment::Left)); // already there: no step
     REQUIRE(alignops::align(d, sel, Alignment::Bottom));
-    REQUIRE(must(pathBounds(d.find(ids[0])->path)).y1 == 40.0f);
+    REQUIRE(must(pathBounds(d.find(ids[0])->path)).y1 == 40.0);
     REQUIRE(alignops::align(d, sel, Alignment::HCenter));
     REQUIRE(near(must(pathBounds(d.find(ids[0])->path)).center().x, must(pathBounds(d.find(ids[1])->path)).center().x));
 }
@@ -272,8 +272,8 @@ TEST_CASE("align with one shape lines it up with the page", "[ops][align]")
     d.reset(200, 100);
     const ShapeId id = d.addShape(testRect(50, 10, 70, 30));
     REQUIRE(alignops::align(d, selectionOf({id}), Alignment::Right));
-    REQUIRE(must(pathBounds(d.find(id)->path)).x1 == 200.0f);
+    REQUIRE(must(pathBounds(d.find(id)->path)).x1 == 200.0);
     REQUIRE(alignops::align(d, selectionOf({id}), Alignment::VCenter));
-    REQUIRE(near(must(pathBounds(d.find(id)->path)).center().y, 50.0f));
+    REQUIRE(near(must(pathBounds(d.find(id)->path)).center().y, 50.0));
     REQUIRE_FALSE(alignops::align(d, Selection{}, Alignment::Top));
 }

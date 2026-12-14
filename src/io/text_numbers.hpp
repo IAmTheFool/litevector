@@ -1,4 +1,5 @@
 #pragma once
+#include <concepts>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
@@ -34,10 +35,11 @@ inline void putSize(std::ostream& out, std::size_t v)
 
 // The shortest text that reads back as exactly `v`. A non-finite value (which
 // no tool produces) is written as 0 so the file stays readable.
-inline void putFloat(std::ostream& out, float v)
+template <std::floating_point T>
+void putReal(std::ostream& out, T v)
 {
     if (!std::isfinite(v))
-        v = 0.0f;
+        v = 0;
     char buf[32];
     const auto res = std::to_chars(buf, buf + sizeof buf, v);
     out.write(buf, res.ptr - buf);
@@ -52,7 +54,7 @@ inline constexpr std::size_t kMaxTokenLength = 64;
 // Reads whitespace-separated tokens and turns them into numbers, strictly: a
 // token must be a number from its first character to its last. "+5", "0x10",
 // "12abc", "5.0" for an integer and an empty token are all refused, and so is a
-// float that is not finite.
+// real number that is not finite.
 class TokenReader
 {
 public:
@@ -95,7 +97,8 @@ public:
         return next(t) && parse(t, v);
     }
 
-    bool readFloat(float& v)
+    template <std::floating_point T>
+    bool readReal(T& v)
     {
         std::string_view t;
         return next(t) && parse(t, v) && std::isfinite(v);
