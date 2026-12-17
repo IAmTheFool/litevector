@@ -1371,6 +1371,138 @@ size_t caretIndexForX(const std::string &text, const TextStyle &style,
                       FontStyle fontStyleVal, float clickX);
 } // namespace liteui_text
 
+// ---------------- Text layout for editors ----------------
+//
+// TextLayout answers what a text editor has to know about a block of text:
+// where the lines break, where the caret goes, which character was clicked and
+// which rectangles a selection covers. It needs no window and no Canvas.
+//
+//   liteui_text::TextFont font;
+//   font.size = 24;
+//   liteui_text::TextLayout layout("Hello world", font, {200.0f});
+//   liteui_text::TextPosition pos = layout.hitTest(mouseX, mouseY);
+//   liteui_text::TextRect caret = layout.caretRect(pos);
+//
+// Indexes are BYTE offsets into the UTF-8 text, so text.insert(pos.index, ...)
+// works directly. Positions returned here never fall inside a character. All
+// coordinates are logical pixels from the layout box's top-left corner.
+//
+// A TextLayout is an immutable value: after the text, font or width changes,
+// build a new one. It requires the LITEUI_IMPLEMENTATION translation unit.
+namespace liteui_text {
+
+struct TextFont {
+  std::string family; // empty = platform default UI font
+  float size = 16.0f;
+  FontWeight weight = FontWeight::Regular;
+  FontStyle style = FontStyle::Normal;
+  bool underline = false;
+  bool strikethrough = false;
+  float letterSpacing = 0;
+  float lineHeight = 0; // pixels from one line to the next; 0 = from the font
+};
+
+struct TextLayoutOptions {
+  float width = -1; // wrap at this width; negative = break only at newlines
+  TextAlign align = TextAlign::Start;
+};
+
+struct TextRect {
+  float x = 0, y = 0, width = 0, height = 0;
+};
+
+// A caret position. Where a line wraps, one index has two places on screen: the
+// end of the upper line and the start of the lower one. atLineEnd picks the
+// upper one.
+struct TextPosition {
+  size_t index = 0;
+  bool atLineEnd = false;
+  bool operator==(const TextPosition &) const = default;
+};
+
+// One character as the user sees it (an accented letter or an emoji is one).
+// `leading` is the x of the edge where it starts and `trailing` where it ends;
+// in right-to-left text leading is the larger of the two.
+struct TextCluster {
+  size_t start = 0, end = 0;
+  float leading = 0, trailing = 0;
+};
+
+struct TextLine {
+  size_t start = 0, end = 0; // bytes [start, end), without the newline
+  float x = 0, y = 0, width = 0, height = 0;
+  float baseline = 0; // y of the baseline, from the top of the layout
+  size_t firstCluster = 0, clusterCount = 0;
+  bool wraps = false; // broken by the width, not by a newline
+};
+
+// Rendered text. image holds straight-alpha RGBA pixels (LiteUI's CanvasImage),
+// trimmed to what was actually drawn. (x, y) is where its top-left pixel goes,
+// in pixels from the layout's origin; either can be negative, because italics
+// and accents may reach outside the layout box.
+struct TextBitmap {
+  int x = 0, y = 0;
+  CanvasImage image;
+};
+
+// Names of the installed font families, sorted, for a font picker.
+std::vector<std::string> fontFamilies();
+
+class TextLayout {
+public:
+  TextLayout() : TextLayout(std::string(), TextFont{}) {}
+  // Bytes that are not valid UTF-8 (and NUL) are replaced by '?', one for one,
+  // so indexes into the caller's string stay correct.
+  TextLayout(std::string utf8, TextFont font, TextLayoutOptions options = {});
+
+  const std::string &text() const { return text_; }
+  const TextFont &font() const { return font_; }
+  const TextLayoutOptions &options() const { return options_; }
+  float width() const { return width_; }   // right edge of the widest line
+  float height() const { return height_; } // bottom edge of the last line
+  const std::vector<TextLine> &lines() const { return lines_; }
+  const std::vector<TextCluster> &clusters() const { return clusters_; }
+
+  size_t lineOf(TextPosition pos) const;
+  TextRect caretRect(TextPosition pos, float caretWidth = 1.0f) const;
+  TextPosition hitTest(float x, float y) const;
+  // Highlight rectangles between two indexes, given in either order.
+  std::vector<TextRect> selectionRects(size_t a, size_t b) const;
+
+  // Keyboard movement. next/previous follow the order of the text (not the
+  // screen order), which differs only in right-to-left text.
+  TextPosition next(TextPosition pos) const;
+  TextPosition previous(TextPosition pos) const;
+  TextPosition nextWord(TextPosition pos) const;
+  TextPosition previousWord(TextPosition pos) const;
+  TextPosition lineHome(TextPosition pos) const;
+  TextPosition lineEnd(TextPosition pos) const;
+  // Up (delta -1) or down (+1). Pass the caret x from when vertical movement
+  // began as preferredX, so passing through a short line keeps the column.
+  TextPosition moveLines(TextPosition pos, int delta, float preferredX) const;
+
+  // Draws the text in `color` on a transparent background. scale is pixels per
+  // layout unit; with antialias off every pixel is fully on or fully off. Color
+  // emoji keep their own colors. Throws std::length_error if the picture would
+  // exceed 64 megapixels.
+  TextBitmap rasterize(Color color, float scale = 1.0f,
+                       bool antialias = true) const;
+
+private:
+  TextStyle style() const;
+  float caretX(const TextLine &line, size_t index) const;
+
+  std::string text_;
+  TextFont font_;
+  TextLayoutOptions options_;
+  std::vector<TextLine> lines_;
+  std::vector<TextCluster> clusters_;
+  std::vector<size_t> stops_; // every index the caret may rest on, sorted
+  float width_ = 0, height_ = 0;
+};
+
+} // namespace liteui_text
+
 namespace liteui_image {
 // 8-bit RGBA convenience wrappers over decodeFileInto / decodeMemoryInto
 // (declared further down, with the rules they share): same content-based
@@ -2980,6 +3112,39 @@ struct TooltipStyle {
 // The application window. Declared here as a thin handle; the platform
 // implementation (Win32 / Wayland) lives in the LITEUI_IMPLEMENTATION section.
 class LiteUIImpl;
+// What the system says about the color of the monitor the window is on, as
+// plain data (see LiteUI::monitorColor). Only some platforms can say anything.
+struct MonitorColor {
+  // The answer is in. False: the platform has no color-management interface
+  // (or the compositor does not offer it), or it has not answered yet.
+  bool known = false;
+  // The monitor's ICC profile, when the platform describes it by one.
+  std::vector<uint8_t> icc;
+  // Or its color volume as numbers: CIE 1931 xy of the red, green and blue
+  // primaries and the white point (rx ry gx gy bx by wx wy) and the transfer
+  // function. Valid when hasPrimaries.
+  bool hasPrimaries = false;
+  double primaries[8] = {};
+  enum class Transfer {
+    Unknown,  // not given
+    Srgb,     // the sRGB curve (also extended-range sRGB, over 0..1)
+    Power,    // a pure power curve: `power`
+    Gamma22,  // 2.2
+    Gamma28,  // 2.8
+    Bt1886,   // the BT.1886 display curve (about 2.4)
+    Other     // anything else: PQ, HLG, linear, log... an HDR output
+  };
+  Transfer transfer = Transfer::Unknown;
+  double power = 0.0; // the exponent, for Transfer::Power
+  bool operator==(const MonitorColor &) const = default;
+};
+
+// The colors a window's pixels are in, as told to the system.
+enum class ContentColor {
+  Unspecified, // nothing is declared: the system takes the window to be sRGB
+  Monitor      // the window's pixels are in the monitor color the application last read (MonitorColor)
+};
+
 class LiteUI {
 public:
   explicit LiteUI(const std::string &title = "Window", int width = -1,
@@ -3043,6 +3208,31 @@ public:
   // changed the display scale). The window is laid out and repainted
   // afterwards. Set it from the UI thread.
   void setScaleChangedHandler(std::function<void()> fn);
+  // Runs on the UI thread when the monitor the window is on, or what is known
+  // about it (its color profile, whether the system color-manages it), may
+  // have changed: the window moved to another monitor, the display setup
+  // changed, or the application was re-activated (a profile can be changed in
+  // the system's settings while it is in the background). It can fire when
+  // nothing changed: keep it cheap and idempotent. Windows only so far; on
+  // other platforms it is never called. Set it from the UI thread, and clear it
+  // (pass nullptr) before the window is destroyed.
+  void setDisplayChangedHandler(std::function<void()> fn);
+  // The operating system's name for the monitor most of the window is on, as
+  // UTF-8 (Windows: the GDI device name, e.g. \\.\DISPLAY1). Empty
+  // where there is no such thing, or before the window exists.
+  std::string monitorDeviceName() const;
+  // The system's description of the monitor the window is on (the Wayland
+  // color-management protocol; elsewhere known = false). A change of it fires
+  // the display-changed handler. Reading it also fixes which description
+  // setContentColor(Monitor) declares: the one the application has seen.
+  MonitorColor monitorColor() const;
+  // Tells the system what colors the window's pixels are in. Monitor: those of
+  // the description the last monitorColor() returned, so a compositor shows
+  // them as they are instead of treating the window as sRGB and converting.
+  // Call it when the application renders in the monitor's own color space, and
+  // Unspecified otherwise. Takes effect with the next frame. A no-op where
+  // the system has no such interface.
+  void setContentColor(ContentColor c);
   // Window-level file / text drop. Called, on the UI thread, for a drop that
   // lands where no view has an onDrop handler (see DropEvent); with one set,
   // the whole window accepts drags. Set it from the UI thread.
@@ -3063,6 +3253,7 @@ private:
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -3113,6 +3304,7 @@ private:
 #include "tablet-client-protocol.h" // Generated client bindings for tablet-unstable-v2 (pen pressure/tilt/eraser/barrel buttons).
 #include "viewporter-client-protocol.h" // Generated client bindings for wp_viewporter (decouples buffer size from surface size: HiDPI).
 #include "fractional-scale-client-protocol.h" // Generated client bindings for wp-fractional-scale-v1 (the compositor's preferred, possibly fractional, scale).
+#include "color-management-v1-client-protocol.h" // Generated client bindings for wp-color-management-v1 (the monitor's color description; telling the compositor what colors a window holds).
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h> // OpenGL ES 3.0 (superset of the ES 2.0 entry points used so far)
@@ -8821,6 +9013,50 @@ View View::toView(Canvas c) {
 // painting) call into this.
 namespace liteui_text {
 
+// Converts a row of premultiplied BGRA (what Direct2D and, on little-endian
+// machines, Cairo produce) to the straight RGBA of CanvasImage.
+inline void unpremultiplyBgra(const uint8_t *src, uint8_t *dst, int count) {
+  for (int i = 0; i < count; ++i, src += 4, dst += 4) {
+    const unsigned a = src[3];
+    for (int c = 0; c < 3; ++c)
+      dst[c] = a ? static_cast<uint8_t>(
+                       std::min(255u, (src[2 - c] * 255u + a / 2) / a))
+                 : 0;
+    dst[3] = static_cast<uint8_t>(a);
+  }
+}
+
+// Decodes the code point at text[i] and reports its length in bytes. A byte
+// that does not begin a valid UTF-8 sequence gives 0xFFFFFFFF, length 1.
+inline uint32_t decodeUtf8(const std::string &text, size_t i, size_t &len) {
+  const auto byte = [&](size_t k) { return static_cast<uint8_t>(text[k]); };
+  const uint8_t b0 = byte(i);
+  len = 1;
+  if (b0 < 0x80)
+    return b0;
+  size_t n = 0;
+  uint32_t cp = 0, lowest = 0;
+  if ((b0 & 0xE0) == 0xC0) {
+    n = 2, cp = b0 & 0x1F, lowest = 0x80;
+  } else if ((b0 & 0xF0) == 0xE0) {
+    n = 3, cp = b0 & 0x0F, lowest = 0x800;
+  } else if ((b0 & 0xF8) == 0xF0) {
+    n = 4, cp = b0 & 0x07, lowest = 0x10000;
+  }
+  if (n == 0 || i + n > text.size())
+    return 0xFFFFFFFFu;
+  for (size_t k = 1; k < n; ++k) {
+    if ((byte(i + k) & 0xC0) != 0x80)
+      return 0xFFFFFFFFu;
+    cp = (cp << 6) | (byte(i + k) & 0x3F);
+  }
+  if (cp < lowest || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
+    return 0xFFFFFFFFu;
+  len = n;
+  return cp;
+}
+
+
 struct Measurement {
   float width, height;
 };
@@ -8887,6 +9123,9 @@ inline IDWriteTextLayout *makeLayout(const std::string &text,
   }
 
   std::wstring wtext = toWide(text);
+  // toWide() keeps the terminating NUL; it is not a character of the text.
+  if (!wtext.empty() && wtext.back() == L'\0')
+    wtext.pop_back();
   IDWriteTextLayout *layout = nullptr;
   factory()->CreateTextLayout(wtext.c_str(), static_cast<UINT32>(wtext.size()),
                               format, availWidth, availHeight, &layout);
@@ -8949,24 +9188,220 @@ inline Measurement measure(const std::string &text, const TextStyle &style,
   return result;
 }
 
-// Finds the character boundary whose x-position is closest to clickX
-// (clickX measured from the text's own left edge). O(n) — fine for
-// typical single-line field text.
-size_t caretIndexForX(const std::string &text, const TextStyle &style,
-                      float fontSize, FontWeight fontWeight,
-                      FontStyle fontStyleVal, float clickX) {
-  float best = 1e9f;
-  size_t bestIdx = 0;
-  for (size_t i = 0; i <= text.size(); ++i) {
-    Measurement m = measure(text.substr(0, i), style, fontSize, fontWeight,
-                            fontStyleVal, -1);
-    float d = std::abs(m.width - clickX);
-    if (d < best) {
-      best = d;
-      bestIdx = i;
+// The one layout builder for both measuring and drawing.
+inline IDWriteTextLayout *makeEditorLayout(const std::string &text,
+                                           const TextFont &font,
+                                           const TextLayoutOptions &options,
+                                           const TextStyle &style) {
+  const bool wrap = options.width >= 0;
+  TextStyle ts = style;
+  if (!wrap)
+    ts.align = TextAlign::Start; // aligned below, once the width is known
+  IDWriteTextLayout *layout =
+      makeLayout(text, ts, font.size, font.weight, font.style,
+                 wrap ? std::max(1.0f, options.width) : 1.0e7f, 1.0e7f);
+  if (!wrap && options.align != TextAlign::Start) {
+    DWRITE_TEXT_METRICS tm{};
+    layout->GetMetrics(&tm);
+    layout->SetMaxWidth(std::max(1.0f, tm.widthIncludingTrailingWhitespace));
+    layout->SetTextAlignment(
+        options.align == TextAlign::Center ? DWRITE_TEXT_ALIGNMENT_CENTER
+        : options.align == TextAlign::End  ? DWRITE_TEXT_ALIGNMENT_TRAILING
+                                           : DWRITE_TEXT_ALIGNMENT_JUSTIFIED);
+  }
+  if (font.lineHeight > 0) {
+    UINT32 count = 0;
+    layout->GetLineMetrics(nullptr, 0, &count);
+    std::vector<DWRITE_LINE_METRICS> lm(count);
+    if (count && SUCCEEDED(layout->GetLineMetrics(lm.data(), count, &count))) {
+      const float baseline =
+          lm[0].baseline + (font.lineHeight - lm[0].height) / 2;
+      layout->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM,
+                             font.lineHeight, std::max(0.0f, baseline));
     }
   }
-  return bestIdx;
+  return layout;
+}
+
+
+// Fills the line and cluster geometry that TextLayout is built on.
+inline void shapeText(const std::string &text, const TextFont &font,
+                      const TextLayoutOptions &options, const TextStyle &style,
+                      std::vector<TextLine> &lines,
+                      std::vector<TextCluster> &clusters) {
+  IDWriteTextLayout *layout = makeEditorLayout(text, font, options, style);
+
+  // DirectWrite counts UTF-16 units; map each one back to a UTF-8 byte.
+  std::vector<size_t> byteAt;
+  std::vector<uint32_t> cpAt;
+  for (size_t i = 0; i < text.size();) {
+    size_t len = 0;
+    const uint32_t cp = decodeUtf8(text, i, len);
+    for (int u = 0; u < (cp >= 0x10000 ? 2 : 1); ++u) {
+      byteAt.push_back(i);
+      cpAt.push_back(cp);
+    }
+    i += len;
+  }
+  byteAt.push_back(text.size());
+
+  UINT32 lineCount = 0, clusterCount = 0;
+  layout->GetLineMetrics(nullptr, 0, &lineCount);
+  std::vector<DWRITE_LINE_METRICS> lm(lineCount);
+  if (lineCount)
+    layout->GetLineMetrics(lm.data(), lineCount, &lineCount);
+  layout->GetClusterMetrics(nullptr, 0, &clusterCount);
+  std::vector<DWRITE_CLUSTER_METRICS> cm(clusterCount);
+  if (clusterCount)
+    layout->GetClusterMetrics(cm.data(), clusterCount, &clusterCount);
+
+  auto edgeX = [&](UINT32 position, BOOL trailing) {
+    FLOAT x = 0, y = 0;
+    DWRITE_HIT_TEST_METRICS hm{};
+    layout->HitTestTextPosition(position, trailing, &x, &y, &hm);
+    return x;
+  };
+
+  // Never index past the text, whatever DirectWrite reports.
+  const UINT32 units = static_cast<UINT32>(byteAt.size() - 1);
+  UINT32 pos = 0;
+  size_t c = 0;
+  float y = 0;
+  for (UINT32 i = 0; i < lineCount; ++i) {
+    const UINT32 end =
+        std::min(units, pos + lm[i].length - lm[i].newlineLength);
+    TextLine line;
+    line.start = byteAt[pos];
+    line.end = byteAt[end];
+    line.y = y;
+    line.height = lm[i].height;
+    line.baseline = y + lm[i].baseline;
+    line.firstCluster = clusters.size();
+
+    UINT32 at = pos;
+    for (; c < cm.size() && at < end; at += cm[c].length, ++c) {
+      const UINT32 n = std::min<UINT32>(cm[c].length, units - at);
+      const float a = edgeX(at, FALSE), b = edgeX(at + n - 1, TRUE);
+      // A Latin ligature ("fi") is one DirectWrite cluster but two characters
+      // to the user: share its width between them.
+      bool ligature = n > 1;
+      for (UINT32 k = 0; k < n && ligature; ++k)
+        ligature = cpAt[at + k] >= 0x20 && cpAt[at + k] < 0x300;
+      const UINT32 parts = ligature ? n : 1;
+      for (UINT32 k = 0; k < parts; ++k) {
+        TextCluster tc;
+        tc.start = byteAt[at + (ligature ? k : 0)];
+        tc.end = byteAt[ligature ? at + k + 1 : at + n];
+        tc.leading = a + (b - a) * static_cast<float>(k) / parts;
+        tc.trailing = a + (b - a) * static_cast<float>(k + 1) / parts;
+        clusters.push_back(tc);
+      }
+    }
+    line.clusterCount = clusters.size() - line.firstCluster;
+    if (line.clusterCount == 0) {
+      line.x = edgeX(pos, FALSE);
+    } else {
+      float lo = std::numeric_limits<float>::max(), hi = -lo;
+      for (size_t k = line.firstCluster; k < clusters.size(); ++k) {
+        lo = std::min({lo, clusters[k].leading, clusters[k].trailing});
+        hi = std::max({hi, clusters[k].leading, clusters[k].trailing});
+      }
+      line.x = lo;
+      line.width = hi - lo;
+    }
+    lines.push_back(line);
+
+    // Skip the newline's own clusters.
+    for (; c < cm.size() && at < pos + lm[i].length; at += cm[c].length, ++c) {
+    }
+    pos = std::min(units, pos + lm[i].length);
+    y += lm[i].height;
+  }
+  layout->Release();
+}
+
+// Draws into `out`, whose top-left pixel is (originX, originY). Uses a CPU
+// bitmap, so it needs no window or GPU device.
+inline void drawShapedText(const std::string &text, const TextFont &font,
+                           const TextLayoutOptions &options,
+                           const TextStyle &style,
+                           const std::vector<TextLine> &, Color color,
+                           float scale, int originX, int originY,
+                           CanvasImage &out) {
+  liteui_image::codec_detail::WicCom com; // declared first: released after everything else
+  liteui_image::codec_detail::ComRef<IWICImagingFactory> wic;
+  liteui_image::codec_detail::ComRef<IWICBitmap> bitmap;
+  liteui_image::codec_detail::ComRef<ID2D1Factory> d2d;
+  liteui_image::codec_detail::ComRef<ID2D1RenderTarget> target;
+  liteui_image::codec_detail::ComRef<ID2D1SolidColorBrush> brush;
+  auto check = [](HRESULT hr) {
+    if (FAILED(hr))
+      throw std::runtime_error("TextLayout: cannot draw the text");
+  };
+  std::string error;
+  if (!liteui_image::codec_detail::wicFactory(wic, &error))
+    throw std::runtime_error(error);
+  check(wic->CreateBitmap(out.width, out.height, GUID_WICPixelFormat32bppPBGRA,
+                          WICBitmapCacheOnLoad, bitmap.put()));
+  check(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.put()));
+  check(d2d->CreateWicBitmapRenderTarget(
+      bitmap.get(),
+      D2D1::RenderTargetProperties(
+          D2D1_RENDER_TARGET_TYPE_DEFAULT,
+          D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                            D2D1_ALPHA_MODE_PREMULTIPLIED),
+          96.0f * scale, 96.0f * scale),
+      target.put()));
+  // ClearType's colored fringes make no sense on a transparent background.
+  target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+  check(target->CreateSolidColorBrush(
+      D2D1::ColorF(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f),
+      brush.put()));
+
+  IDWriteTextLayout *layout = makeEditorLayout(text, font, options, style);
+  target->BeginDraw();
+  target->Clear(D2D1::ColorF(0, 0, 0, 0));
+  target->DrawTextLayout(
+      D2D1::Point2F(-originX / scale, -originY / scale), layout, brush.get(),
+      static_cast<D2D1_DRAW_TEXT_OPTIONS>(0x4)); // ENABLE_COLOR_FONT
+  const HRESULT drawn = target->EndDraw();
+  layout->Release();
+  check(drawn);
+
+  std::vector<uint8_t> bgra(out.pixels.size());
+  check(bitmap->CopyPixels(nullptr, out.width * 4,
+                           static_cast<UINT>(bgra.size()), bgra.data()));
+  unpremultiplyBgra(bgra.data(), out.pixels.data(), out.width * out.height);
+}
+
+inline void listFontFamilies(std::vector<std::string> &names) {
+  liteui_image::codec_detail::ComRef<IDWriteFontCollection> fonts;
+  if (FAILED(factory()->GetSystemFontCollection(fonts.put(), FALSE)))
+    return;
+  for (UINT32 i = 0; i < fonts->GetFontFamilyCount(); ++i) {
+    liteui_image::codec_detail::ComRef<IDWriteFontFamily> family;
+    liteui_image::codec_detail::ComRef<IDWriteLocalizedStrings> all;
+    if (FAILED(fonts->GetFontFamily(i, family.put())) ||
+        FAILED(family->GetFamilyNames(all.put())))
+      continue;
+    UINT32 index = 0, length = 0;
+    BOOL exists = FALSE;
+    all->FindLocaleName(L"en-us", &index, &exists);
+    if (!exists)
+      index = 0;
+    if (FAILED(all->GetStringLength(index, &length)))
+      continue;
+    std::wstring wide(length + 1, L'\0');
+    if (FAILED(all->GetString(index, wide.data(), length + 1)))
+      continue;
+    const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), length,
+                                          nullptr, 0, nullptr, nullptr);
+    std::string name(bytes, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), length, name.data(), bytes,
+                        nullptr, nullptr);
+    if (!name.empty())
+      names.push_back(std::move(name));
+  }
 }
 
 #else // Linux — Pango/Cairo
@@ -9080,29 +9515,433 @@ inline Measurement measure(const std::string &text, const TextStyle &style,
   return result;
 }
 
-// Finds the character boundary whose x-position is closest to clickX
-// (clickX measured from the text's own left edge). O(n) — fine for
-// typical single-line field text. Mirrors the Windows/DirectWrite
-// implementation above; only depends on measure(), so the logic is
-// identical on both platforms.
-size_t caretIndexForX(const std::string &text, const TextStyle &style,
-                      float fontSize, FontWeight fontWeight,
-                      FontStyle fontStyleVal, float clickX) {
-  float best = 1e9f;
-  size_t bestIdx = 0;
-  for (size_t i = 0; i <= text.size(); ++i) {
-    Measurement m = measure(text.substr(0, i), style, fontSize, fontWeight,
-                            fontStyleVal, -1);
-    float d = std::abs(m.width - clickX);
-    if (d < best) {
-      best = d;
-      bestIdx = i;
-    }
+// The one layout builder for both measuring and drawing.
+inline PangoLayout *makeEditorLayout(const std::string &text,
+                                     const TextFont &font,
+                                     const TextLayoutOptions &options,
+                                     const TextStyle &style) {
+  PangoLayout *layout = makeLayout(text, style, font.size, font.weight,
+                                   font.style, options.width, measureCr());
+  // Unhinted, unrounded positions: the same layout at every zoom level.
+  PangoContext *context = pango_layout_get_context(layout);
+  cairo_font_options_t *fo = cairo_font_options_create();
+  cairo_font_options_set_hint_metrics(fo, CAIRO_HINT_METRICS_OFF);
+  cairo_font_options_set_hint_style(fo, CAIRO_HINT_STYLE_NONE);
+  pango_cairo_context_set_font_options(context, fo);
+  cairo_font_options_destroy(fo);
+  pango_context_set_round_glyph_positions(context, FALSE);
+  pango_layout_context_changed(layout);
+  return layout;
+}
+
+
+// Fills the line and cluster geometry that TextLayout is built on.
+inline void shapeText(const std::string &text, const TextFont &font,
+                      const TextLayoutOptions &options, const TextStyle &style,
+                      std::vector<TextLine> &lines,
+                      std::vector<TextCluster> &clusters) {
+  PangoLayout *layout = makeEditorLayout(text, font, options, style);
+
+  // Pango describes each CHARACTER (code point); note where each one starts.
+  std::vector<size_t> byteAt;
+  for (size_t i = 0; i < text.size();) {
+    size_t len = 0;
+    decodeUtf8(text, i, len);
+    byteAt.push_back(i);
+    i += len;
   }
-  return bestIdx;
+  byteAt.push_back(text.size());
+  int attrCount = 0;
+  const PangoLogAttr *attrs =
+      pango_layout_get_log_attrs_readonly(layout, &attrCount);
+  const double unit = PANGO_SCALE;
+
+  PangoLayoutIter *iter = pango_layout_get_iter(layout);
+  size_t ch = 0;
+  do {
+    PangoLayoutLine *pl = pango_layout_iter_get_line_readonly(iter);
+    PangoRectangle logical;
+    pango_layout_iter_get_line_extents(iter, nullptr, &logical);
+    TextLine line;
+    line.start = static_cast<size_t>(pl->start_index);
+    line.end = line.start + static_cast<size_t>(pl->length);
+    line.x = static_cast<float>(logical.x / unit);
+    line.y = static_cast<float>(logical.y / unit);
+    line.width = static_cast<float>(logical.width / unit);
+    line.height = static_cast<float>(logical.height / unit);
+    line.baseline =
+        static_cast<float>(pango_layout_iter_get_baseline(iter) / unit);
+    line.firstCluster = clusters.size();
+
+    auto edgeX = [&](size_t index, gboolean trailing) {
+      int x = 0;
+      pango_layout_line_index_to_x(pl, static_cast<int>(index), trailing, &x);
+      return line.x + static_cast<float>(x / unit);
+    };
+    while (byteAt[ch] < line.start)
+      ++ch;
+    while (byteAt[ch] < line.end) {
+      size_t stop = ch + 1;
+      while (byteAt[stop] < line.end &&
+             static_cast<int>(stop) < attrCount && !attrs[stop].is_cursor_position)
+        ++stop;
+      TextCluster tc;
+      tc.start = byteAt[ch];
+      tc.end = byteAt[stop];
+      tc.leading = edgeX(tc.start, FALSE);
+      tc.trailing = edgeX(byteAt[stop - 1], TRUE);
+      clusters.push_back(tc);
+      ch = stop;
+    }
+    line.clusterCount = clusters.size() - line.firstCluster;
+    lines.push_back(line);
+  } while (pango_layout_iter_next_line(iter));
+  pango_layout_iter_free(iter);
+  g_object_unref(layout);
+}
+
+// Draws into `out`, whose top-left pixel is (originX, originY).
+inline void drawShapedText(const std::string &text, const TextFont &font,
+                           const TextLayoutOptions &options,
+                           const TextStyle &style,
+                           const std::vector<TextLine> &lines, Color color,
+                           float scale, int originX, int originY,
+                           CanvasImage &out) {
+  cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+                                                        out.width, out.height);
+  if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
+    cairo_surface_destroy(surface);
+    throw std::runtime_error("TextLayout: cannot create the text surface");
+  }
+  cairo_t *cr = cairo_create(surface);
+  PangoLayout *layout = makeEditorLayout(text, font, options, style);
+  cairo_translate(cr, -originX, -originY);
+  cairo_scale(cr, scale, scale);
+  cairo_set_source_rgb(cr, color.r / 255.0, color.g / 255.0, color.b / 255.0);
+  for (size_t i = 0; i < lines.size(); ++i) {
+    cairo_move_to(cr, lines[i].x, lines[i].baseline);
+    pango_cairo_show_layout_line(
+        cr, pango_layout_get_line_readonly(layout, static_cast<int>(i)));
+  }
+  cairo_surface_flush(surface);
+  const uint8_t *data = cairo_image_surface_get_data(surface);
+  const int stride = cairo_image_surface_get_stride(surface);
+  for (int y = 0; y < out.height; ++y)
+    unpremultiplyBgra(data + size_t(y) * stride,
+                      &out.pixels[size_t(y) * out.width * 4], out.width);
+  g_object_unref(layout);
+  cairo_destroy(cr);
+  cairo_surface_destroy(surface);
+}
+
+inline void listFontFamilies(std::vector<std::string> &names) {
+  PangoFontFamily **families = nullptr;
+  int count = 0;
+  pango_font_map_list_families(pango_cairo_font_map_get_default(), &families,
+                               &count);
+  for (int i = 0; i < count; ++i)
+    names.emplace_back(pango_font_family_get_name(families[i]));
+  g_free(families);
 }
 
 #endif
+
+// ---- TextLayout: everything below is the same on every platform ----
+
+// For word movement: 0 = space, 1 = punctuation, 2 = part of a word,
+// 3 = line break.
+inline int wordClass(uint32_t cp) {
+  if (cp == '\n' || cp == '\r' || cp == 0x2028 || cp == 0x2029)
+    return 3;
+  if (cp == ' ' || cp == '\t' || cp == 0xA0 || cp == 0x3000)
+    return 0;
+  if ((cp < 0x80 && std::ispunct(static_cast<int>(cp)) && cp != '_' &&
+       cp != '\'') ||
+      (cp >= 0x2010 && cp <= 0x205E) || (cp >= 0x3001 && cp <= 0x303F) ||
+      cp == 0x964 || cp == 0x965) // danda, the Devanagari full stop
+    return 1;
+  return 2;
+}
+
+TextLayout::TextLayout(std::string utf8, TextFont font,
+                       TextLayoutOptions options)
+    : text_(std::move(utf8)), font_(std::move(font)), options_(options) {
+  for (size_t i = 0; i < text_.size();) {
+    size_t len = 0;
+    const uint32_t cp = decodeUtf8(text_, i, len);
+    if (cp == 0 || cp == 0xFFFFFFFFu)
+      text_[i] = '?';
+    i += len;
+  }
+  font_.size = std::max(1.0f, font_.size);
+  shapeText(text_, font_, options_, style(), lines_, clusters_);
+
+  stops_ = {0, text_.size()};
+  for (const TextCluster &c : clusters_) {
+    stops_.push_back(c.start);
+    stops_.push_back(c.end);
+  }
+  for (size_t i = 0; i < lines_.size(); ++i) {
+    TextLine &line = lines_[i];
+    line.wraps = i + 1 < lines_.size() && lines_[i + 1].start == line.end;
+    // An explicit line height is applied here, identically on every platform,
+    // with the text centered in its row.
+    if (font_.lineHeight > 0) {
+      const float top = static_cast<float>(i) * font_.lineHeight;
+      line.baseline += top - line.y + (font_.lineHeight - line.height) / 2;
+      line.y = top;
+      line.height = font_.lineHeight;
+    }
+    stops_.push_back(line.start);
+    stops_.push_back(line.end);
+    width_ = std::max(width_, line.x + line.width);
+    height_ = std::max(height_, line.y + line.height);
+  }
+  std::sort(stops_.begin(), stops_.end());
+  stops_.erase(std::unique(stops_.begin(), stops_.end()), stops_.end());
+}
+
+TextStyle TextLayout::style() const {
+  TextStyle style;
+  style.fontFamily = font_.family;
+  style.align = options_.align;
+  style.wrap = options_.width >= 0 ? TextWrap::Wrap : TextWrap::NoWrap;
+  style.letterSpacing = font_.letterSpacing;
+  style.underline = font_.underline;
+  style.strikethrough = font_.strikethrough;
+  return style;
+}
+
+TextBitmap TextLayout::rasterize(Color color, float scale,
+                                 bool antialias) const {
+  TextBitmap out;
+  if (text_.empty() || !(scale > 0) || color.a == 0)
+    return out;
+
+  // A canvas with a generous margin for overhangs; trimmed afterwards.
+  float left = 0, right = width_;
+  for (const TextLine &line : lines_)
+    left = std::min(left, line.x);
+  const double margin = std::ceil(double(font_.size) * scale) + 2;
+  const double x0 = std::floor(double(left) * scale) - margin;
+  const double y0 = -margin;
+  const double w = std::ceil(double(right) * scale) + margin - x0;
+  const double h = std::ceil(double(height_) * scale) + margin - y0;
+  if (!(w * h <= 64.0 * 1024 * 1024))
+    throw std::length_error("TextLayout::rasterize: text is too large");
+
+  CanvasImage full(static_cast<int>(w), static_cast<int>(h));
+  drawShapedText(text_, font_, options_, style(), lines_,
+                 Color{color.r, color.g, color.b, 255}, scale,
+                 static_cast<int>(x0), static_cast<int>(y0), full);
+
+  int minX = full.width, minY = full.height, maxX = -1, maxY = -1;
+  for (int y = 0; y < full.height; ++y)
+    for (int x = 0; x < full.width; ++x) {
+      uint8_t &a = full.pixels[(size_t(y) * full.width + x) * 4 + 3];
+      if (!antialias)
+        a = a >= 128 ? 255 : 0;
+      a = static_cast<uint8_t>((a * color.a + 127) / 255);
+      if (a) {
+        minX = std::min(minX, x), maxX = std::max(maxX, x);
+        minY = std::min(minY, y), maxY = std::max(maxY, y);
+      }
+    }
+  if (maxX < 0)
+    return out; // only spaces
+
+  out.x = static_cast<int>(x0) + minX;
+  out.y = static_cast<int>(y0) + minY;
+  out.image = CanvasImage(maxX - minX + 1, maxY - minY + 1);
+  for (int y = 0; y < out.image.height; ++y)
+    std::memcpy(&out.image.pixels[size_t(y) * out.image.width * 4],
+                &full.pixels[(size_t(y + minY) * full.width + minX) * 4],
+                size_t(out.image.width) * 4);
+  return out;
+}
+
+std::vector<std::string> fontFamilies() {
+  std::vector<std::string> names;
+  listFontFamilies(names);
+  std::sort(names.begin(), names.end());
+  names.erase(std::unique(names.begin(), names.end()), names.end());
+  return names;
+}
+
+size_t TextLayout::lineOf(TextPosition pos) const {
+  size_t found = 0;
+  for (size_t i = 1; i < lines_.size() && lines_[i].start <= pos.index; ++i)
+    found = i;
+  if (pos.atLineEnd && found > 0 && lines_[found - 1].wraps &&
+      lines_[found - 1].end == pos.index)
+    --found;
+  return found;
+}
+
+float TextLayout::caretX(const TextLine &line, size_t index) const {
+  float x = line.x; // empty line
+  for (size_t i = line.firstCluster;
+       i < line.firstCluster + line.clusterCount; ++i) {
+    const TextCluster &c = clusters_[i];
+    if (index >= c.start && index < c.end)
+      return c.leading;
+    if (c.end == line.end)
+      x = c.trailing;
+  }
+  return x;
+}
+
+TextRect TextLayout::caretRect(TextPosition pos, float caretWidth) const {
+  if (lines_.empty())
+    return {};
+  const TextLine &line = lines_[lineOf(pos)];
+  return {caretX(line, pos.index), line.y, caretWidth, line.height};
+}
+
+TextPosition TextLayout::hitTest(float x, float y) const {
+  if (lines_.empty())
+    return {};
+  size_t i = 0;
+  while (i + 1 < lines_.size() && y >= lines_[i].y + lines_[i].height)
+    ++i;
+  const TextLine &line = lines_[i];
+  const TextCluster *best = nullptr;
+  float bestDistance = std::numeric_limits<float>::max();
+  for (size_t k = line.firstCluster;
+       k < line.firstCluster + line.clusterCount; ++k) {
+    const TextCluster &c = clusters_[k];
+    const float lo = std::min(c.leading, c.trailing);
+    const float hi = std::max(c.leading, c.trailing);
+    const float d = x < lo ? lo - x : x > hi ? x - hi : 0.0f;
+    if (d <= bestDistance) { // a later, zero-width cluster wins a tie
+      bestDistance = d;
+      best = &c;
+    }
+  }
+  if (!best)
+    return {line.start, false};
+  // A tie goes to the end: Pango gives the space at a wrap no width.
+  if (std::abs(x - best->leading) < std::abs(x - best->trailing))
+    return {best->start, false};
+  return {best->end, line.wraps && best->end == line.end};
+}
+
+std::vector<TextRect> TextLayout::selectionRects(size_t a, size_t b) const {
+  if (a > b)
+    std::swap(a, b);
+  std::vector<TextRect> out;
+  if (a == b)
+    return out;
+  for (const TextLine &line : lines_) {
+    std::vector<std::pair<float, float>> spans;
+    for (size_t k = line.firstCluster;
+         k < line.firstCluster + line.clusterCount; ++k) {
+      const TextCluster &c = clusters_[k];
+      if (c.start < b && c.end > a)
+        spans.emplace_back(std::min(c.leading, c.trailing),
+                           std::max(c.leading, c.trailing));
+    }
+    // A selected newline shows as a short stub after the line.
+    if (!line.wraps && line.end < text_.size() && a <= line.end &&
+        b > line.end) {
+      const float x = caretX(line, line.end);
+      spans.emplace_back(x, x + font_.size * 0.3f);
+    }
+    std::sort(spans.begin(), spans.end());
+    const size_t firstOfLine = out.size();
+    for (const auto &[lo, hi] : spans) {
+      if (out.size() > firstOfLine &&
+          lo <= out.back().x + out.back().width + 0.5f)
+        out.back().width = std::max(out.back().width, hi - out.back().x);
+      else
+        out.push_back({lo, line.y, hi - lo, line.height});
+    }
+  }
+  return out;
+}
+
+TextPosition TextLayout::next(TextPosition pos) const {
+  const auto it = std::upper_bound(stops_.begin(), stops_.end(), pos.index);
+  return {it == stops_.end() ? text_.size() : *it, false};
+}
+
+TextPosition TextLayout::previous(TextPosition pos) const {
+  const auto it = std::lower_bound(stops_.begin(), stops_.end(), pos.index);
+  return {it == stops_.begin() ? size_t{0} : *(it - 1), false};
+}
+
+TextPosition TextLayout::nextWord(TextPosition pos) const {
+  const auto classAt = [&](size_t i) {
+    size_t len = 0;
+    return wordClass(decodeUtf8(text_, i, len));
+  };
+  if (pos.index >= text_.size())
+    return {text_.size(), false};
+  TextPosition p = next(pos);
+  const int first = classAt(pos.index);
+  if (first == 3)
+    return p;
+  while (p.index < text_.size() && classAt(p.index) == first)
+    p = next(p);
+  while (p.index < text_.size() && classAt(p.index) == 0)
+    p = next(p);
+  return p;
+}
+
+TextPosition TextLayout::previousWord(TextPosition pos) const {
+  const auto classBefore = [&](TextPosition p) {
+    size_t len = 0;
+    return wordClass(decodeUtf8(text_, previous(p).index, len));
+  };
+  TextPosition p{std::min(pos.index, text_.size()), false};
+  while (p.index > 0 && classBefore(p) == 0)
+    p = previous(p);
+  if (p.index == 0)
+    return p;
+  const int kind = classBefore(p);
+  if (kind == 3)
+    return p.index == pos.index ? previous(p) : p;
+  while (p.index > 0 && classBefore(p) == kind)
+    p = previous(p);
+  return p;
+}
+
+TextPosition TextLayout::lineHome(TextPosition pos) const {
+  if (lines_.empty())
+    return {};
+  return {lines_[lineOf(pos)].start, false};
+}
+
+TextPosition TextLayout::lineEnd(TextPosition pos) const {
+  if (lines_.empty())
+    return {};
+  const TextLine &line = lines_[lineOf(pos)];
+  return {line.end, line.wraps};
+}
+
+TextPosition TextLayout::moveLines(TextPosition pos, int delta,
+                                   float preferredX) const {
+  const long long target = static_cast<long long>(lineOf(pos)) + delta;
+  if (target < 0)
+    return {0, false};
+  if (target >= static_cast<long long>(lines_.size()))
+    return {text_.size(), false};
+  const TextLine &line = lines_[static_cast<size_t>(target)];
+  return hitTest(preferredX, line.y + line.height / 2);
+}
+
+size_t caretIndexForX(const std::string &text, const TextStyle &style,
+                      float fontSize, FontWeight fontWeight,
+                      FontStyle fontStyleVal, float clickX) {
+  TextFont font;
+  font.family = style.fontFamily;
+  font.size = fontSize;
+  font.weight = fontWeight;
+  font.style = fontStyleVal;
+  font.letterSpacing = style.letterSpacing;
+  return TextLayout(text, font).hitTest(clickX, 0).index;
+}
+
 } // namespace liteui_text
 
 // ---------------- Canvas 2D context: Direct2D (Windows) / Cairo (Linux) ----
@@ -15892,6 +16731,11 @@ private:
   // Damage handles whose notify this window installed (see bindDamage).
   std::vector<std::weak_ptr<CanvasDamage>> boundDamage_;
   std::function<void()> scaleChanged_; // see setScaleChangedHandler
+  std::function<void()> displayChanged_; // see setDisplayChangedHandler
+  void notifyDisplayChanged() {
+    if (displayChanged_)
+      displayChanged_();
+  }
   std::function<void()> onCloseRequest_;
   void handleCloseRequested() {
     if (onCloseRequest_)
@@ -16848,6 +17692,30 @@ public:
   void setScaleChangedHandler(std::function<void()> fn) {
     scaleChanged_ = std::move(fn);
   }
+  void setDisplayChangedHandler(std::function<void()> fn) {
+    displayChanged_ = std::move(fn);
+  }
+  std::string monitorDeviceName() const {
+#if defined(_WIN32)
+    return monitorDeviceNameWin();
+#else
+    return {};
+#endif
+  }
+  MonitorColor monitorColor() {
+#if defined(_WIN32)
+    return {};
+#else
+    return monitorColorWl();
+#endif
+  }
+  void setContentColor(ContentColor c) {
+#if defined(_WIN32)
+    (void)c;
+#else
+    setContentColorWl(c);
+#endif
+  }
 
   // ---- File / text drop (see DropEvent) ----
   void setFileDropHandler(std::function<void(DropEvent &)> fn) {
@@ -17216,6 +18084,33 @@ private:
   // Native window handle; null until CreateWindowExW succeeds.
   HWND hwnd_ = nullptr;
   bool moveRequested_ = false;
+
+  // ---- The monitor the window is on (color management) -------------------
+  HMONITOR lastMonitor_ = nullptr; // as of the last WM_WINDOWPOSCHANGED
+  std::string monitorDeviceNameWin() const {
+    if (!hwnd_)
+      return {};
+    const HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
+    MONITORINFOEXW mi{};
+    mi.cbSize = sizeof(mi);
+    if (!mon || !GetMonitorInfoW(mon, reinterpret_cast<MONITORINFO *>(&mi)))
+      return {};
+    size_t n = 0;
+    while (n < CCHDEVICENAME && mi.szDevice[n])
+      ++n;
+    return liteui_drop::utf16ToUtf8(
+        reinterpret_cast<const char16_t *>(mi.szDevice), n);
+  }
+  // After the window moved or resized: tell the app when the monitor under it
+  // is another one (moving between two monitors of the same DPI changes
+  // nothing else it hears about).
+  void checkMonitorChanged() {
+    const HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
+    if (mon == lastMonitor_)
+      return;
+    lastMonitor_ = mon;
+    notifyDisplayChanged();
+  }
   std::unordered_map<UINT_PTR, std::function<void()>> timers_;
 
   // ---- DPI scaling -----------------------------------------------------
@@ -18153,6 +19048,23 @@ private:
       }
       return 0;
     }
+    // The window moved or resized: it may be on another monitor now. Not
+    // handled here (DefWindowProc turns it into WM_MOVE / WM_SIZE).
+    case WM_WINDOWPOSCHANGED:
+      if (self && self->hwnd_)
+        self->checkMonitorChanged();
+      break;
+    // The display setup changed (a monitor was plugged, unplugged or
+    // reconfigured), or this application came to the front: a profile or
+    // color mode may have been changed meanwhile.
+    case WM_DISPLAYCHANGE:
+      if (self)
+        self->notifyDisplayChanged();
+      break;
+    case WM_ACTIVATEAPP:
+      if (self && wp)
+        self->notifyDisplayChanged();
+      break;
     case WM_CLOSE:
       if (self)
         self->handleCloseRequested();
@@ -18865,6 +19777,227 @@ private:
   }
   static constexpr wp_fractional_scale_v1_listener fracListener = {
       fracPreferredScale};
+
+  // ---- Color management (wp-color-management-v1) -------------------------
+  // Optional: all of it is inert unless the compositor offers the protocol
+  // (and LITEUI_NO_COLOR_MANAGEMENT is not set in the environment). The
+  // compositor's "preferred" description for the surface (its monitor's) is
+  // fetched, turned into a MonitorColor, and kept as the newest answer; the
+  // display-changed handler runs when it changes. A description the
+  // application has read (monitorColor()) becomes the "consumed" one, which
+  // is what setContentColor(Monitor) tags the surface with, so the tag
+  // always matches what the application rendered in.
+  wp_color_manager_v1 *colorMgr_ = nullptr;
+  wp_color_management_surface_v1 *colorSurface_ = nullptr;
+  wp_color_management_surface_feedback_v1 *colorFeedback_ = nullptr;
+  struct ColorFetch { // one get_preferred in flight
+    LiteUIImpl *self = nullptr;
+    wp_image_description_v1 *desc = nullptr;
+    wp_image_description_info_v1 *info = nullptr;
+    MonitorColor color;
+    int iccFd = -1;
+    uint32_t iccSize = 0;
+  };
+  struct ColorDesc {
+    wp_image_description_v1 *desc = nullptr; // a ready description, or null
+    MonitorColor color;
+  };
+  ColorFetch *colorFetch_ = nullptr;
+  bool colorRefetch_ = false; // the preferred description changed during a fetch
+  ColorDesc colorLatest_;     // newest answer (its desc moves to colorConsumed_ when read)
+  ColorDesc colorConsumed_;   // what the application last read
+  ContentColor contentColor_ = ContentColor::Unspecified;
+
+  static void colorMgrIgnoreU(void *, wp_color_manager_v1 *, uint32_t) {}
+  static void colorMgrDone(void *, wp_color_manager_v1 *) {}
+  static constexpr wp_color_manager_v1_listener colorMgrListener = {
+      colorMgrIgnoreU, colorMgrIgnoreU, colorMgrIgnoreU, colorMgrIgnoreU,
+      colorMgrDone};
+
+  static void colorPreferredChanged(
+      void *data, wp_color_management_surface_feedback_v1 *, uint32_t) {
+    static_cast<LiteUIImpl *>(data)->startColorFetch();
+  }
+  static constexpr wp_color_management_surface_feedback_v1_listener
+      colorFeedbackListener = {colorPreferredChanged};
+
+  void startColorFetch() {
+    if (!colorFeedback_)
+      return;
+    if (colorFetch_) { // one at a time; ask again when it ends
+      colorRefetch_ = true;
+      return;
+    }
+    auto *f = new ColorFetch;
+    f->self = this;
+    f->desc = wp_color_management_surface_feedback_v1_get_preferred(
+        colorFeedback_);
+    wp_image_description_v1_add_listener(f->desc, &colorDescListener, f);
+    colorFetch_ = f;
+  }
+
+  // The end of a fetch. got: `f->color` is the description of `f->desc`.
+  void finishColorFetch(ColorFetch *f, bool got) {
+    if (f->info)
+      wp_image_description_info_v1_destroy(f->info);
+    if (f->iccFd >= 0)
+      close(f->iccFd);
+    colorFetch_ = nullptr;
+    if (colorLatest_.desc)
+      wp_image_description_v1_destroy(colorLatest_.desc);
+    colorLatest_ = {};
+    if (got) {
+      f->color.known = true;
+      colorLatest_.desc = f->desc;
+      colorLatest_.color = std::move(f->color);
+    } else if (f->desc) {
+      wp_image_description_v1_destroy(f->desc);
+    }
+    delete f;
+    if (colorRefetch_) {
+      colorRefetch_ = false;
+      startColorFetch();
+      return;
+    }
+    notifyDisplayChanged();
+  }
+
+  static void colorDescFailed(void *data, wp_image_description_v1 *, uint32_t,
+                              const char *) {
+    auto *f = static_cast<ColorFetch *>(data);
+    f->self->finishColorFetch(f, false); // no answer: the application sees known = false
+  }
+  static void colorDescReady(void *data, wp_image_description_v1 *desc,
+                             uint32_t) {
+    auto *f = static_cast<ColorFetch *>(data);
+    f->info = wp_image_description_v1_get_information(desc);
+    wp_image_description_info_v1_add_listener(f->info, &colorInfoListener, f);
+  }
+  static constexpr wp_image_description_v1_listener colorDescListener = {
+      colorDescFailed, colorDescReady};
+
+  static void colorInfoDone(void *data, wp_image_description_info_v1 *info) {
+    auto *f = static_cast<ColorFetch *>(data);
+    if (f->iccFd >= 0) { // read the profile now: the fd is only valid for this reply
+      constexpr uint32_t kMaxIcc = 8u << 20;
+      if (f->iccSize > 0 && f->iccSize <= kMaxIcc) {
+        std::vector<uint8_t> bytes(f->iccSize);
+        size_t got = 0;
+        while (got < bytes.size()) {
+          const ssize_t n = pread(f->iccFd, bytes.data() + got,
+                                  bytes.size() - got, static_cast<off_t>(got));
+          if (n <= 0)
+            break;
+          got += static_cast<size_t>(n);
+        }
+        if (got == bytes.size())
+          f->color.icc = std::move(bytes);
+      }
+      close(f->iccFd);
+      f->iccFd = -1;
+    }
+    // `done` is a destructor event: the server has dropped the object, and the
+    // client proxy is ours to free (as with wl_callback.done).
+    wp_image_description_info_v1_destroy(info);
+    f->info = nullptr;
+    f->self->finishColorFetch(f, true);
+  }
+  static void colorInfoIccFile(void *data, wp_image_description_info_v1 *,
+                               int32_t fd, uint32_t size) {
+    auto *f = static_cast<ColorFetch *>(data);
+    if (f->iccFd >= 0)
+      close(f->iccFd);
+    f->iccFd = fd;
+    f->iccSize = size;
+  }
+  static void colorInfoPrimaries(void *data, wp_image_description_info_v1 *,
+                                 int32_t rx, int32_t ry, int32_t gx, int32_t gy,
+                                 int32_t bx, int32_t by, int32_t wx,
+                                 int32_t wy) {
+    auto *f = static_cast<ColorFetch *>(data);
+    const int32_t v[8] = {rx, ry, gx, gy, bx, by, wx, wy};
+    for (int i = 0; i < 8; ++i)
+      f->color.primaries[i] = v[i] / 1e6; // the protocol sends xy times a million
+    f->color.hasPrimaries = true;
+  }
+  static void colorInfoIgnoreU(void *, wp_image_description_info_v1 *,
+                               uint32_t) {}
+  static void colorInfoPrimariesNamed(void *, wp_image_description_info_v1 *,
+                                      uint32_t) {} // the xy above say the same
+  static void colorInfoTfPower(void *data, wp_image_description_info_v1 *,
+                               uint32_t eexp) {
+    auto *f = static_cast<ColorFetch *>(data);
+    f->color.transfer = MonitorColor::Transfer::Power;
+    f->color.power = eexp / 10000.0; // the exponent times 10000
+  }
+  static void colorInfoTfNamed(void *data, wp_image_description_info_v1 *,
+                               uint32_t tf) {
+    auto *f = static_cast<ColorFetch *>(data);
+    using T = MonitorColor::Transfer;
+    switch (tf) {
+    case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_SRGB:
+    case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_EXT_SRGB:
+      f->color.transfer = T::Srgb;
+      break;
+    case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22:
+      f->color.transfer = T::Gamma22;
+      break;
+    case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA28:
+      f->color.transfer = T::Gamma28;
+      break;
+    case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_BT1886:
+      f->color.transfer = T::Bt1886;
+      break;
+    default: // PQ, HLG, linear, log, ST 240 / 428, xvYCC: not an SDR output we render in
+      f->color.transfer = T::Other;
+      break;
+    }
+  }
+  static void colorInfoLuminances(void *, wp_image_description_info_v1 *,
+                                  uint32_t, uint32_t, uint32_t) {}
+  static void colorInfoTargetPrimaries(void *, wp_image_description_info_v1 *,
+                                       int32_t, int32_t, int32_t, int32_t,
+                                       int32_t, int32_t, int32_t, int32_t) {}
+  static void colorInfoTargetLuminance(void *, wp_image_description_info_v1 *,
+                                       uint32_t, uint32_t) {}
+  static constexpr wp_image_description_info_v1_listener colorInfoListener = {
+      colorInfoDone,         colorInfoIccFile,      colorInfoPrimaries,
+      colorInfoPrimariesNamed, colorInfoTfPower,    colorInfoTfNamed,
+      colorInfoLuminances,   colorInfoTargetPrimaries, colorInfoTargetLuminance,
+      colorInfoIgnoreU,      colorInfoIgnoreU};
+
+  // The description the application has now seen becomes the one a Monitor
+  // tag declares.
+  MonitorColor monitorColorWl() {
+    if (colorLatest_.desc) {
+      if (colorConsumed_.desc)
+        wp_image_description_v1_destroy(colorConsumed_.desc);
+      colorConsumed_.desc = colorLatest_.desc;
+      colorConsumed_.color = colorLatest_.color;
+      colorLatest_.desc = nullptr; // the data stays, for the next read
+      applyColorTag();
+    }
+    return colorLatest_.color;
+  }
+  void setContentColorWl(ContentColor c) {
+    if (c == contentColor_)
+      return;
+    contentColor_ = c;
+    applyColorTag();
+  }
+  // Set (or clear) the surface's image description. Double-buffered: it
+  // reaches the compositor with the next commit, so ask for a frame.
+  void applyColorTag() {
+    if (!colorSurface_)
+      return;
+    if (contentColor_ == ContentColor::Monitor && colorConsumed_.desc)
+      wp_color_management_surface_v1_set_image_description(
+          colorSurface_, colorConsumed_.desc,
+          WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL);
+    else
+      wp_color_management_surface_v1_unset_image_description(colorSurface_);
+    requestRepaint();
+  }
 
   static void surfaceEnter(void *data, wl_surface *, wl_output *o) {
     auto *self = static_cast<LiteUIImpl *>(data);
@@ -20035,6 +21168,13 @@ private:
     } else if (strcmp(interface, wp_viewporter_interface.name) == 0) {
       self->viewporter_ = static_cast<wp_viewporter *>(
           wl_registry_bind(registry, name, &wp_viewporter_interface, 1));
+    } else if (strcmp(interface, wp_color_manager_v1_interface.name) == 0) {
+      if (!getenv("LITEUI_NO_COLOR_MANAGEMENT")) {
+        self->colorMgr_ = static_cast<wp_color_manager_v1 *>(wl_registry_bind(
+            registry, name, &wp_color_manager_v1_interface, 1));
+        wp_color_manager_v1_add_listener(self->colorMgr_, &colorMgrListener,
+                                         self);
+      }
     } else if (strcmp(interface, wp_fractional_scale_manager_v1_interface.name) ==
                0) {
       self->fracMgr_ = static_cast<wp_fractional_scale_manager_v1 *>(
@@ -21543,6 +22683,16 @@ inline LiteUIImpl::LiteUIImpl(const std::string &title, int w, int h,
         wp_fractional_scale_manager_v1_get_fractional_scale(fracMgr_, surface_);
     wp_fractional_scale_v1_add_listener(fracScale_, &fracListener, this);
   }
+  // Color management: the monitor's description (updated as it changes), and
+  // the object that lets the window declare its own.
+  if (colorMgr_) {
+    colorSurface_ = wp_color_manager_v1_get_surface(colorMgr_, surface_);
+    colorFeedback_ =
+        wp_color_manager_v1_get_surface_feedback(colorMgr_, surface_);
+    wp_color_management_surface_feedback_v1_add_listener(
+        colorFeedback_, &colorFeedbackListener, this);
+    startColorFetch();
+  }
   chooseScale(); // best guess now; refined by the events above
   // Wrap that surface as an xdg_surface so it can become a desktop window.
   xdg_surf_ = xdg_wm_base_get_xdg_surface(wm_base_, surface_);
@@ -21572,6 +22722,13 @@ inline LiteUIImpl::LiteUIImpl(const std::string &title, int w, int h,
   // Commit the surface state now, which triggers the compositor's first
   // configure event.
   wl_surface_commit(surface_); // triggers the first configure event
+  // The monitor's color description arrives in two steps (the description,
+  // then its information): take both now, so the application's first read
+  // already has it. No cost when the compositor has no color management.
+  if (colorFetch_) {
+    wl_display_roundtrip(display_);
+    wl_display_roundtrip(display_);
+  }
 // Ends the Windows/Linux construction branch.
 #endif
 }
@@ -21628,6 +22785,27 @@ inline LiteUIImpl::~LiteUIImpl() {
   }
   if (eglWindow_)
     wl_egl_window_destroy(eglWindow_);
+  // Color management (before the surface it is attached to).
+  if (colorFetch_) {
+    if (colorFetch_->info)
+      wp_image_description_info_v1_destroy(colorFetch_->info);
+    if (colorFetch_->desc)
+      wp_image_description_v1_destroy(colorFetch_->desc);
+    if (colorFetch_->iccFd >= 0)
+      close(colorFetch_->iccFd);
+    delete colorFetch_;
+    colorFetch_ = nullptr;
+  }
+  if (colorLatest_.desc)
+    wp_image_description_v1_destroy(colorLatest_.desc);
+  if (colorConsumed_.desc)
+    wp_image_description_v1_destroy(colorConsumed_.desc);
+  if (colorFeedback_)
+    wp_color_management_surface_feedback_v1_destroy(colorFeedback_);
+  if (colorSurface_)
+    wp_color_management_surface_v1_destroy(colorSurface_);
+  if (colorMgr_)
+    wp_color_manager_v1_destroy(colorMgr_);
   // HiDPI objects (the viewport must go before the surface it extends).
   if (fracScale_)
     wp_fractional_scale_v1_destroy(fracScale_);
@@ -22682,6 +23860,14 @@ float LiteUI::contentScale() const { return p_->contentScale(); }
 void LiteUI::setScaleChangedHandler(std::function<void()> fn) {
   p_->setScaleChangedHandler(std::move(fn));
 }
+void LiteUI::setDisplayChangedHandler(std::function<void()> fn) {
+  p_->setDisplayChangedHandler(std::move(fn));
+}
+std::string LiteUI::monitorDeviceName() const {
+  return p_->monitorDeviceName();
+}
+MonitorColor LiteUI::monitorColor() const { return p_->monitorColor(); }
+void LiteUI::setContentColor(ContentColor c) { p_->setContentColor(c); }
 void LiteUI::setFileDropHandler(std::function<void(DropEvent &)> fn) {
   p_->setFileDropHandler(std::move(fn));
 }
