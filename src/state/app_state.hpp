@@ -65,7 +65,7 @@ struct AppState : DocumentSession, ToolState, UiState
 
     // ---- tools ----
     // What a tool may touch, as it is right now.
-    ToolContext toolContext() { return ToolContext{drawing, selection, style, viewport.pxScale()}; }
+    ToolContext toolContext() { return ToolContext{drawing, selection, style, viewport.pxScale(), outlineMode}; }
 
     // Chooses a tool. Whatever the old one had half done (the Pen's open path) is
     // finished first.

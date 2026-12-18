@@ -27,6 +27,8 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 
 ## View and files
 - [ ] Wheel zooms about the pointer; scrollbars and middle/right-drag pan; `Space`+drag pans; `Ctrl+0` fits. View > Outline shows hairlines without fills.
+- [ ] Outline view picks by line only: with View > Outline on, a click inside a filled shape selects nothing and a click on its edge selects it (also with the Direct Selection tool); a marquee entirely inside a filled shape selects nothing, one that crosses its edge does.
+- [ ] A shape with fill and stroke both set to none (`/` twice) cannot be seen, but a click on its edge selects it; a visible shape under that edge is picked first.
 - [ ] Save, Save As, Open round-trip a document exactly. Export SVG opens in a browser and looks the same (curves, caps, joins, opacity). A file named on the command line opens; a dropped file opens.
 - [ ] "Save changes?" appears on New, Open, a drop and closing, only when there are unsaved changes (title shows `*`).
 

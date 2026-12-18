@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 #include "core/document/drawing.hpp"
+#include "core/document/hit_test.hpp"
 #include "core/document/selection.hpp"
 #include "core/geometry/bounds.hpp"
 #include "core/geometry/point.hpp"
@@ -80,6 +81,10 @@ struct ToolContext
     Selection& selection;
     const ShapeStyle& style; // the look a new shape gets
     double pxScale;      // logical units per document unit (Viewport::pxScale())
+    bool outlineView = false; // outline view is on: only path lines can be picked
+
+    // What counts as being on a shape right now (see HitMode).
+    HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }
 
     // A screen distance in document units.
     double docDistance(double screenUnits) const { return screenUnits / pxScale; }

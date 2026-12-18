@@ -120,7 +120,8 @@ struct ToolRig
     Selection selection;
     ShapeStyle style;
     double px = 1.0;
-    ToolContext ctx() { return ToolContext{drawing, selection, style, px}; }
+    bool outline = false; // outline view on
+    ToolContext ctx() { return ToolContext{drawing, selection, style, px, outline}; }
 };
 
 PointerInfo withMods(bool shift = false, bool alt = false)

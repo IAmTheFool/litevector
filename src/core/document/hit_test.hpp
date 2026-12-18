@@ -9,12 +9,35 @@
 // What is under a point. All distances are in document units; a tool turns its
 // screen tolerance (a few pixels) into these with the current zoom.
 
-// The topmost shape the point touches: inside its fill (when it has one), or
-// within half its stroke width plus `tolerance` of its line (when it has one). A
-// shape with neither is invisible and cannot be hit.
-inline std::optional<ShapeId> hitShape(const Drawing& drawing, Point p, double tolerance)
+// What counts as being on a shape.
+//   Painted  what is drawn: inside the fill, or on the stroke (half its width plus
+//            the tolerance). A shape with neither fill nor stroke draws nothing, so
+//            it only counts on its path line, and only where no visible shape is.
+//   Outline  outline view draws every path as a hairline, so only the line counts:
+//            not the fill, and not how wide the stroke is.
+enum class HitMode
+{
+    Painted,
+    Outline,
+};
+
+// Whether the point is on the shape's path line, within `tolerance`.
+inline bool onPathLine(const Shape& s, Point p, double tolerance)
+{
+    return distanceToPath(s.path, p) <= tolerance;
+}
+
+// The topmost shape the point is on (see HitMode).
+inline std::optional<ShapeId> hitShape(const Drawing& drawing, Point p, double tolerance, HitMode mode = HitMode::Painted)
 {
     const auto& shapes = drawing.shapes();
+    if (mode == HitMode::Outline)
+    {
+        for (std::size_t i = shapes.size(); i-- > 0;)
+            if (onPathLine(shapes[i], p, tolerance))
+                return shapes[i].id;
+        return std::nullopt;
+    }
     for (std::size_t i = shapes.size(); i-- > 0;)
     {
         const Shape& s = shapes[i];
@@ -24,6 +47,11 @@ inline std::optional<ShapeId> hitShape(const Drawing& drawing, Point p, double t
         if (onFill || onStroke)
             return s.id;
     }
+    // Nothing visible here: a shape with no paint can still be picked by its line,
+    // otherwise it could only be selected with a marquee.
+    for (std::size_t i = shapes.size(); i-- > 0;)
+        if (!shapes[i].style.fill && !shapes[i].style.stroke && onPathLine(shapes[i], p, tolerance))
+            return shapes[i].id;
     return std::nullopt;
 }
 
@@ -68,12 +96,13 @@ inline std::optional<HandleHit> hitHandle(const Drawing& drawing, const Selectio
 }
 
 // Whether the shape's drawn outline or its filled area meets the box (the
-// marquee of the Selection tool).
-inline bool shapeTouchesBounds(const Shape& s, const Bounds& box)
+// marquee of the Selection tool). In outline view the fill is not drawn, so only
+// the path line counts.
+inline bool shapeTouchesBounds(const Shape& s, const Bounds& box, HitMode mode = HitMode::Painted)
 {
     if (pathTouchesBounds(s.path, box))
         return true;
-    if (!s.style.fill)
+    if (mode == HitMode::Outline || !s.style.fill)
         return false;
     // The box may lie entirely inside the fill.
     return pathContains(s.path, box.center());

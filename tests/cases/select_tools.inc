@@ -356,3 +356,46 @@ TEST_CASE("Direct: Alt-click on an anchor converts corner and smooth", "[direct]
     REQUIRE_FALSE(r.drawing.find(r.a)->path.anchors[2].smooth);
     REQUIRE(isZero(r.drawing.find(r.a)->path.anchors[2].out));
 }
+
+TEST_CASE("Select in outline view: a click inside a filled shape selects nothing, a click on its edge does", "[select][outline]")
+{
+    SelectRig r;
+    r.outline = true;
+    clickWith(r.select, r, {50, 50});
+    REQUIRE(r.selection.empty());
+    clickWith(r.select, r, {50, 0});
+    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+}
+
+TEST_CASE("Select: a shape with no fill and no stroke can be clicked on its edge", "[select]")
+{
+    SelectRig r;
+    Shape ghost = testRect(500, 0, 600, 100);
+    ghost.style.fill.reset();
+    ghost.style.stroke.reset();
+    const ShapeId g = r.drawing.addShape(ghost);
+    clickWith(r.select, r, {550, 50});
+    REQUIRE(r.selection.empty());
+    clickWith(r.select, r, {500, 50});
+    REQUIRE(r.selection.ids() == std::vector<ShapeId>{g});
+}
+
+TEST_CASE("Select in outline view: a marquee inside a filled shape selects nothing, one crossing its line does", "[select][marquee][outline]")
+{
+    SelectRig r;
+    r.outline = true;
+    dragWith(r.select, r, {40, 40}, {60, 60});
+    REQUIRE(r.selection.empty());
+    dragWith(r.select, r, {90, 40}, {110, 60});
+    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+}
+
+TEST_CASE("Direct in outline view: a click inside a filled shape selects nothing, on its edge selects it", "[direct][outline]")
+{
+    SelectRig r;
+    r.outline = true;
+    clickWith(r.direct, r, {50, 50});
+    REQUIRE(r.selection.empty());
+    clickWith(r.direct, r, {50, 0});
+    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+}

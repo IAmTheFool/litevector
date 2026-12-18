@@ -109,3 +109,13 @@ TEST_CASE("The status line counts shapes and selected shapes", "[app][status]")
     s.drawing.addShape(testRect(0, 0, 1, 1));
     REQUIRE(statusText(s).find("1 shape ") != std::string::npos);
 }
+
+TEST_CASE("The tool context follows outline view", "[app][tools][outline]")
+{
+    AppState s;
+    REQUIRE_FALSE(s.toolContext().outlineView);
+    REQUIRE(s.toolContext().hitMode() == HitMode::Painted);
+    s.outlineMode = true;
+    REQUIRE(s.toolContext().outlineView);
+    REQUIRE(s.toolContext().hitMode() == HitMode::Outline);
+}

@@ -60,7 +60,7 @@ public:
             ctx.drawing.beginEdit(anchorShapes(ctx));
             return;
         }
-        if (const auto hit = hitShape(ctx.drawing, p, tol))
+        if (const auto hit = hitShape(ctx.drawing, p, tol, ctx.hitMode()))
         {
             if (shift)
                 ctx.selection.toggle(*hit);

@@ -41,7 +41,7 @@ public:
                 return;
             }
         }
-        if (const auto hit = hitShape(ctx.drawing, p, ctx.docDistance(kHitTolerance)))
+        if (const auto hit = hitShape(ctx.drawing, p, ctx.docDistance(kHitTolerance), ctx.hitMode()))
         {
             const std::vector<ShapeId> group = ctx.drawing.groupOf(*hit);
             if (shift)
@@ -134,7 +134,7 @@ private:
             return ids;
         const Bounds marquee = *marquee_;
         for (const Shape& s : ctx.drawing.shapes())
-            if (shapeTouchesBounds(s, marquee))
+            if (shapeTouchesBounds(s, marquee, ctx.hitMode()))
                 for (ShapeId id : ctx.drawing.groupOf(s.id))
                     ids.push_back(id);
         return ids;
