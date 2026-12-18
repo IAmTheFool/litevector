@@ -13,7 +13,7 @@ src/
 ├── app/              App: wires the state, the root view and the window together
 ├── ui/               everything that touches liteui widgets
 │   ├── panels/       one class per screen region or overlay (bars, tool strip, canvas, color popup,
-│   │                 dialogs); members of RootView. The canvas is five files: canvas_panel (events),
+│   │                 dialogs); members of RootView. The canvas is six files: canvas_panel (view setup, drop), canvas_pointer (pointer handling),
 │   │                 canvas_paint (backdrop, page, scrollbars), shape_paint (one shape),
 │   │                 canvas_overlay (selection, anchors, handles, marquee), page_geometry
 │   ├── widgets/      reusable widgets, as plain functions returning a View (fill/stroke widget,
@@ -90,7 +90,7 @@ All state is in one `AppState`, which is made of parts that each own one kind of
 
 4. One `AppState`, one `App`. Panels receive state by reference and never own global state.
 
-5. Modules start header-only (`.hpp`, everything defined in-class or `inline`), and `src/` is the include root: `#include "ui/widgets/button.hpp"`. When a header passes 300 lines, split it by responsibility (state apart from stateless arithmetic or drawing, as `viewport.hpp` / `view_geometry.hpp` and `color_popup.hpp` / `ui/widgets/color_picker_paint.hpp` were) and, when it helps, move definitions into a `.cpp` beside it; any `.cpp` under `src/` is picked up by the CMake glob. **The limit is enforced:** `tests/cases/layering.inc` fails when a file under `src/` is longer than 300 lines. `core/viewport/view_geometry.cpp` is the first `.cpp` under `core/`, so `litevector_core` is a real static library. `ui/panels/canvas_panel.hpp` (298) and `core/viewport/viewport.hpp` (297) are the closest to the limit.
+5. Modules start header-only (`.hpp`, everything defined in-class or `inline`), and `src/` is the include root: `#include "ui/widgets/button.hpp"`. When a header passes 300 lines, split it by responsibility (state apart from stateless arithmetic or drawing, as `zoom_view.hpp` / `view_geometry.hpp` and `color_popup.hpp` / `ui/widgets/color_picker_paint.hpp` were) and, when it helps, move definitions into a `.cpp` beside it; any `.cpp` under `src/` is picked up by the CMake glob. **The limit is enforced:** `tests/cases/layering.inc` fails when a file under `src/` is longer than 300 lines. `core/viewport/view_geometry.cpp` is the first `.cpp` under `core/`, so `litevector_core` is a real static library.
 
 6. `#define LITEUI_IMPLEMENTATION` appears in exactly one `.cpp`, `liteui_impl.cpp`, and that file includes nothing of the app. Everything else (`main.cpp` and every header it pulls in) sees only liteui's declarations, so editing the app does not recompile the library's ~19,000 lines and editing the library does not recompile the app. Build options that change liteui's behavior (`LITEUI_CANVAS_GL`, `LITEUI_PROFILE`) are compile definitions of the `liteui` target, so every translation unit sees the same ones.
 

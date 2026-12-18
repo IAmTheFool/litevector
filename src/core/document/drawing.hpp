@@ -9,6 +9,7 @@
 #include "core/color/rgba.hpp"
 #include "core/document/commands.hpp"
 #include "core/document/drawing_types.hpp"
+#include "core/document/edit_session.hpp"
 #include "core/document/history.hpp"
 
 // The picture: shapes in drawing order (the first is at the bottom), a page size
@@ -36,17 +37,13 @@ public:
     int width() const { return page_.width; }
     int height() const { return page_.height; }
     unsigned revision() const { return revision_; }
-    bool editOpen() const { return editing_; }
-    bool canUndo() const { return !editing_ && history_.canUndo(); }
-    bool canRedo() const { return !editing_ && history_.canRedo(); }
+    bool editOpen() const { return edit_.open(); }
+    bool canUndo() const { return !edit_.open() && history_.canUndo(); }
+    bool canRedo() const { return !edit_.open() && history_.canRedo(); }
     const Page& page() const { return page_; }
 
     // The shape with this id, or null.
-    const Shape* find(ShapeId id) const
-    {
-        const auto it = std::find_if(page_.shapes.begin(), page_.shapes.end(), [id](const Shape& s) { return s.id == id; });
-        return it == page_.shapes.end() ? nullptr : &*it;
-    }
+    const Shape* find(ShapeId id) const { return findShape(page_, id); }
 
     // The ids of every shape in `id`'s group, or just `id` for a shape on its own.
     std::vector<ShapeId> groupOf(ShapeId id) const
@@ -122,18 +119,14 @@ public:
     void beginEdit(const std::vector<ShapeId>& ids)
     {
         commitEdit();
-        before_.clear();
-        for (ShapeId id : ids)
-            if (const Shape* s = find(id))
-                before_.push_back(*s);
-        editing_ = !before_.empty();
+        edit_.begin(page_, ids);
     }
 
     // Replaces a shape that is part of the open edit (matched by its id). False,
     // and nothing changed, when there is no open edit or the shape is not in it.
     bool editShape(const Shape& changed)
     {
-        Shape* now = editing_ && editStart(changed.id) ? findMutable(changed.id) : nullptr;
+        Shape* now = edit_.target(page_, changed.id);
         if (!now)
             return false;
         if (!(*now == changed))
@@ -145,41 +138,17 @@ public:
     }
 
     // The shape as it was when the open edit began, or null.
-    const Shape* editStart(ShapeId id) const
-    {
-        const auto it = std::find_if(before_.begin(), before_.end(), [id](const Shape& s) { return s.id == id; });
-        return it == before_.end() ? nullptr : &*it;
-    }
+    const Shape* editStart(ShapeId id) const { return edit_.start(id); }
 
     // Ends the open edit and records it as one undo step, if anything changed.
     // Returns whether a step was recorded. Does nothing without an open edit.
-    bool commitEdit()
-    {
-        if (!editing_)
-            return false;
-        editing_ = false;
-        std::vector<ModifyShapesCommand::Change> changes;
-        for (Shape& before : before_)
-            if (const Shape* now = find(before.id); now && !(*now == before))
-                changes.push_back({std::move(before), *now});
-        before_.clear();
-        if (changes.empty())
-            return false;
-        history_.record(std::make_unique<ModifyShapesCommand>(std::move(changes)));
-        return true;
-    }
+    bool commitEdit() { return edit_.commit(page_, history_); }
 
     // Ends the open edit and puts every shape back as it was.
     void cancelEdit()
     {
-        if (!editing_)
-            return;
-        editing_ = false;
-        for (const Shape& before : before_)
-            if (Shape* now = findMutable(before.id))
-                *now = before;
-        before_.clear();
-        touch();
+        if (edit_.cancel(page_))
+            touch();
     }
 
     // One undo step that replaces these shapes (matched by id) by the given ones.
@@ -227,8 +196,7 @@ public:
         page_.width = clampSize(width);
         page_.height = clampSize(height);
         history_.reset();
-        editing_ = false;
-        before_.clear();
+        edit_.discard();
         touch();
     }
 
@@ -273,16 +241,10 @@ public:
 private:
     static int clampSize(int v) { return std::clamp(v, kMinPageSize, kMaxPageSize); }
     void touch() { ++revision_; }
-    Shape* findMutable(ShapeId id)
-    {
-        const auto it = std::find_if(page_.shapes.begin(), page_.shapes.end(), [id](const Shape& s) { return s.id == id; });
-        return it == page_.shapes.end() ? nullptr : &*it;
-    }
 
     Page page_;
     History history_;
-    bool editing_ = false;
-    std::vector<Shape> before_; // the shapes of the open edit as they were at beginEdit
+    EditSession edit_;
     unsigned revision_ = 0;
     ShapeId nextId_ = 1;
     std::uint32_t nextGroup_ = 1;
