@@ -33,7 +33,7 @@ inline bool paste(Drawing& d, Selection& sel, const std::vector<Shape>& shapes, 
     std::vector<Shape> fresh = shapes;
     for (Shape& s : fresh)
     {
-        s.path = transformed(s.path, Affine::translation(offset));
+        s.subpaths = transformed(s.subpaths, Affine::translation(offset));
         if (s.group != 0)
         {
             auto [it, isNew] = regroup.try_emplace(s.group, 0);

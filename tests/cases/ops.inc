@@ -122,10 +122,10 @@ TEST_CASE("transform moves every selected shape in one step and leaves the rest"
     Drawing d;
     const auto ids = d.addShapes({testRect(0, 0, 10, 10), testRect(20, 20, 30, 30)});
     REQUIRE(selops::transform(d, selectionOf({ids[0]}), Affine::translation({5, 0})));
-    REQUIRE(d.find(ids[0])->path.anchors[0].pos.x == 5.0);
-    REQUIRE(d.find(ids[1])->path.anchors[0].pos.x == 20.0);
+    REQUIRE(d.find(ids[0])->subpaths.front().anchors[0].pos.x == 5.0);
+    REQUIRE(d.find(ids[1])->subpaths.front().anchors[0].pos.x == 20.0);
     d.undo();
-    REQUIRE(d.find(ids[0])->path.anchors[0].pos.x == 0.0);
+    REQUIRE(d.find(ids[0])->subpaths.front().anchors[0].pos.x == 0.0);
     REQUIRE_FALSE(selops::transform(d, Selection{}, Affine::translation({1, 1}))); // nothing selected
 }
 
@@ -133,14 +133,14 @@ TEST_CASE("flip mirrors about the selection's centre and keeps its box", "[ops][
 {
     Drawing d;
     Shape tri;
-    tri.path = shape::linePath({0, 0}, {10, 4});
+    tri.subpaths = {shape::linePath({0, 0}, {10, 4})};
     const ShapeId id = d.addShape(tri);
     REQUIRE(selops::flip(d, selectionOf({id}), true));
-    REQUIRE(d.find(id)->path.anchors[0].pos == Point{10, 0});
-    REQUIRE(d.find(id)->path.anchors[1].pos == Point{0, 4});
-    REQUIRE(must(pathBounds(d.find(id)->path)) == Bounds{0, 0, 10, 4});
+    REQUIRE(d.find(id)->subpaths.front().anchors[0].pos == Point{10, 0});
+    REQUIRE(d.find(id)->subpaths.front().anchors[1].pos == Point{0, 4});
+    REQUIRE(must(pathBounds(d.find(id)->subpaths.front())) == Bounds{0, 0, 10, 4});
     REQUIRE(selops::flip(d, selectionOf({id}), false));
-    REQUIRE(d.find(id)->path.anchors[0].pos == Point{10, 4});
+    REQUIRE(d.find(id)->subpaths.front().anchors[0].pos == Point{10, 4});
 }
 
 TEST_CASE("rotate90 turns a wide box into a tall one about the same centre", "[ops][selection]")
@@ -148,13 +148,13 @@ TEST_CASE("rotate90 turns a wide box into a tall one about the same centre", "[o
     Drawing d;
     const ShapeId id = d.addShape(testRect(0, 0, 10, 4));
     REQUIRE(selops::rotate90(d, selectionOf({id}), true));
-    const Bounds b = must(pathBounds(d.find(id)->path));
+    const Bounds b = must(pathBounds(d.find(id)->subpaths.front()));
     REQUIRE(near(b.width(), 4.0, 1e-3));
     REQUIRE(near(b.height(), 10.0, 1e-3));
     REQUIRE(near(b.center().x, 5.0, 1e-3));
     REQUIRE(near(b.center().y, 2.0, 1e-3));
     selops::rotate90(d, selectionOf({id}), false); // and back
-    REQUIRE(near(must(pathBounds(d.find(id)->path)).width(), 10.0, 1e-3));
+    REQUIRE(near(must(pathBounds(d.find(id)->subpaths.front())).width(), 10.0, 1e-3));
 }
 
 TEST_CASE("group needs two shapes, gives them one group id, and ungroup takes it away", "[ops][group]")
@@ -177,11 +177,11 @@ TEST_CASE("closePaths closes open paths only", "[ops]")
 {
     Drawing d;
     Shape open;
-    open.path = threeCorners();
+    open.subpaths = {threeCorners()};
     const ShapeId o = d.addShape(open);
     const ShapeId c = d.addShape(testRect(0, 0, 1, 1));
     REQUIRE(selops::closePaths(d, selectionOf({o, c})));
-    REQUIRE(d.find(o)->path.closed);
+    REQUIRE(d.find(o)->subpaths.front().closed);
     REQUIRE_FALSE(selops::closePaths(d, selectionOf({o, c}))); // all closed now
 }
 
@@ -189,22 +189,22 @@ TEST_CASE("deleteAnchors removes selected anchors and drops paths left with fewe
 {
     Drawing d;
     Shape tri;
-    tri.path = threeCorners();
+    tri.subpaths = {threeCorners()};
     const ShapeId keep = d.addShape(tri);
     Shape seg;
-    seg.path = shape::linePath({0, 0}, {5, 5});
+    seg.subpaths = {shape::linePath({0, 0}, {5, 5})};
     const ShapeId gone = d.addShape(seg);
     Selection sel;
-    sel.addAnchor({keep, 1});
-    sel.addAnchor({gone, 0});
+    sel.addAnchor({keep, 0, 1});
+    sel.addAnchor({gone, 0, 0});
     selops::deleteAnchors(d, sel);
-    REQUIRE(d.find(keep)->path.anchors.size() == 2);
+    REQUIRE(d.find(keep)->subpaths.front().anchors.size() == 2);
     REQUIRE(d.find(gone) == nullptr);
     REQUIRE(sel.anchors().empty());
     REQUIRE(sel.has(keep));
     d.undo();
     d.undo();
-    REQUIRE(d.find(keep)->path.anchors.size() == 3);
+    REQUIRE(d.find(keep)->subpaths.front().anchors.size() == 3);
     REQUIRE(d.find(gone) != nullptr);
 }
 
@@ -228,8 +228,8 @@ TEST_CASE("copy and paste make new shapes, offset, selected, in one step", "[ops
     REQUIRE(d.shapes().size() == 2);
     REQUIRE(sel.ids() == std::vector<ShapeId>{d.shapes()[1].id}); // the copy is selected
     REQUIRE(d.shapes()[1].id != id);
-    REQUIRE(d.shapes()[1].path.anchors[0].pos == Point{12, 12});
-    REQUIRE(d.shapes()[0].path.anchors[0].pos == Point{0, 0});
+    REQUIRE(d.shapes()[1].subpaths.front().anchors[0].pos == Point{12, 12});
+    REQUIRE(d.shapes()[0].subpaths.front().anchors[0].pos == Point{0, 0});
     d.undo();
     REQUIRE(d.shapes().size() == 1);
     REQUIRE_FALSE(clipops::paste(d, sel, {}, {0, 0}));
@@ -258,12 +258,12 @@ TEST_CASE("align lines several shapes up on the selection's box", "[ops][align]"
     const auto ids = d.addShapes({testRect(10, 0, 20, 10), testRect(50, 30, 90, 40)});
     const Selection sel = selectionOf(ids);
     REQUIRE(alignops::align(d, sel, Alignment::Left));
-    REQUIRE(d.find(ids[1])->path.anchors[0].pos.x == 10.0);
+    REQUIRE(d.find(ids[1])->subpaths.front().anchors[0].pos.x == 10.0);
     REQUIRE_FALSE(alignops::align(d, sel, Alignment::Left)); // already there: no step
     REQUIRE(alignops::align(d, sel, Alignment::Bottom));
-    REQUIRE(must(pathBounds(d.find(ids[0])->path)).y1 == 40.0);
+    REQUIRE(must(pathBounds(d.find(ids[0])->subpaths.front())).y1 == 40.0);
     REQUIRE(alignops::align(d, sel, Alignment::HCenter));
-    REQUIRE(near(must(pathBounds(d.find(ids[0])->path)).center().x, must(pathBounds(d.find(ids[1])->path)).center().x));
+    REQUIRE(near(must(pathBounds(d.find(ids[0])->subpaths.front())).center().x, must(pathBounds(d.find(ids[1])->subpaths.front())).center().x));
 }
 
 TEST_CASE("align with one shape lines it up with the page", "[ops][align]")
@@ -272,8 +272,8 @@ TEST_CASE("align with one shape lines it up with the page", "[ops][align]")
     d.reset(200, 100);
     const ShapeId id = d.addShape(testRect(50, 10, 70, 30));
     REQUIRE(alignops::align(d, selectionOf({id}), Alignment::Right));
-    REQUIRE(must(pathBounds(d.find(id)->path)).x1 == 200.0);
+    REQUIRE(must(pathBounds(d.find(id)->subpaths.front())).x1 == 200.0);
     REQUIRE(alignops::align(d, selectionOf({id}), Alignment::VCenter));
-    REQUIRE(near(must(pathBounds(d.find(id)->path)).center().y, 50.0));
+    REQUIRE(near(must(pathBounds(d.find(id)->subpaths.front())).center().y, 50.0));
     REQUIRE_FALSE(alignops::align(d, Selection{}, Alignment::Top));
 }

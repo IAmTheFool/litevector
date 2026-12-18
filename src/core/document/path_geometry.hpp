@@ -76,13 +76,14 @@ inline double distanceToPath(const Path& path, Point p)
     return best;
 }
 
-// Whether `p` is inside the filled area, by the non-zero winding rule. An open
-// path is filled as if it were closed, the way fills treat it everywhere.
-inline bool pathContains(const Path& path, Point p)
+// How many times the path winds around `p` (counter-clockwise positive, in
+// y-down screen terms whatever sign that gives). An open path is closed for this,
+// the way fills treat it everywhere. Fewer than three points enclose nothing: 0.
+inline int windingNumber(const Path& path, Point p)
 {
     const std::vector<Point> pts = flatten(path);
     if (pts.size() < 3)
-        return false;
+        return 0;
     int winding = 0;
     for (std::size_t i = 0; i < pts.size(); ++i)
     {
@@ -96,7 +97,13 @@ inline bool pathContains(const Path& path, Point p)
         else if (b.y <= p.y && cross < 0)
             --winding;
     }
-    return winding != 0;
+    return winding;
+}
+
+// Whether `p` is inside the filled area of one path, by the non-zero winding rule.
+inline bool pathContains(const Path& path, Point p)
+{
+    return windingNumber(path, p) != 0;
 }
 
 // Whether the segment a-b touches the box (an end inside, or a crossing of a side).
@@ -122,6 +129,59 @@ inline bool pathTouchesBounds(const Path& path, const Bounds& r)
         return r.contains(pts[0]);
     for (std::size_t i = 0; i + 1 < pts.size(); ++i)
         if (segmentTouchesBounds(pts[i], pts[i + 1], r))
+            return true;
+    return false;
+}
+
+
+// ---- several paths drawn as one shape (a compound path) ----
+
+// The tight box of all the paths, or nothing when none has an anchor.
+inline std::optional<Bounds> pathsBounds(const std::vector<Path>& paths)
+{
+    std::optional<Bounds> all;
+    for (const Path& p : paths)
+        if (const auto b = pathBounds(p))
+            all = all ? all->united(*b) : *b;
+    return all;
+}
+
+// Every path moved by `m`.
+inline std::vector<Path> transformed(const std::vector<Path>& paths, const Affine& m)
+{
+    std::vector<Path> out;
+    out.reserve(paths.size());
+    for (const Path& p : paths)
+        out.push_back(transformed(p, m));
+    return out;
+}
+
+// The shortest distance from `p` to the drawn line of any of the paths.
+inline double distanceToPaths(const std::vector<Path>& paths, Point p)
+{
+    double best = std::numeric_limits<double>::infinity();
+    for (const Path& path : paths)
+        best = std::min(best, distanceToPath(path, p));
+    return best;
+}
+
+// Whether `p` is inside the filled area of the paths taken together. The winding
+// numbers of all the paths are added, so a path inside another one cuts a hole
+// when it runs the other way (non-zero) or always (even-odd; the parity of the
+// total winding is the parity of the crossings).
+inline bool pathsContain(const std::vector<Path>& paths, ShapeFillRule rule, Point p)
+{
+    int total = 0;
+    for (const Path& path : paths)
+        total += windingNumber(path, p);
+    return rule == ShapeFillRule::EvenOdd ? (total % 2) != 0 : total != 0;
+}
+
+// Whether the drawn line of any of the paths touches the box.
+inline bool pathsTouchBounds(const std::vector<Path>& paths, const Bounds& r)
+{
+    for (const Path& p : paths)
+        if (pathTouchesBounds(p, r))
             return true;
     return false;
 }

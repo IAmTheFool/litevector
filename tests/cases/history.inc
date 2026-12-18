@@ -27,7 +27,7 @@ TEST_CASE("Every command's revert undoes its apply exactly, and apply again redo
     Shape extra = testRect(60, 60, 70, 70);
     extra.id = 9;
     Shape moved = sample()[1];
-    moved.path = transformed(moved.path, Affine::translation({5, 5}));
+    moved.subpaths = {transformed(moved.subpaths.front(), Affine::translation({5, 5}))};
 
     std::vector<std::unique_ptr<Command>> all;
     all.push_back(std::make_unique<AddShapesCommand>(std::vector<Shape>{extra}));

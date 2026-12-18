@@ -21,10 +21,10 @@ TEST_CASE("Pen: clicks build a path in the tool; the document is untouched until
     pen.finish(c);
     REQUIRE(r.drawing.shapes().size() == 1);
     const Shape& s = r.drawing.shapes()[0];
-    REQUIRE_FALSE(s.path.closed);
-    REQUIRE(s.path.anchors.size() == 3);
-    REQUIRE(s.path.anchors[1].pos == Point{60, 10});
-    REQUIRE(isZero(s.path.anchors[1].out)); // corners
+    REQUIRE_FALSE(s.subpaths.front().closed);
+    REQUIRE(s.subpaths.front().anchors.size() == 3);
+    REQUIRE(s.subpaths.front().anchors[1].pos == Point{60, 10});
+    REQUIRE(isZero(s.subpaths.front().anchors[1].out)); // corners
     REQUIRE(s.style == r.style);
     REQUIRE(r.selection.ids() == std::vector<ShapeId>{s.id});
     REQUIRE(pen.path().anchors.empty()); // ready for the next one
@@ -80,8 +80,8 @@ TEST_CASE("Pen: clicking the first anchor closes the path and makes the shape", 
     penClick(pen, r, {100, 100});
     penClick(pen, r, {2, 3}); // within the tolerance of the first anchor
     REQUIRE(r.drawing.shapes().size() == 1);
-    REQUIRE(r.drawing.shapes()[0].path.closed);
-    REQUIRE(r.drawing.shapes()[0].path.anchors.size() == 3); // the closing click added no anchor
+    REQUIRE(r.drawing.shapes()[0].subpaths.front().closed);
+    REQUIRE(r.drawing.shapes()[0].subpaths.front().anchors.size() == 3); // the closing click added no anchor
     REQUIRE(pen.path().anchors.empty());
 }
 
@@ -147,8 +147,8 @@ TEST_CASE("Pen: the preview shows the path, a line to the pointer, anchors and t
     ToolOverlay o;
     pen.overlay(o);
     REQUIRE(o.shape.has_value());
-    REQUIRE(must(o.shape).path.anchors.size() == 2); // the anchor and the rubber band
-    REQUIRE(must(o.shape).path.anchors[1].pos == Point{50, 40});
+    REQUIRE(must(o.shape).subpaths.front().anchors.size() == 2); // the anchor and the rubber band
+    REQUIRE(must(o.shape).subpaths.front().anchors[1].pos == Point{50, 40});
     REQUIRE_FALSE(must(o.shape).style.fill.has_value()); // an outline until it is a shape
     REQUIRE(o.anchors == std::vector<Point>{{0, 0}});
     REQUIRE(o.handles.size() == 2);
@@ -177,7 +177,7 @@ TEST_CASE("Pen: a path with handles becomes a curve", "[pen]")
     dragWith(pen, r, {100, 0}, {100, 0}); // a press that goes nowhere: stays a corner
     ToolContext c = r.ctx();
     pen.finish(c);
-    const Path& p = r.drawing.shapes()[0].path;
+    const Path& p = r.drawing.shapes()[0].subpaths.front();
     REQUIRE(p.anchors[0].smooth);
     REQUIRE_FALSE(p.segment(0).isStraight());
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstddef>
 #include <ostream>
 #include <sstream>
@@ -59,6 +60,28 @@ inline void putPathData(std::ostream& out, const Path& path)
         out << " Z";
 }
 
+// Whether any path of the shape has two anchors; a shape without one is left out,
+// as the canvas draws nothing for it.
+inline bool hasLine(const Shape& s)
+{
+    return std::any_of(s.subpaths.begin(), s.subpaths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
+}
+
+// The path data of every path of the shape, one after the other.
+inline void putShapeData(std::ostream& out, const Shape& s)
+{
+    bool first = true;
+    for (const Path& path : s.subpaths)
+    {
+        if (path.anchors.empty())
+            continue;
+        if (!first)
+            out.put(' ');
+        putPathData(out, path);
+        first = false;
+    }
+}
+
 inline void putHex(std::ostream& out, const Rgba8& c)
 {
     static constexpr char kDigits[] = "0123456789abcdef";
@@ -81,12 +104,12 @@ inline const char* joinName(StrokeJoin j)
 
 inline void putShape(std::ostream& out, const Shape& s)
 {
-    if (s.path.anchors.size() < 2)
+    if (!hasLine(s))
         return; // a lone point draws nothing
     const ShapeStyle& st = s.style;
     out << "  <path d=\"";
-    putPathData(out, s.path);
-    out << "\" fill=\"";
+    putShapeData(out, s);
+    out << "\"" << (s.fillRule == ShapeFillRule::EvenOdd ? " fill-rule=\"evenodd\"" : "") << " fill=\"";
     if (st.fill)
     {
         putHex(out, *st.fill);

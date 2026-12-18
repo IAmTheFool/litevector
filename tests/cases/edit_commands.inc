@@ -28,10 +28,10 @@ TEST_CASE("Delete removes selected shapes, or selected anchors with the Direct S
     REQUIRE(r.s.drawing.shapes().size() == 2);
 
     r.s.selectTool(ToolId::DirectSelect);
-    r.s.selection.addAnchor({r.ids[1], 0});
+    r.s.selection.addAnchor({r.ids[1], 0, 0});
     editcmd::deleteSelection(r.s);
     REQUIRE(r.s.drawing.shapes().size() == 2); // the shape stays
-    REQUIRE(r.s.drawing.find(r.ids[1])->path.anchors.size() == 3);
+    REQUIRE(r.s.drawing.find(r.ids[1])->subpaths.front().anchors.size() == 3);
 
     r.s.selection.only(r.ids[1]); // shape selected, no anchors: delete the shape
     editcmd::deleteSelection(r.s);
@@ -47,9 +47,9 @@ TEST_CASE("Copy, paste and paste in place", "[edit][clipboard]")
     REQUIRE(editcmd::canPaste(r.s));
     editcmd::paste(r.s);
     REQUIRE(r.s.drawing.shapes().size() == 4);
-    REQUIRE(r.s.drawing.shapes().back().path.anchors[0].pos == Point{clipops::kPasteOffset, clipops::kPasteOffset});
+    REQUIRE(r.s.drawing.shapes().back().subpaths.front().anchors[0].pos == Point{clipops::kPasteOffset, clipops::kPasteOffset});
     editcmd::pasteInPlace(r.s);
-    REQUIRE(r.s.drawing.shapes().back().path.anchors[0].pos == Point{0, 0});
+    REQUIRE(r.s.drawing.shapes().back().subpaths.front().anchors[0].pos == Point{0, 0});
     REQUIRE(r.s.selection.count() == 1);
 }
 
@@ -84,7 +84,7 @@ TEST_CASE("Duplicate and nudge", "[edit]")
     editcmd::duplicate(r.s);
     REQUIRE(r.s.drawing.shapes().size() == 4);
     editcmd::nudge(r.s, 3, -2);
-    REQUIRE(r.s.drawing.shapes().back().path.anchors[0].pos == Point{clipops::kPasteOffset + 3, clipops::kPasteOffset - 2});
+    REQUIRE(r.s.drawing.shapes().back().subpaths.front().anchors[0].pos == Point{clipops::kPasteOffset + 3, clipops::kPasteOffset - 2});
     r.s.selection.clear();
     const unsigned rev = r.s.drawing.revision();
     editcmd::nudge(r.s, 1, 1); // nothing selected: nothing happens
@@ -111,15 +111,15 @@ TEST_CASE("Arrange, align, flip, rotate and close through the commands", "[edit]
     editcmd::arrange(r.s, ZMove::ToFront);
     REQUIRE(r.s.drawing.shapes().back().id == r.ids[0]);
     editcmd::align(r.s, Alignment::Right);
-    REQUIRE(must(pathBounds(r.s.drawing.find(r.ids[0])->path)).x1 == 816.0);
+    REQUIRE(must(pathBounds(r.s.drawing.find(r.ids[0])->subpaths.front())).x1 == 816.0);
     editcmd::flip(r.s, true);
     editcmd::rotate90(r.s, true);
     REQUIRE(r.s.drawing.canUndo());
     Shape open;
-    open.path = shape::linePath({0, 0}, {5, 5});
+    open.subpaths = {shape::linePath({0, 0}, {5, 5})};
     r.s.selection.only(r.s.drawing.addShape(open));
     editcmd::closePaths(r.s);
-    REQUIRE(r.s.drawing.shapes().back().path.closed);
+    REQUIRE(r.s.drawing.shapes().back().subpaths.front().closed);
 }
 
 TEST_CASE("Every command is undone through AppState and the selection stays valid", "[edit][undo]")

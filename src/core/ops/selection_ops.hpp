@@ -3,6 +3,7 @@
 #include <cmath>
 #include <numbers>
 #include <optional>
+#include <map>
 #include <set>
 #include <vector>
 #include "core/document/drawing.hpp"
@@ -31,7 +32,7 @@ inline std::optional<Bounds> selectionBounds(const Drawing& d, const Selection& 
     std::optional<Bounds> all;
     for (const Shape& s : d.shapes())
         if (sel.has(s.id))
-            all = unitedBounds(all, pathBounds(s.path));
+            all = unitedBounds(all, pathsBounds(s.subpaths));
     return all;
 }
 
@@ -50,22 +51,36 @@ inline void deleteShapes(Drawing& d, Selection& sel)
     sel.clear();
 }
 
-// Removes the selected anchors. A path left with fewer than two anchors goes too.
+// Removes the selected anchors. A path left with fewer than two anchors goes too,
+// and a shape left with no path goes with it.
 inline void deleteAnchors(Drawing& d, Selection& sel)
 {
     std::vector<ShapeId> gone;
     std::vector<Shape> changed;
     for (const Shape& s : d.shapes())
     {
-        std::set<std::size_t> idx;
+        std::map<std::size_t, std::set<std::size_t>> bySubpath;
         for (const AnchorRef& a : sel.anchors())
-            if (a.shape == s.id)
-                idx.insert(a.index);
-        if (idx.empty())
+            if (a.shape == s.id && a.subpath < s.subpaths.size())
+                bySubpath[a.subpath].insert(a.index);
+        if (bySubpath.empty())
             continue;
         Shape next = s;
-        next.path = anchorops::deleteAnchors(s.path, idx);
-        if (next.path.anchors.size() < 2)
+        std::vector<Path> kept;
+        for (std::size_t i = 0; i < s.subpaths.size(); ++i)
+        {
+            const auto it = bySubpath.find(i);
+            if (it == bySubpath.end())
+            {
+                kept.push_back(s.subpaths[i]);
+                continue;
+            }
+            Path trimmed = anchorops::deleteAnchors(s.subpaths[i], it->second);
+            if (trimmed.anchors.size() >= 2)
+                kept.push_back(std::move(trimmed));
+        }
+        next.subpaths = std::move(kept);
+        if (next.subpaths.empty())
             gone.push_back(s.id);
         else
             changed.push_back(std::move(next));
@@ -83,7 +98,7 @@ inline bool transform(Drawing& d, const Selection& sel, const Affine& m)
     if (changed.empty())
         return false;
     for (Shape& s : changed)
-        s.path = transformed(s.path, m);
+        s.subpaths = transformed(s.subpaths, m);
     d.replaceShapes(changed);
     return true;
 }
@@ -137,11 +152,17 @@ inline bool closePaths(Drawing& d, const Selection& sel)
 {
     std::vector<Shape> changed;
     for (Shape s : selectedShapes(d, sel))
-        if (!s.path.closed && s.path.anchors.size() >= 2)
-        {
-            s.path.closed = true;
+    {
+        bool any = false;
+        for (Path& path : s.subpaths)
+            if (!path.closed && path.anchors.size() >= 2)
+            {
+                path.closed = true;
+                any = true;
+            }
+        if (any)
             changed.push_back(std::move(s));
-        }
+    }
     d.replaceShapes(changed);
     return !changed.empty();
 }

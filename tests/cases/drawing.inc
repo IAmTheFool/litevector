@@ -128,17 +128,17 @@ TEST_CASE("An edit session is one undo step however many times the shape changes
     {
         const auto dx = static_cast<double>(step);
         Shape s = *d.editStart(id);
-        s.path = transformed(s.path, Affine::translation({dx, 0}));
+        s.subpaths = {transformed(s.subpaths.front(), Affine::translation({dx, 0}))};
         REQUIRE(d.editShape(s));
     }
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 5.0);
-    REQUIRE(d.editStart(id)->path.anchors[0].pos.x == 0.0); // the start is remembered
+    REQUIRE(d.find(id)->subpaths.front().anchors[0].pos.x == 5.0);
+    REQUIRE(d.editStart(id)->subpaths.front().anchors[0].pos.x == 0.0); // the start is remembered
     REQUIRE(d.commitEdit());
     REQUIRE_FALSE(d.editOpen());
     d.undo();
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 0.0);
+    REQUIRE(d.find(id)->subpaths.front().anchors[0].pos.x == 0.0);
     d.redo();
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 5.0);
+    REQUIRE(d.find(id)->subpaths.front().anchors[0].pos.x == 5.0);
     d.undo(); // that was the only step beyond the add
     d.undo();
     REQUIRE(d.shapes().empty());
@@ -161,11 +161,11 @@ TEST_CASE("cancelEdit puts the shapes back and records nothing", "[drawing][edit
     const ShapeId id = d.addShape(testRect(0, 0, 10, 10));
     d.beginEdit({id});
     Shape s = *d.find(id);
-    s.path = transformed(s.path, Affine::translation({50, 50}));
+    s.subpaths = {transformed(s.subpaths.front(), Affine::translation({50, 50}))};
     d.editShape(s);
     d.cancelEdit();
     REQUIRE_FALSE(d.editOpen());
-    REQUIRE(d.find(id)->path.anchors[0].pos == Point{0, 0});
+    REQUIRE(d.find(id)->subpaths.front().anchors[0].pos == Point{0, 0});
     d.undo();
     REQUIRE(d.shapes().empty()); // only the add was a step
 }
@@ -175,11 +175,11 @@ TEST_CASE("editShape only accepts shapes that are part of the open edit", "[draw
     Drawing d;
     const ShapeId a = d.addShape(testRect(0, 0, 1, 1)), b = d.addShape(testRect(5, 5, 6, 6));
     Shape moved = *d.find(b);
-    moved.path = transformed(moved.path, Affine::translation({1, 1}));
+    moved.subpaths = {transformed(moved.subpaths.front(), Affine::translation({1, 1}))};
     REQUIRE_FALSE(d.editShape(moved)); // no edit open
     d.beginEdit({a});
     REQUIRE_FALSE(d.editShape(moved)); // b is not in it
-    REQUIRE(d.find(b)->path.anchors[0].pos == Point{5, 5});
+    REQUIRE(d.find(b)->subpaths.front().anchors[0].pos == Point{5, 5});
     d.beginEdit({4242}); // unknown ids: nothing to edit
     REQUIRE_FALSE(d.editOpen());
 }
@@ -190,14 +190,14 @@ TEST_CASE("Starting another edit or another operation commits the open one", "[d
     const ShapeId id = d.addShape(testRect(0, 0, 10, 10));
     d.beginEdit({id});
     Shape s = *d.find(id);
-    s.path = transformed(s.path, Affine::translation({7, 0}));
+    s.subpaths = {transformed(s.subpaths.front(), Affine::translation({7, 0}))};
     d.editShape(s);
     d.addShape(testRect(20, 20, 30, 30)); // commits the drag first
     REQUIRE_FALSE(d.editOpen());
     d.undo();
     REQUIRE(d.shapes().size() == 1);
     d.undo();
-    REQUIRE(d.find(id)->path.anchors[0].pos.x == 0.0); // the drag was its own step
+    REQUIRE(d.find(id)->subpaths.front().anchors[0].pos.x == 0.0); // the drag was its own step
 }
 
 TEST_CASE("replaceShapes changes several shapes in one step", "[drawing][edit]")
@@ -283,7 +283,7 @@ TEST_CASE("setSize keeps shapes outside the smaller page", "[drawing][page]")
     d.addShape(testRect(900, 1200, 950, 1250));
     d.setSize(100, 100);
     REQUIRE(d.shapes().size() == 1);
-    REQUIRE(d.shapes()[0].path.anchors[0].pos.x == 900.0);
+    REQUIRE(d.shapes()[0].subpaths.front().anchors[0].pos.x == 900.0);
 }
 
 TEST_CASE("setDocument replaces everything, gives ids 1..n and starts a fresh history", "[drawing]")

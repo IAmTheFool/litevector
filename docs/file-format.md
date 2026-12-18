@@ -10,20 +10,24 @@ Written and read by `src/io/litevector_file.hpp` (the writer) and
 LITEVECTOR1
 <width> <height>
 <shapeCount>
-<group> <closed> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <anchorCount>
+<group> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <pathCount>
+<closed> <anchorCount>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
 ...
 ```
 
-The last two kinds of line repeat: one shape header per shape, followed by one
-anchor line per anchor. Shapes are in drawing order, **bottom first**.
+The last three kinds of line repeat: one shape header per shape; after it one
+path line per path of the shape, each followed by one anchor line per anchor.
+Shapes are in drawing order, **bottom first**.
 
 | Field | Meaning | Range |
 |---|---|---|
 | `width`, `height` | page (artboard) size in document units | whole numbers, 1 to 8192 |
 | `shapeCount` | how many shapes follow | whole number; the file must hold exactly this many |
 | `group` | shapes with the same non-zero group are selected and moved together; `0` is "no group" | whole number, 0 or more |
+| `fillRule` | how the fill treats overlapping paths of one shape: `0` non-zero, `1` even-odd (an inner path cuts a hole) | `0` or `1`; anything else rejects the file |
+| `pathCount` | paths in this shape (one for a rectangle, two for a donut); the fill uses all of them together, the stroke draws each | whole number; may be 0 |
 | `closed` | `1` if the path has a closing segment from its last anchor back to its first | `0` or `1` |
 | `hasFill`, `hasStroke` | `0` means "none": the following `r g b a` are written as `0 0 0 255` and ignored | `0` or `1` |
 | `r g b a` | color; `a` is the alpha of the color itself (the picker keeps it 255) | 0 to 255 (values outside are clamped on read) |
@@ -36,7 +40,7 @@ anchor line per anchor. Shapes are in drawing order, **bottom first**.
 | `inX inY`, `outX outY` | the two Bézier handles as **offsets from the anchor**; `0 0` means "no handle" | finite numbers |
 | `smooth` | `1`: the handles are kept on one line (dragging one turns the other); `0`: a corner | `0` or `1` |
 
-A path is a list of anchors joined by cubic Bézier segments: segment *i* runs
+A shape is one or more paths (a compound path). A path is a list of anchors joined by cubic Bézier segments: segment *i* runs
 from anchor *i* to anchor *i + 1* with control points `pos + out` and
 `next.pos + next.in`. A segment whose control points sit on its ends is a
 straight line. A rectangle is four corner anchors, an ellipse four smooth ones, a
@@ -50,14 +54,15 @@ round cap, bevel join, 50% opacity):
 LITEVECTOR1
 640 480
 1
-0 1 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 4
+0 0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1
+1 4
 0 0 0 0 0 0 0
 10 0 0 0 0 0 0
 10 5 0 0 0 0 0
 0 5 0 0 0 0 0
 ```
 
-(The stroke is "none", so its color is written as `0 0 0 255` and the width,
+(The shape has one path, closed, with four anchors. The stroke is "none", so its color is written as `0 0 0 255` and the width,
 cap and join are kept only so a stroke added later starts from them.)
 
 ## Reading
@@ -70,7 +75,7 @@ or read into a drawing that writes and reads back unchanged.
 * The file must be exactly what its counts say: it may not stop inside a number,
   and nothing but whitespace may follow the last anchor.
 * A value this version does not know (a flag other than 0 or 1, a cap or join
-  other than 0 to 2, a negative width or group) rejects the file rather than being
+  other than 0 to 2, a fill rule other than 0 or 1, a negative width or group) rejects the file rather than being
   guessed at. Out-of-range colors and opacities are clamped.
 * Numbers are read with `std::from_chars`, never the stream's locale, so a file
   reads the same on every machine; `nan` and `inf` are refused.

@@ -109,7 +109,17 @@ T must(std::optional<T>&& o)
 Shape testRect(double x0, double y0, double x1, double y1)
 {
     Shape s;
-    s.path = shape::rectPath(Bounds{x0, y0, x1, y1});
+    s.subpaths = {shape::rectPath(Bounds{x0, y0, x1, y1})};
+    return s;
+}
+
+// A compound shape: an outer rectangle and an inner one, both running the same way
+// (so only the even-odd rule cuts the hole; non-zero fills it).
+Shape testDonut(const Bounds& outer, const Bounds& inner, ShapeFillRule rule = ShapeFillRule::EvenOdd)
+{
+    Shape s;
+    s.subpaths = {shape::rectPath(outer), shape::rectPath(inner)};
+    s.fillRule = rule;
     return s;
 }
 
@@ -161,7 +171,7 @@ bool sameShapes(const std::vector<Shape>& a, const std::vector<Shape>& b)
     if (a.size() != b.size())
         return false;
     for (std::size_t i = 0; i < a.size(); ++i)
-        if (!(a[i].path == b[i].path) || !(a[i].style == b[i].style) || a[i].group != b[i].group)
+        if (!(a[i].subpaths == b[i].subpaths) || a[i].fillRule != b[i].fillRule || !(a[i].style == b[i].style) || a[i].group != b[i].group)
             return false;
     return true;
 }
@@ -182,6 +192,7 @@ bool sameShapes(const std::vector<Shape>& a, const std::vector<Shape>& b)
 #include "cases/litevector_file.inc"
 #include "cases/litevector_robust.inc"
 #include "cases/svg.inc"
+#include "cases/compound.inc"
 #include "cases/app_state.inc"
 #include "cases/edit_commands.inc"
 #include "cases/state.inc"

@@ -65,7 +65,7 @@ TEST_CASE("DocumentSession saveTo and loadFrom round trip, and name the document
     addDot(b, 99);
     REQUIRE(b.loadFrom(path));
     REQUIRE(b.drawing.shapes().size() == 1);
-    REQUIRE(b.drawing.shapes()[0].path.anchors[0].pos.x == 4.0);
+    REQUIRE(b.drawing.shapes()[0].subpaths.front().anchors[0].pos.x == 4.0);
     REQUIRE(b.drawing.width() == 250);
     REQUIRE(b.currentPath == path);
     REQUIRE(b.title == a.title);

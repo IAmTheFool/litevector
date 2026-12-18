@@ -7,21 +7,22 @@ Drawing richDrawing()
     Drawing d;
     d.reset(640, 480);
     Shape ell;
-    ell.path = shape::ellipsePath({1.25f, 2.5f, 100.125f, 50.0625f});
+    ell.subpaths = {shape::ellipsePath({1.25f, 2.5f, 100.125f, 50.0625f})};
     ell.style.fill = Rgba8{10, 20, 30, 128};
     ell.style.stroke.reset();
     ell.style.opacity = 0.35f;
     Shape line;
-    line.path = shape::linePath({0.1f, -7}, {1e6f, 3.3333333f});
+    line.subpaths = {shape::linePath({0.1f, -7}, {1e6f, 3.3333333f})};
     line.style.fill.reset();
     line.style.strokeWidth = 12.5f;
     line.style.cap = StrokeCap::Square;
     line.style.join = StrokeJoin::Round;
     line.group = 4;
     Shape pen;
-    pen.path.anchors.push_back(Anchor{{0, 0}, {-3, 1}, {3, -1}, true});
-    pen.path.anchors.push_back(Anchor{{9, 9}, {}, {2, 2}, false});
-    pen.path.anchors.push_back(Anchor{{-5, 8}, {1, 1}, {}, false});
+    pen.subpaths.emplace_back();
+    pen.subpaths.front().anchors.push_back(Anchor{{0, 0}, {-3, 1}, {3, -1}, true});
+    pen.subpaths.front().anchors.push_back(Anchor{{9, 9}, {}, {2, 2}, false});
+    pen.subpaths.front().anchors.push_back(Anchor{{-5, 8}, {1, 1}, {}, false});
     pen.group = 4;
     d.setDocument({ell, line, pen}, 640, 480);
     return d;
@@ -56,7 +57,8 @@ TEST_CASE("litevector writes the exact documented bytes", "[io][litevector]")
             "LITEVECTOR1\n"
             "640 480\n"
             "1\n"
-            "0 1 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 4\n"
+            "0 0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1\n"
+            "1 4\n"
             "0 0 0 0 0 0 0\n"
             "10 0 0 0 0 0 0\n"
             "10 5 0 0 0 0 0\n"
@@ -123,20 +125,24 @@ TEST_CASE("litevector refuses page sizes out of range", "[io][litevector]")
 TEST_CASE("litevector refuses values this version does not know", "[io][litevector]")
 {
     const std::string anchor = "0 0 0 0 0 0 0\n0 0 0 0 0 0 0\n";
-    auto file = [&](const std::string& header) { return "LITEVECTOR1\n10 10\n1\n" + header + "\n" + anchor; };
-    REQUIRE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 2")).has_value());
-    REQUIRE_FALSE(parsed(file("0 2 1 0 0 0 255 1 0 0 0 255 2 0 0 1 2")).has_value());  // closed flag 2
-    REQUIRE_FALSE(parsed(file("0 0 2 0 0 0 255 1 0 0 0 255 2 0 0 1 2")).has_value());  // fill flag 2
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 3 0 1 2")).has_value());  // cap 3
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 3 1 2")).has_value());  // join 3
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 -2 0 0 1 2")).has_value()); // negative width
-    REQUIRE_FALSE(parsed(file("-1 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 2")).has_value()); // negative group
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 nan 0 0 1 2")).has_value());
+    // header: group, fill rule, fill, stroke, width, cap, join, opacity, path count; then the path line
+    auto file = [&](const std::string& header, const std::string& pathLine = "0 2")
+    { return "LITEVECTOR1\n10 10\n1\n" + header + "\n" + pathLine + "\n" + anchor; };
+    REQUIRE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());
+    REQUIRE(parsed(file("0 1 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());       // even-odd
+    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1", "2 2")).has_value()); // closed flag 2
+    REQUIRE_FALSE(parsed(file("0 2 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());  // fill rule 2
+    REQUIRE_FALSE(parsed(file("0 0 2 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());  // fill flag 2
+    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 3 0 1 1")).has_value());  // cap 3
+    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 3 1 1")).has_value());  // join 3
+    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 -2 0 0 1 1")).has_value()); // negative width
+    REQUIRE_FALSE(parsed(file("-1 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value()); // negative group
+    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 nan 0 0 1 1")).has_value());
 }
 
 TEST_CASE("litevector clamps colors and opacity instead of refusing", "[io][litevector]")
 {
-    const auto l = parsed("LITEVECTOR1\n10 10\n1\n0 0 1 999 -5 300 255 0 0 0 0 255 2 0 0 7 0\n");
+    const auto l = parsed("LITEVECTOR1\n10 10\n1\n0 0 1 999 -5 300 255 0 0 0 0 255 2 0 0 7 1\n0 0\n");
     REQUIRE(l.has_value());
     REQUIRE(must(l).shapes[0].style.fill == Rgba8{255, 0, 255, 255});
     REQUIRE(must(l).shapes[0].style.opacity == 1.0f);
@@ -205,7 +211,7 @@ TEST_CASE("litevector keeps coordinates a float cannot hold", "[io][litevector]"
     Drawing d;
     d.setDocument({testRect(x, 1.0 / 3.0, x + 1e-7, 2)}, 640, 480);
     const auto loaded = must(parsed(written(d)));
-    REQUIRE(loaded.shapes[0].path == d.shapes()[0].path); // exact, not near
+    REQUIRE(loaded.shapes[0].subpaths.front() == d.shapes()[0].subpaths.front()); // exact, not near
 }
 
 TEST_CASE("litevector rewrites a float-era file byte for byte", "[io][litevector]")
@@ -214,7 +220,8 @@ TEST_CASE("litevector rewrites a float-era file byte for byte", "[io][litevector
     const std::string old = "LITEVECTOR1\n"
                             "640 480\n"
                             "1\n"
-                            "0 0 0 0 0 0 255 1 20 20 20 255 12.5 0 0 0.35 2\n"
+                            "0 0 0 0 0 0 255 1 20 20 20 255 12.5 0 0 0.35 1\n"
+                            "0 2\n"
                             "0.1 -7 0 0 0 0 0\n"
                             "1e+06 3.3333333 0 0 0 0 0\n";
     std::istringstream in(old);

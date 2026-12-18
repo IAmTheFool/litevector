@@ -110,18 +110,19 @@ TEST_CASE("hitHandle finds handles of selected anchors only, and only ones with 
 {
     Drawing d;
     Shape s;
-    s.path.anchors.push_back(Anchor{{0, 0}, {-10, 0}, {10, 0}, true});
-    s.path.anchors.push_back(Anchor{{50, 0}, {}, {}, false});
+    s.subpaths.emplace_back();
+    s.subpaths.front().anchors.push_back(Anchor{{0, 0}, {-10, 0}, {10, 0}, true});
+    s.subpaths.front().anchors.push_back(Anchor{{50, 0}, {}, {}, false});
     const ShapeId id = d.addShape(s);
     Selection sel;
     REQUIRE_FALSE(hitHandle(d, sel, {10, 0}, 2).has_value()); // anchor not selected
-    sel.addAnchor({id, 0});
+    sel.addAnchor({id, 0, 0});
     const auto out = hitHandle(d, sel, {10, 0.5f}, 2);
     REQUIRE(out.has_value());
     REQUIRE(must(out).side == HandleSide::Out);
     REQUIRE(must(hitHandle(d, sel, {-10, 0}, 2)).side == HandleSide::In);
     REQUIRE_FALSE(hitHandle(d, sel, {0, 0}, 2).has_value()); // on the anchor, not a handle
-    sel.addAnchor({id, 1});
+    sel.addAnchor({id, 0, 1});
     REQUIRE_FALSE(hitHandle(d, sel, {50, 0}, 2).has_value()); // a corner has no handle to grab
 }
 

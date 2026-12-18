@@ -43,7 +43,7 @@ public:
             if (info.mods.alt)
             {
                 Shape s = *ctx.drawing.find(ref->shape);
-                s.path = anchorops::toggleSmooth(s.path, ref->index);
+                s.subpaths[ref->subpath] = anchorops::toggleSmooth(s.subpaths[ref->subpath], ref->index);
                 ctx.drawing.replaceShapes({s});
                 ctx.selection.onlyAnchor(*ref);
                 return;
@@ -123,8 +123,9 @@ private:
         const auto& shapes = ctx.drawing.shapes();
         for (std::size_t i = shapes.size(); i-- > 0;)
             if (ctx.selection.has(shapes[i].id))
-                if (const auto idx = hitAnchor(shapes[i].path, p, tol))
-                    return AnchorRef{shapes[i].id, *idx};
+                for (std::size_t sp = shapes[i].subpaths.size(); sp-- > 0;)
+                    if (const auto idx = hitAnchor(shapes[i].subpaths[sp], p, tol))
+                        return AnchorRef{shapes[i].id, sp, *idx};
         return std::nullopt;
     }
 
@@ -138,18 +139,20 @@ private:
 
     void moveLive(ToolContext& ctx, Point d)
     {
-        std::map<ShapeId, std::set<std::size_t>> byShape;
+        std::map<ShapeId, std::map<std::size_t, std::set<std::size_t>>> byShape; // shape, path, anchors
         if (mode_ == Mode::Anchors)
             for (const AnchorRef& a : ctx.selection.anchors())
-                byShape[a.shape].insert(a.index);
+                byShape[a.shape][a.subpath].insert(a.index);
         for (ShapeId id : ctx.selection.ids())
             if (const Shape* before = ctx.drawing.editStart(id))
             {
                 Shape s = *before;
                 if (mode_ == Mode::Shapes)
-                    s.path = transformed(before->path, Affine::translation(d));
+                    s.subpaths = transformed(before->subpaths, Affine::translation(d));
                 else
-                    s.path = anchorops::moveAnchors(before->path, byShape[id], d);
+                    for (const auto& [sp, anchors] : byShape[id])
+                        if (sp < s.subpaths.size())
+                            s.subpaths[sp] = anchorops::moveAnchors(before->subpaths[sp], anchors, d);
                 ctx.drawing.editShape(s);
             }
     }
@@ -157,14 +160,15 @@ private:
     void dragHandle(ToolContext& ctx, Point p, const PointerInfo& info)
     {
         const Shape* before = ctx.drawing.editStart(handle_.anchor.shape);
-        if (!before || handle_.anchor.index >= before->path.anchors.size())
+        const AnchorRef ref = handle_.anchor;
+        if (!before || ref.subpath >= before->subpaths.size() || ref.index >= before->subpaths[ref.subpath].anchors.size())
             return;
         Shape s = *before;
-        const Anchor& a = before->path.anchors[handle_.anchor.index];
+        const Anchor& a = before->subpaths[ref.subpath].anchors[ref.index];
         Point offset = p - a.pos;
         if (info.mods.shift)
             offset = shape::constrainLine(Point{}, offset);
-        s.path.anchors[handle_.anchor.index] = anchorops::withHandle(a, handle_.side, offset, info.mods.alt);
+        s.subpaths[ref.subpath].anchors[ref.index] = anchorops::withHandle(a, handle_.side, offset, info.mods.alt);
         ctx.drawing.editShape(s);
     }
 
@@ -178,9 +182,10 @@ private:
         for (const AnchorRef& a : initialAnchors_)
             ctx.selection.addAnchor(a);
         for (const Shape& s : ctx.drawing.shapes())
-            for (std::size_t i = 0; i < s.path.anchors.size(); ++i)
-                if (marquee.contains(s.path.anchors[i].pos))
-                    ctx.selection.addAnchor(AnchorRef{s.id, i});
+            for (std::size_t sp = 0; sp < s.subpaths.size(); ++sp)
+                for (std::size_t i = 0; i < s.subpaths[sp].anchors.size(); ++i)
+                    if (marquee.contains(s.subpaths[sp].anchors[i].pos))
+                        ctx.selection.addAnchor(AnchorRef{s.id, sp, i});
     }
 
     void end(ToolContext& ctx)

@@ -1,8 +1,22 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 #include "core/geometry/bezier.hpp"
 #include "core/geometry/point.hpp"
+
+// How a fill decides what is inside when the paths of one shape overlap or nest.
+//   NonZero  inside unless the outlines wind around the point an equal number of
+//            times each way (an inner path in the same direction stays filled)
+//   EvenOdd  inside when a ray from the point crosses an odd number of outlines
+//            (every inner path cuts a hole)
+// Named like ShapeStyle, not FillRule, because liteui has a global FillRule. The
+// numbers are part of the .litevector format: never renumber.
+enum class ShapeFillRule : std::uint8_t
+{
+    NonZero = 0,
+    EvenOdd = 1,
+};
 
 // One anchor point of a path. `in` and `out` are the two Bézier handles as
 // OFFSETS from `pos` (not positions), so moving an anchor moves its handles with

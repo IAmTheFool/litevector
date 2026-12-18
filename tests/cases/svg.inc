@@ -18,7 +18,7 @@ TEST_CASE("SVG: a line is a straight path with the stroke attributes", "[svg]")
 {
     Drawing d;
     Shape line;
-    line.path = shape::linePath({0, 0}, {10, 10});
+    line.subpaths = {shape::linePath({0, 0}, {10, 10})};
     line.style.fill.reset();
     line.style.stroke = Rgba8{255, 0, 0, 255};
     line.style.strokeWidth = 3;
@@ -50,12 +50,13 @@ TEST_CASE("SVG: curved segments use C and straight ones use L", "[svg]")
 {
     Drawing d;
     Shape e;
-    e.path = shape::ellipsePath({0, 0, 10, 20});
+    e.subpaths = {shape::ellipsePath({0, 0, 10, 20})};
     d.addShape(e);
     Shape mixed;
-    mixed.path.anchors.push_back(Anchor{{0, 0}, {}, {5, 0}, true});
-    mixed.path.anchors.push_back(Anchor{{10, 10}, {0, -5}, {}, true});
-    mixed.path.anchors.push_back(Anchor{{20, 10}, {}, {}, false});
+    mixed.subpaths.emplace_back();
+    mixed.subpaths.front().anchors.push_back(Anchor{{0, 0}, {}, {5, 0}, true});
+    mixed.subpaths.front().anchors.push_back(Anchor{{10, 10}, {0, -5}, {}, true});
+    mixed.subpaths.front().anchors.push_back(Anchor{{20, 10}, {}, {}, false});
     d.addShape(mixed);
     const std::string s = svgOf(d);
     REQUIRE(has(s, "C"));
@@ -71,7 +72,8 @@ TEST_CASE("SVG: shapes come out in drawing order and lone points are skipped", "
     Shape second = testRect(0, 0, 1, 1);
     second.style.fill = Rgba8{2, 2, 2, 255};
     Shape dot;
-    dot.path.anchors.push_back(Anchor{{5, 5}, {}, {}, false});
+    dot.subpaths.emplace_back();
+    dot.subpaths.front().anchors.push_back(Anchor{{5, 5}, {}, {}, false});
     d.addShapes({first, dot, second});
     const std::string s = svgOf(d);
     REQUIRE(s.find("#010101") < s.find("#020202"));

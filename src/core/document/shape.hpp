@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include <vector>
 #include "core/color/rgba.hpp"
 #include "core/document/path.hpp"
 
@@ -42,12 +43,15 @@ struct ShapeStyle
 // shape moves in the drawing order, so selections and history can name it.
 using ShapeId = std::uint32_t;
 
-// One drawn object: a path and its look. `group` is 0 for a shape on its own;
-// shapes with the same non-zero group are selected and moved together.
+// One drawn object: one or more paths (a compound path: a donut is two) and its
+// look. The paths are filled together by `fillRule`; each is stroked on its own.
+// `group` is 0 for a shape on its own; shapes with the same non-zero group are
+// selected and moved together.
 struct Shape
 {
     ShapeId id = 0;
-    Path path;
+    std::vector<Path> subpaths;
+    ShapeFillRule fillRule = ShapeFillRule::NonZero;
     ShapeStyle style;
     std::uint32_t group = 0;
 

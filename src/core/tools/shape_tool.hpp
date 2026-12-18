@@ -45,7 +45,7 @@ public:
         if (!path)
             return;
         Shape s;
-        s.path = std::move(*path);
+        s.subpaths = {std::move(*path)};
         s.style = style;
         ctx.selection.only(ctx.drawing.addShape(std::move(s)));
     }
@@ -58,7 +58,7 @@ public:
         if (active_ && preview_)
         {
             Shape s;
-            s.path = *preview_;
+            s.subpaths = {*preview_};
             s.style = style_;
             out.shape = std::move(s);
         }

@@ -75,7 +75,7 @@ public:
         if (path_.anchors.size() >= 2)
         {
             Shape s;
-            s.path = path_;
+            s.subpaths = {path_};
             s.style = ctx.style;
             ctx.selection.only(ctx.drawing.addShape(std::move(s)));
         }
@@ -92,7 +92,7 @@ public:
         if (!dragging_ && !path_.closed)
             shown.anchors.push_back(Anchor{hover_, {}, {}, false}); // the line to the pointer
         Shape s;
-        s.path = std::move(shown);
+        s.subpaths = {std::move(shown)};
         s.style = previewStyle_;
         out.shape = std::move(s);
         for (const Anchor& a : path_.anchors)

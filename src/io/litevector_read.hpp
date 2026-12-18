@@ -42,28 +42,45 @@ inline bool readAnchor(textnum::TokenReader& t, Anchor& a)
            t.readReal(a.out.x) && t.readReal(a.out.y) && readFlag(t, a.smooth);
 }
 
-inline bool readShape(textnum::TokenReader& t, Shape& s)
+inline bool readPath(textnum::TokenReader& t, Path& path)
 {
-    int group = 0, cap = 0, join = 0;
     std::size_t anchorCount = 0;
-    float opacity = 1.0f;
-    if (!t.readInt(group) || group < 0 || !readFlag(t, s.path.closed) || !readColor(t, s.style.fill) ||
-        !readColor(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
-        !t.readInt(cap) || !t.readInt(join) || !t.readReal(opacity) || !t.readSize(anchorCount))
+    if (!readFlag(t, path.closed) || !t.readSize(anchorCount))
         return false;
-    if (cap < 0 || cap > 2 || join < 0 || join > 2)
-        return false; // a value this version does not know: refuse, never guess
-    s.group = static_cast<std::uint32_t>(group);
-    s.style.cap = static_cast<StrokeCap>(cap);
-    s.style.join = static_cast<StrokeJoin>(join);
-    s.style.opacity = std::clamp(opacity, 0.0f, 1.0f);
-    s.path.anchors.reserve(std::min<std::size_t>(anchorCount, 65536)); // don't trust the count
+    path.anchors.reserve(std::min<std::size_t>(anchorCount, 65536)); // don't trust the count
     for (std::size_t i = 0; i < anchorCount; ++i)
     {
         Anchor a;
         if (!readAnchor(t, a))
             return false;
-        s.path.anchors.push_back(a);
+        path.anchors.push_back(a);
+    }
+    return true;
+}
+
+inline bool readShape(textnum::TokenReader& t, Shape& s)
+{
+    int group = 0, rule = 0, cap = 0, join = 0;
+    std::size_t pathCount = 0;
+    float opacity = 1.0f;
+    if (!t.readInt(group) || group < 0 || !t.readInt(rule) || !readColor(t, s.style.fill) ||
+        !readColor(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
+        !t.readInt(cap) || !t.readInt(join) || !t.readReal(opacity) || !t.readSize(pathCount))
+        return false;
+    if (rule < 0 || rule > 1 || cap < 0 || cap > 2 || join < 0 || join > 2)
+        return false; // a value this version does not know: refuse, never guess
+    s.group = static_cast<std::uint32_t>(group);
+    s.fillRule = static_cast<ShapeFillRule>(rule);
+    s.style.cap = static_cast<StrokeCap>(cap);
+    s.style.join = static_cast<StrokeJoin>(join);
+    s.style.opacity = std::clamp(opacity, 0.0f, 1.0f);
+    s.subpaths.reserve(std::min<std::size_t>(pathCount, 4096)); // don't trust the count
+    for (std::size_t i = 0; i < pathCount; ++i)
+    {
+        Path path;
+        if (!readPath(t, path))
+            return false;
+        s.subpaths.push_back(std::move(path));
     }
     return true;
 }

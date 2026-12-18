@@ -6,3 +6,4 @@ dist/
 compile_commands.json
 plan.md
 /tools
+/docs

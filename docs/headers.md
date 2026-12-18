@@ -83,22 +83,22 @@ The page sizes the New dialog offers, in document units.
 
 Declares: `struct PagePreset`, `parsePageSize()`
 
-### `core/document/path.hpp` (49 lines)
-One anchor point of a path. `in` and `out` are the two Bézier handles as OFFSETS from `pos` (not positions), so moving an anchor moves its handles with it and a corner without handles is just two zero offsets. smooth  the handles are kept on one line: dragging one turns the other. A corner's handles move on their own.
+### `core/document/path.hpp` (63 lines)
+How a fill decides what is inside when the paths of one shape overlap or nest. NonZero  inside unless the outlines wind around the point an equal number of times each way (an inner path in the same direction stays filled) EvenOdd  inside when a ray from the point crosses an odd number of outlines (every inner path cuts a hole) Named like ShapeStyle, not FillRule, because liteui has a global FillRule. The numbers are part of the .litevector format: never renumber.
 
-Declares: `struct Anchor`, `struct Path`
+Declares: `enum class ShapeFillRule`, `struct Anchor`, `struct Path`
 
-### `core/document/path_geometry.hpp` (127 lines)
+### `core/document/path_geometry.hpp` (187 lines)
 Measuring and moving paths. Pure functions of a Path; no document, no UI.
 
-Declares: `flatten()`, `pathBounds()`, `transformed()`, `distanceToPath()`, `pathContains()`, `segmentTouchesBounds()`, `pathTouchesBounds()`
+Declares: `flatten()`, `pathBounds()`, `transformed()`, `distanceToPath()`, `windingNumber()`, `pathContains()`, `segmentTouchesBounds()`, `pathTouchesBounds()`, `pathsBounds()`, `distanceToPaths()`, `pathsContain()`, `pathsTouchBounds()`
 
-### `core/document/selection.hpp` (136 lines)
-One anchor of one shape.
+### `core/document/selection.hpp` (138 lines)
+One anchor of one path of one shape.
 
 Declares: `struct AnchorRef`, `class Selection`
 
-### `core/document/shape.hpp` (55 lines)
+### `core/document/shape.hpp` (59 lines)
 How the ends and the corners of a stroke look. The numbers are part of the .litevector format (version 1): never renumber.
 
 Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `struct ShapeStyle`, `struct Shape`
@@ -154,7 +154,7 @@ What Copy and Cut keep. It is the app's own clipboard (shapes, not text), so it 
 
 Declares: `struct Clipboard`, `copy()`, `paste()`, `duplicate()`
 
-### `core/ops/selection_ops.hpp` (148 lines)
+### `core/ops/selection_ops.hpp` (169 lines)
 Operations on the selected shapes. Each one is a single undo step (or does nothing and records none), and leaves the selection pointing at what it should.
 
 Declares: `selectedShapes()`, `selectionBounds()`, `selectAll()`, `deleteShapes()`, `deleteAnchors()`, `transform()`, `flip()`, `rotate90()`, `arrange()`, `group()`, `ungroup()`, `closePaths()`
@@ -173,7 +173,7 @@ A rectangle: four corner anchors. Shift makes a square, Alt draws from the cente
 
 Declares: `class RectTool`, `class EllipseTool`, `class LineTool`, `class PolygonTool`, `class StarTool`
 
-### `core/tools/direct_select_tool.hpp` (205 lines)
+### `core/tools/direct_select_tool.hpp` (210 lines)
 Edits the anchors and handles of paths (the white arrow).  click a shape            selects that shape alone, showing its anchors click an anchor          selects it (Shift toggles); Alt turns a corner smooth and a smooth point back to a corner drag a selected anchor   moves every selected anchor (Shift: along one axis) drag a handle            reshapes the curve; a smooth anchor keeps its handles in line, Alt breaks them apart drag a shape             moves the whole selected shape drag empty space         marquee: selects the anchors inside the box  Like the Select tool, a drag is one undo step through the edit session.
 
 Declares: `class DirectSelectTool`
@@ -247,20 +247,20 @@ Declares: `class ZoomView`
 
 Declares: `baseName()`
 
-### `io/litevector_file.hpp` (132 lines)
+### `io/litevector_file.hpp` (139 lines)
 The .litevector file: the page size and the shape list as plain whitespace-separated text, one shape per block: LITEVECTOR1 <width> <height> <shapeCount> <group> <closed> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <anchorCount> <x> <y> <inX> <inY> <outX> <outY> <smooth> ... repeated per shape (one anchor line per anchor). Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
 
 Declares: `versionOf()`, `putColor()`, `writeDocument()`, `write()`
 
-### `io/litevector_read.hpp` (193 lines)
+### `io/litevector_read.hpp` (210 lines)
 Reading and saving .litevector files; the writer is in litevector_file.hpp.
 
-Declares: `struct Loaded`, `readFlag()`, `readColor()`, `readAnchor()`, `readShape()`, `parse()`, `read()`, `saveAtomically()`, `save()`, `loadFile()`, `load()`
+Declares: `struct Loaded`, `readFlag()`, `readColor()`, `readAnchor()`, `readPath()`, `readShape()`, `parse()`, `read()`, `saveAtomically()`, `save()`, `loadFile()`, `load()`
 
-### `io/svg_export.hpp` (141 lines)
+### `io/svg_export.hpp` (164 lines)
 SVG export: the page as the viewBox, each shape as one <path>, in drawing order. Colors are written as #rrggbb with separate fill-opacity and stroke-opacity (the shape's opacity times each color's alpha), which is how the canvas paints them. Shapes outside the page are written too; the viewBox crops them. Groups are not written (SVG groups would change nothing about how it looks). Numbers go through io/text_numbers.hpp, so the output is the same on every machine.
 
-Declares: `putNumber()`, `putPoint()`, `putPathData()`, `putHex()`, `capName()`, `joinName()`, `putShape()`, `writeSvg()`, `write()`, `toString()`, `save()`
+Declares: `putNumber()`, `putPoint()`, `putPathData()`, `hasLine()`, `putShapeData()`, `putHex()`, `capName()`, `joinName()`, `putShape()`, `writeSvg()`, `write()`, `toString()`, `save()`
 
 ### `io/text_numbers.hpp` (140 lines)
 Numbers in a text file, the same on every machine. The iostream operators follow the stream's locale: under one with digit grouping an int is written "1.056", under one with a decimal comma a float is read wrongly. Nothing here uses a locale: writing is std::to_chars and reading is std::from_chars on whole tokens, so what is written can always be read back.
@@ -373,7 +373,7 @@ First toolbar: the fill/stroke widget (click to pick a color), None and Swap, th
 
 Declares: `class AppearanceBar`
 
-### `ui/panels/canvas_overlay.hpp` (142 lines)
+### `ui/panels/canvas_overlay.hpp` (146 lines)
 What is drawn over the picture: selection outlines, the Select tool's box and handles, the Direct Selection tool's anchors and handles, and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `paintOverlays()`
@@ -418,10 +418,10 @@ Where the page sits on the canvas, in logical units: its top-left corner, the do
 
 Declares: `struct PageGeometry`, `pageGeometry()`
 
-### `ui/panels/shape_paint.hpp` (84 lines)
+### `ui/panels/shape_paint.hpp` (110 lines)
 Drawing one shape with the canvas path API: the one place that turns the document's paths and styles into liteui calls. The caller has already set up the translate/scale that maps document units onto the canvas.
 
-Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `tracePath()`, `drawShape()`
+Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `drawable()`, `toCanvasFillRule()`, `addPath()`, `tracePath()`, `traceShape()`, `drawShape()`
 
 ### `ui/panels/stroke_bar.hpp` (103 lines)
 Second toolbar: the stroke width and the opacity (sliders with their values), the line cap and the line join. Like the palette, each control changes the style new shapes get and every selected shape; the sliders do it as ONE undo step per drag.

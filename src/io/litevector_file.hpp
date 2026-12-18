@@ -89,7 +89,7 @@ inline void writeDocument(std::ostream& out, int width, int height, const std::v
     {
         textnum::putInt(out, s.group);
         out.put(' ');
-        textnum::putInt(out, s.path.closed ? 1 : 0);
+        textnum::putInt(out, static_cast<int>(s.fillRule));
         out.put(' ');
         putColor(out, s.style.fill);
         out.put(' ');
@@ -103,17 +103,24 @@ inline void writeDocument(std::ostream& out, int width, int height, const std::v
         out.put(' ');
         textnum::putReal(out, s.style.opacity);
         out.put(' ');
-        textnum::putSize(out, s.path.anchors.size());
+        textnum::putSize(out, s.subpaths.size());
         out.put('\n');
-        for (const Anchor& a : s.path.anchors)
+        for (const Path& path : s.subpaths)
         {
-            for (const double v : {a.pos.x, a.pos.y, a.in.x, a.in.y, a.out.x, a.out.y})
-            {
-                textnum::putReal(out, v);
-                out.put(' ');
-            }
-            textnum::putInt(out, a.smooth ? 1 : 0);
+            textnum::putInt(out, path.closed ? 1 : 0);
+            out.put(' ');
+            textnum::putSize(out, path.anchors.size());
             out.put('\n');
+            for (const Anchor& a : path.anchors)
+            {
+                for (const double v : {a.pos.x, a.pos.y, a.in.x, a.in.y, a.out.x, a.out.y})
+                {
+                    textnum::putReal(out, v);
+                    out.put(' ');
+                }
+                textnum::putInt(out, a.smooth ? 1 : 0);
+                out.put('\n');
+            }
         }
     }
 }

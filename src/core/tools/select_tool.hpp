@@ -121,7 +121,7 @@ private:
             if (const Shape* before = ctx.drawing.editStart(id))
             {
                 Shape s = *before;
-                s.path = transformed(before->path, m);
+                s.subpaths = transformed(before->subpaths, m);
                 ctx.drawing.editShape(s);
             }
     }

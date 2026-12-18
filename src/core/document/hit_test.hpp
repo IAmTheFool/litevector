@@ -24,7 +24,7 @@ enum class HitMode
 // Whether the point is on the shape's path line, within `tolerance`.
 inline bool onPathLine(const Shape& s, Point p, double tolerance)
 {
-    return distanceToPath(s.path, p) <= tolerance;
+    return distanceToPaths(s.subpaths, p) <= tolerance;
 }
 
 // The topmost shape the point is on (see HitMode).
@@ -41,9 +41,9 @@ inline std::optional<ShapeId> hitShape(const Drawing& drawing, Point p, double t
     for (std::size_t i = shapes.size(); i-- > 0;)
     {
         const Shape& s = shapes[i];
-        const bool onFill = s.style.fill && pathContains(s.path, p);
+        const bool onFill = s.style.fill && pathsContain(s.subpaths, s.fillRule, p);
         const bool onStroke =
-            s.style.stroke && distanceToPath(s.path, p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
+            s.style.stroke && distanceToPaths(s.subpaths, p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
         if (onFill || onStroke)
             return s.id;
     }
@@ -84,9 +84,9 @@ inline std::optional<HandleHit> hitHandle(const Drawing& drawing, const Selectio
     for (const AnchorRef& ref : sel.anchors())
     {
         const Shape* s = drawing.find(ref.shape);
-        if (!s || ref.index >= s->path.anchors.size())
+        if (!s || ref.subpath >= s->subpaths.size() || ref.index >= s->subpaths[ref.subpath].anchors.size())
             continue;
-        const Anchor& a = s->path.anchors[ref.index];
+        const Anchor& a = s->subpaths[ref.subpath].anchors[ref.index];
         if (!isZero(a.out) && distance(a.pos + a.out, p) <= tolerance)
             return HandleHit{ref, HandleSide::Out};
         if (!isZero(a.in) && distance(a.pos + a.in, p) <= tolerance)
@@ -100,10 +100,10 @@ inline std::optional<HandleHit> hitHandle(const Drawing& drawing, const Selectio
 // the path line counts.
 inline bool shapeTouchesBounds(const Shape& s, const Bounds& box, HitMode mode = HitMode::Painted)
 {
-    if (pathTouchesBounds(s.path, box))
+    if (pathsTouchBounds(s.subpaths, box))
         return true;
     if (mode == HitMode::Outline || !s.style.fill)
         return false;
     // The box may lie entirely inside the fill.
-    return pathContains(s.path, box.center());
+    return pathsContain(s.subpaths, s.fillRule, box.center());
 }

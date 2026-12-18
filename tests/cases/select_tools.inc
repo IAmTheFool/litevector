@@ -13,7 +13,7 @@ struct SelectRig : ToolRig
         a = drawing.addShape(testRect(0, 0, 100, 100));
         b = drawing.addShape(testRect(300, 300, 400, 400));
     }
-    Point cornerOf(ShapeId id, std::size_t i) { return drawing.find(id)->path.anchors[i].pos; }
+    Point cornerOf(ShapeId id, std::size_t i) { return drawing.find(id)->subpaths.front().anchors[i].pos; }
 };
 } // namespace
 
@@ -150,16 +150,16 @@ TEST_CASE("Select: dragging the corner handle scales; Shift is proportional; Alt
     SelectRig r;
     r.selection.only(r.a);
     dragWith(r.select, r, {100, 100}, {200, 200});
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{0, 0, 200, 200});
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{0, 0, 200, 200});
     r.drawing.undo();
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{0, 0, 100, 100});
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{0, 0, 100, 100});
 
     dragWith(r.select, r, {100, 100}, {200, 150}, withMods(true)); // proportional: the larger factor
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{0, 0, 200, 200});
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{0, 0, 200, 200});
     r.drawing.undo();
 
     dragWith(r.select, r, {100, 100}, {150, 150}, withMods(false, true)); // from the centre
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{-50, -50, 150, 150});
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{-50, -50, 150, 150});
 }
 
 TEST_CASE("Select: an edge handle scales one axis only", "[select][scale]")
@@ -167,7 +167,7 @@ TEST_CASE("Select: an edge handle scales one axis only", "[select][scale]")
     SelectRig r;
     r.selection.only(r.a);
     dragWith(r.select, r, {100, 50}, {150, 90});
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{0, 0, 150, 100});
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{0, 0, 150, 100});
 }
 
 TEST_CASE("Select: dragging past the opposite side flips the shape", "[select][scale]")
@@ -175,7 +175,7 @@ TEST_CASE("Select: dragging past the opposite side flips the shape", "[select][s
     SelectRig r;
     r.selection.only(r.a);
     dragWith(r.select, r, {100, 50}, {-100, 50});
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{-100, 0, 0, 100});
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{-100, 0, 0, 100});
 }
 
 TEST_CASE("Select: dragging outside a corner rotates, in 15 degree steps with Shift", "[select][rotate]")
@@ -184,24 +184,24 @@ TEST_CASE("Select: dragging outside a corner rotates, in 15 degree steps with Sh
     r.selection.only(r.a);
     // From outside the bottom right corner, a quarter of the way round the centre.
     dragWith(r.select, r, {110, 110}, {50, 150}, withMods(true));
-    const Bounds b = must(pathBounds(r.drawing.find(r.a)->path));
+    const Bounds b = must(pathBounds(r.drawing.find(r.a)->subpaths.front()));
     // 45 degrees: the square's diagonal becomes its width.
     REQUIRE(near(b.width(), 100.0 * std::sqrt(2.0), 0.05));
     REQUIRE(near(b.center().x, 50.0, 0.05));
     REQUIRE(near(b.center().y, 50.0, 0.05));
     r.drawing.undo();
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{0, 0, 100, 100});
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{0, 0, 100, 100});
 }
 
 TEST_CASE("Select: scaling a line (no height) does not blow up", "[select][scale]")
 {
     ToolRig r;
     Shape line;
-    line.path = shape::linePath({0, 0}, {100, 0});
+    line.subpaths = {shape::linePath({0, 0}, {100, 0})};
     r.selection.only(r.drawing.addShape(line));
     SelectTool tool;
     dragWith(tool, r, {100, 0}, {200, 40}); // the bottom of a zero-height box
-    const Bounds b = must(pathBounds(r.drawing.shapes()[0].path));
+    const Bounds b = must(pathBounds(r.drawing.shapes()[0].subpaths.front()));
     REQUIRE(std::isfinite(b.x1));
     REQUIRE(near(b.height(), 0.0));
 }
@@ -210,7 +210,7 @@ TEST_CASE("Select: handles only exist for a selection; without one a corner pres
 {
     SelectRig r;
     dragWith(r.select, r, {100, 100}, {200, 200}); // nothing selected: this grabs the shape, not a handle
-    REQUIRE(must(pathBounds(r.drawing.find(r.a)->path)) == Bounds{100, 100, 200, 200}); // moved, same size
+    REQUIRE(must(pathBounds(r.drawing.find(r.a)->subpaths.front())) == Bounds{100, 100, 200, 200}); // moved, same size
 }
 
 TEST_CASE("Select: cancel keeps what the drag did so far", "[select][move]")
@@ -243,7 +243,7 @@ TEST_CASE("Direct: a click on an anchor of the selected shape selects that ancho
     SelectRig r;
     clickWith(r.direct, r, {50, 50});
     clickWith(r.direct, r, {100, 100}); // the bottom right corner
-    REQUIRE(r.selection.hasAnchor({r.a, 2}));
+    REQUIRE(r.selection.hasAnchor({r.a, 0, 2}));
     REQUIRE(r.selection.anchors().size() == 1);
     clickWith(r.direct, r, {0, 0}, withMods(true));
     REQUIRE(r.selection.anchors().size() == 2);
@@ -267,7 +267,7 @@ TEST_CASE("Direct: dragging a selected anchor moves only it, as one undo step", 
     REQUIRE(r.cornerOf(r.a, 2) == Point{120, 130});
     REQUIRE(r.cornerOf(r.a, 0) == Point{0, 0});
     REQUIRE(r.cornerOf(r.a, 1) == Point{100, 0});
-    REQUIRE(r.selection.hasAnchor({r.a, 2}));
+    REQUIRE(r.selection.hasAnchor({r.a, 0, 2}));
     r.drawing.undo();
     REQUIRE(r.cornerOf(r.a, 2) == Point{100, 100});
 }
@@ -298,8 +298,8 @@ TEST_CASE("Direct: a marquee selects the anchors inside it", "[direct][marquee]"
     SelectRig r;
     dragWith(r.direct, r, {-10, -10}, {110, 10}); // the two top corners of a
     REQUIRE(r.selection.anchors().size() == 2);
-    REQUIRE(r.selection.hasAnchor({r.a, 0}));
-    REQUIRE(r.selection.hasAnchor({r.a, 1}));
+    REQUIRE(r.selection.hasAnchor({r.a, 0, 0}));
+    REQUIRE(r.selection.hasAnchor({r.a, 0, 1}));
     dragWith(r.direct, r, {290, 290}, {310, 310}, withMods(true)); // adds b's corner
     REQUIRE(r.selection.anchors().size() == 3);
     dragWith(r.direct, r, {600, 600}, {700, 700});
@@ -310,37 +310,37 @@ TEST_CASE("Direct: dragging a handle reshapes the curve and a smooth anchor keep
 {
     ToolRig r;
     Shape e;
-    e.path = shape::ellipsePath({0, 0, 100, 100});
+    e.subpaths = {shape::ellipsePath({0, 0, 100, 100})};
     const ShapeId id = r.drawing.addShape(e);
     DirectSelectTool tool;
     r.selection.set({id});
     clickWith(tool, r, {100, 50}); // the right anchor
-    REQUIRE(r.selection.hasAnchor({id, 0}));
-    const Anchor before = r.drawing.find(id)->path.anchors[0];
+    REQUIRE(r.selection.hasAnchor({id, 0, 0}));
+    const Anchor before = r.drawing.find(id)->subpaths.front().anchors[0];
     const Point tip = before.pos + before.out; // (100, 77.6)
     dragWith(tool, r, tip, {130, 100});
-    const Anchor a = r.drawing.find(id)->path.anchors[0];
+    const Anchor a = r.drawing.find(id)->subpaths.front().anchors[0];
     REQUIRE(near(a.out.x, 30.0, 1e-3));
     REQUIRE(near(a.out.y, 50.0, 1e-3));
     REQUIRE(near(a.in.x, -30.0 * length(before.in) / length(a.out), 1e-2)); // opposite, old length
     REQUIRE(near(dot(a.in, a.out), -length(a.in) * length(a.out), 1e-2));
     REQUIRE(a.smooth);
     r.drawing.undo();
-    REQUIRE(r.drawing.find(id)->path.anchors[0] == before);
+    REQUIRE(r.drawing.find(id)->subpaths.front().anchors[0] == before);
 }
 
 TEST_CASE("Direct: Alt while dragging a handle breaks it into a corner", "[direct][handle]")
 {
     ToolRig r;
     Shape e;
-    e.path = shape::ellipsePath({0, 0, 100, 100});
+    e.subpaths = {shape::ellipsePath({0, 0, 100, 100})};
     const ShapeId id = r.drawing.addShape(e);
     DirectSelectTool tool;
     r.selection.set({id});
     clickWith(tool, r, {100, 50});
-    const Anchor before = r.drawing.find(id)->path.anchors[0];
+    const Anchor before = r.drawing.find(id)->subpaths.front().anchors[0];
     dragWith(tool, r, before.pos + before.out, {130, 100}, withMods(false, true));
-    const Anchor a = r.drawing.find(id)->path.anchors[0];
+    const Anchor a = r.drawing.find(id)->subpaths.front().anchors[0];
     REQUIRE(a.in == before.in); // the other handle stayed
     REQUIRE_FALSE(a.smooth);
 }
@@ -350,11 +350,11 @@ TEST_CASE("Direct: Alt-click on an anchor converts corner and smooth", "[direct]
     SelectRig r;
     clickWith(r.direct, r, {50, 50});
     clickWith(r.direct, r, {100, 100}, withMods(false, true));
-    REQUIRE(r.drawing.find(r.a)->path.anchors[2].smooth);
-    REQUIRE_FALSE(isZero(r.drawing.find(r.a)->path.anchors[2].out));
+    REQUIRE(r.drawing.find(r.a)->subpaths.front().anchors[2].smooth);
+    REQUIRE_FALSE(isZero(r.drawing.find(r.a)->subpaths.front().anchors[2].out));
     clickWith(r.direct, r, {100, 100}, withMods(false, true));
-    REQUIRE_FALSE(r.drawing.find(r.a)->path.anchors[2].smooth);
-    REQUIRE(isZero(r.drawing.find(r.a)->path.anchors[2].out));
+    REQUIRE_FALSE(r.drawing.find(r.a)->subpaths.front().anchors[2].smooth);
+    REQUIRE(isZero(r.drawing.find(r.a)->subpaths.front().anchors[2].out));
 }
 
 TEST_CASE("Select in outline view: a click inside a filled shape selects nothing, a click on its edge does", "[select][outline]")

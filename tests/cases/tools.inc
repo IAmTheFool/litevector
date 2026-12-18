@@ -35,9 +35,9 @@ TEST_CASE("RectTool makes a closed four-corner shape, selected, in the current s
     dragWith(tool, rig, {10, 20}, {110, 70});
     REQUIRE(rig.drawing.shapes().size() == 1);
     const Shape& s = rig.drawing.shapes()[0];
-    REQUIRE(s.path.closed);
-    REQUIRE(s.path.anchors.size() == 4);
-    REQUIRE(must(pathBounds(s.path)) == Bounds{10, 20, 110, 70});
+    REQUIRE(s.subpaths.front().closed);
+    REQUIRE(s.subpaths.front().anchors.size() == 4);
+    REQUIRE(must(pathBounds(s.subpaths.front())) == Bounds{10, 20, 110, 70});
     REQUIRE(s.style == rig.style);
     REQUIRE(rig.selection.ids() == std::vector<ShapeId>{s.id});
     rig.drawing.undo();
@@ -65,9 +65,9 @@ TEST_CASE("Shift makes a square and Alt draws from the centre", "[tools][shape]"
     ToolRig rig;
     RectTool tool;
     dragWith(tool, rig, {0, 0}, {100, 40}, withMods(true));
-    REQUIRE(must(pathBounds(rig.drawing.shapes()[0].path)) == Bounds{0, 0, 100, 100});
+    REQUIRE(must(pathBounds(rig.drawing.shapes()[0].subpaths.front())) == Bounds{0, 0, 100, 100});
     dragWith(tool, rig, {50, 50}, {70, 60}, withMods(false, true));
-    REQUIRE(must(pathBounds(rig.drawing.shapes()[1].path)) == Bounds{30, 40, 70, 60});
+    REQUIRE(must(pathBounds(rig.drawing.shapes()[1].subpaths.front())) == Bounds{30, 40, 70, 60});
 }
 
 TEST_CASE("EllipseTool makes four smooth anchors", "[tools][shape]")
@@ -75,7 +75,7 @@ TEST_CASE("EllipseTool makes four smooth anchors", "[tools][shape]")
     ToolRig rig;
     EllipseTool tool;
     dragWith(tool, rig, {0, 0}, {80, 40});
-    const Path& p = rig.drawing.shapes()[0].path;
+    const Path& p = rig.drawing.shapes()[0].subpaths.front();
     REQUIRE(p.anchors.size() == 4);
     REQUIRE(p.anchors[0].smooth);
     REQUIRE(near(must(pathBounds(p)).width(), 80.0, 0.01));
@@ -88,14 +88,14 @@ TEST_CASE("LineTool makes an unfilled stroked line, even from a style with no st
     LineTool tool;
     dragWith(tool, rig, {0, 0}, {50, 3});
     const Shape& s = rig.drawing.shapes()[0];
-    REQUIRE_FALSE(s.path.closed);
-    REQUIRE(s.path.anchors.size() == 2);
+    REQUIRE_FALSE(s.subpaths.front().closed);
+    REQUIRE(s.subpaths.front().anchors.size() == 2);
     REQUIRE_FALSE(s.style.fill.has_value());
     REQUIRE(s.style.stroke == kDefaultLineColor);
     dragWith(tool, rig, {0, 0}, {50, 3}, withMods(true)); // Shift: horizontal
-    REQUIRE(rig.drawing.shapes()[1].path.anchors[1].pos.y == 0.0);
+    REQUIRE(rig.drawing.shapes()[1].subpaths.front().anchors[1].pos.y == 0.0);
     dragWith(tool, rig, {10, 10}, {20, 10}, withMods(false, true)); // Alt: from the middle
-    REQUIRE(rig.drawing.shapes()[2].path.anchors[0].pos == Point{0, 10});
+    REQUIRE(rig.drawing.shapes()[2].subpaths.front().anchors[0].pos == Point{0, 10});
 }
 
 TEST_CASE("PolygonTool and StarTool draw from the centre, upright with Shift", "[tools][shape]")
@@ -104,11 +104,11 @@ TEST_CASE("PolygonTool and StarTool draw from the centre, upright with Shift", "
     PolygonTool poly;
     StarTool star;
     dragWith(poly, rig, {100, 100}, {130, 100});
-    const Path& p = rig.drawing.shapes()[0].path;
+    const Path& p = rig.drawing.shapes()[0].subpaths.front();
     REQUIRE(p.anchors.size() == static_cast<std::size_t>(PolygonTool::kSides));
     REQUIRE(near(p.anchors[0].pos.x, 130.0, 1e-3)); // the first corner is where the pointer went
     dragWith(star, rig, {100, 100}, {130, 100}, withMods(true));
-    const Path& s = rig.drawing.shapes()[1].path;
+    const Path& s = rig.drawing.shapes()[1].subpaths.front();
     REQUIRE(s.anchors.size() == static_cast<std::size_t>(2 * StarTool::kPoints));
     REQUIRE(near(s.anchors[0].pos.x, 100.0, 1e-3)); // upright: the first tip points up
     REQUIRE(near(s.anchors[0].pos.y, 70.0, 1e-3));
@@ -129,7 +129,7 @@ TEST_CASE("A shape tool shows a live preview that follows the pointer and goes a
     REQUIRE(tool.previewRevision() != r0);
     tool.overlay(o);
     REQUIRE(o.shape.has_value());
-    REQUIRE(must(pathBounds(must(o.shape).path)) == Bounds{0, 0, 40, 30});
+    REQUIRE(must(pathBounds(must(o.shape).subpaths.front())) == Bounds{0, 0, 40, 30});
     REQUIRE(rig.drawing.shapes().empty()); // the document is untouched until release
     tool.pointerUp(c, {40, 30}, PointerInfo{});
     ToolOverlay gone;

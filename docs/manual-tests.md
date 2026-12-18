@@ -34,3 +34,4 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 
 ## Layout
 - [ ] At 1000×700 nothing in the toolbars is clipped; the tooltips on the tool strip show the name and letter.
+- [ ] Nothing changed visibly with compound shapes (no tool makes one yet): draw a rectangle, an ellipse and a pen path; select, move, resize, flip, rotate, align, group, delete an anchor with Direct Selection and close a path; save, reopen and export SVG; the picture is the same.

@@ -47,19 +47,19 @@ TEST_CASE("Selection revision moves only on a real change", "[selection]")
 TEST_CASE("Selecting an anchor selects its shape; removing the shape drops its anchors", "[selection][anchors]")
 {
     Selection s;
-    s.addAnchor({4, 1});
+    s.addAnchor({4, 0, 1});
     REQUIRE(s.has(4));
-    REQUIRE(s.hasAnchor({4, 1}));
-    s.addAnchor({4, 2});
-    s.onlyAnchor({4, 3});
+    REQUIRE(s.hasAnchor({4, 0, 1}));
+    s.addAnchor({4, 0, 2});
+    s.onlyAnchor({4, 0, 3});
     REQUIRE(s.anchors().size() == 1);
-    s.toggleAnchor({4, 3});
+    s.toggleAnchor({4, 0, 3});
     REQUIRE(s.anchors().empty());
     REQUIRE(s.has(4)); // the shape stays selected
-    s.addAnchor({4, 0});
+    s.addAnchor({4, 0, 0});
     s.remove(4);
     REQUIRE(s.anchors().empty());
-    s.addAnchor({4, 0});
+    s.addAnchor({4, 0, 0});
     s.clearAnchors();
     REQUIRE(s.has(4));
     REQUIRE(s.anchors().empty());
@@ -68,10 +68,10 @@ TEST_CASE("Selecting an anchor selects its shape; removing the shape drops its a
 TEST_CASE("set and clear drop the anchors too", "[selection][anchors]")
 {
     Selection s;
-    s.addAnchor({1, 0});
+    s.addAnchor({1, 0, 0});
     s.set({1, 2});
     REQUIRE(s.anchors().empty());
-    s.addAnchor({1, 0});
+    s.addAnchor({1, 0, 0});
     s.clear();
     REQUIRE(s.anchors().empty());
     REQUIRE(s.empty());
@@ -83,13 +83,13 @@ TEST_CASE("prune drops shapes that are gone and anchors that no longer exist", "
     const ShapeId a = d.addShape(testRect(0, 0, 1, 1)), b = d.addShape(testRect(1, 1, 2, 2));
     Selection s;
     s.set({a, b, 999});
-    s.addAnchor({a, 3});  // the last corner of a rectangle
-    s.addAnchor({a, 9});  // there is no such anchor
-    s.addAnchor({77, 0}); // there is no such shape
+    s.addAnchor({a, 0, 3});  // the last corner of a rectangle
+    s.addAnchor({a, 0, 9});  // there is no such anchor
+    s.addAnchor({77, 0, 0}); // there is no such shape
     s.prune(d.page());
     REQUIRE(s.ids() == std::vector<ShapeId>{a, b});
     REQUIRE(s.anchors().size() == 1);
-    REQUIRE(s.hasAnchor({a, 3}));
+    REQUIRE(s.hasAnchor({a, 0, 3}));
 
     const unsigned r = s.revision();
     s.prune(d.page()); // nothing more to drop

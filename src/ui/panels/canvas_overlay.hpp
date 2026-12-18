@@ -57,9 +57,9 @@ inline void selectionOutlines(CanvasContext& ctx, const Drawing& d, const Select
     ctx.setLineCap(LineCap::Butt);
     ctx.setLineJoin(LineJoin::Miter);
     for (const Shape& s : d.shapes())
-        if (sel.has(s.id) && !s.path.anchors.empty())
+        if (sel.has(s.id) && pathsBounds(s.subpaths))
         {
-            tracePath(ctx, s.path);
+            traceShape(ctx, s);
             ctx.stroke();
         }
 }
@@ -85,19 +85,23 @@ inline void anchorsAndHandles(CanvasContext& ctx, const Drawing& d, const Select
     {
         if (!sel.has(s.id))
             continue;
-        for (std::size_t i = 0; i < s.path.anchors.size(); ++i)
+        for (std::size_t sp = 0; sp < s.subpaths.size(); ++sp)
         {
-            const Anchor& a = s.path.anchors[i];
-            if (sel.hasAnchor(AnchorRef{s.id, i}))
+            const Path& path = s.subpaths[sp];
+            for (std::size_t i = 0; i < path.anchors.size(); ++i)
             {
-                if (!isZero(a.in))
-                    handleLine(ctx, a.pos, a.pos + a.in, px);
-                if (!isZero(a.out))
-                    handleLine(ctx, a.pos, a.pos + a.out, px);
+                const Anchor& a = path.anchors[i];
+                if (sel.hasAnchor(AnchorRef{s.id, sp, i}))
+                {
+                    if (!isZero(a.in))
+                        handleLine(ctx, a.pos, a.pos + a.in, px);
+                    if (!isZero(a.out))
+                        handleLine(ctx, a.pos, a.pos + a.out, px);
+                }
             }
+            for (std::size_t i = 0; i < path.anchors.size(); ++i)
+                square(ctx, path.anchors[i].pos, 7.0f, px, sel.hasAnchor(AnchorRef{s.id, sp, i}) ? kBlue : kWhite);
         }
-        for (std::size_t i = 0; i < s.path.anchors.size(); ++i)
-            square(ctx, s.path.anchors[i].pos, 7.0f, px, sel.hasAnchor(AnchorRef{s.id, i}) ? kBlue : kWhite);
     }
 }
 

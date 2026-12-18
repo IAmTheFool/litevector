@@ -34,7 +34,7 @@ inline bool align(Drawing& d, const Selection& sel, Alignment how)
     std::vector<Shape> changed;
     for (Shape& s : shapes)
     {
-        const auto b = pathBounds(s.path);
+        const auto b = pathsBounds(s.subpaths);
         if (!b)
             continue;
         Point delta{};
@@ -49,7 +49,7 @@ inline bool align(Drawing& d, const Selection& sel, Alignment how)
         }
         if (isZero(delta))
             continue;
-        s.path = transformed(s.path, Affine::translation(delta));
+        s.subpaths = transformed(s.subpaths, Affine::translation(delta));
         changed.push_back(std::move(s));
     }
     d.replaceShapes(changed);

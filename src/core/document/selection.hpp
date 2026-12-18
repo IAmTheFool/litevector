@@ -7,10 +7,11 @@
 #include <vector>
 #include "core/document/page.hpp"
 
-// One anchor of one shape.
+// One anchor of one path of one shape.
 struct AnchorRef
 {
     ShapeId shape = 0;
+    std::size_t subpath = 0;
     std::size_t index = 0;
     friend constexpr auto operator<=>(const AnchorRef&, const AnchorRef&) = default;
 };
@@ -117,7 +118,8 @@ public:
         {
             const auto shape = std::find_if(page.shapes.begin(), page.shapes.end(),
                                             [&](const Shape& s) { return s.id == it->shape; });
-            if (shape == page.shapes.end() || it->index >= shape->path.anchors.size())
+            if (shape == page.shapes.end() || it->subpath >= shape->subpaths.size() ||
+                it->index >= shape->subpaths[it->subpath].anchors.size())
             {
                 it = anchors_.erase(it);
                 changed = true;
