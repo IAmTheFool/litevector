@@ -6,6 +6,7 @@
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
 #include "state/file_jobs.hpp"
+#include "state/isolation_commands.hpp"
 #include "state/style_editing.hpp"
 #include "ui/widgets/menu_model.hpp"
 #include "ui/widgets/menubar.hpp"
@@ -33,12 +34,14 @@ inline void installWindowBindings(LiteUI& ui, AppState& state, const std::vector
     // The accelerators of the menu items.
     installMenuShortcuts(ui, menus, menuState);
 
-    // Escape closes an open menu first, then the overlay on top.
+    // Escape closes an open menu first, then the overlay on top, then leaves the
+    // group being edited from inside.
     ui.addShortcut(KeyModifiers{}, Key::Escape,
                    [&state, menuState]
                    {
-                       if (!menuState->dismiss())
-                           state.dismissTopOverlay();
+                       if (!menuState->dismiss() && !state.dismissTopOverlay())
+                           isocmd::leave(state);
+                       state.releaseFocus(); // a text field gives up the keyboard
                    });
 
     // Not in a menu, and not while a popup or dialog is up (its text fields take

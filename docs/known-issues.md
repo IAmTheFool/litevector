@@ -9,8 +9,9 @@ Anything that behaves oddly or is missing on purpose.
 | You cannot scroll far outside the page, so a shape moved well away from it is hard to reach again. | The view's scroll range is the page plus a margin. | A scroll range that includes all shapes. |
 | Stroke width does not scale when you scale a shape with the Selection tool. | Matches Illustrator's default ("Scale Strokes & Effects" off). | An option. |
 | Select All followed by a scale uses the box of the paths, not of their strokes, so thick strokes poke outside the box. | Boxes are geometry only. | Optional "preview bounds". |
-| Group is flat: shapes keep their place in the drawing order, so a group's members can be interleaved with other shapes. There are no nested groups and no Enter-group isolation mode. | A group is a number on each shape (see the file format). | Real group nodes with children. |
 | Copy and Paste use LiteVector's own clipboard, not the system's, so you cannot paste into another program. | There is no vector clipboard format both sides agree on. | Paste SVG text. |
 | The arrow-key nudge is one undo step per key press. | Each press is its own command. | Merge presses that come close together. |
 | The polygon and star tools have a fixed number of sides/points (6 and 5). | No tool options yet. | A tool-options bar. |
 | The color picker edits opaque colors only; the alpha channel is not editable (use Opacity). | The picker has no alpha slider. | Alpha slider. |
+| In the Layers panel you cannot drag a row to reorder it or move an object to another layer; the Up and Down buttons only move within the same parent. | Step 2.1 did buttons only. | Drag and drop of rows. |
+| In the headless software-GL test environment, an axis-aligned rectangle whose path does not start at its top left and run clockwise shows its outline but no fill (so a rectangle turned by exactly 90 degrees seems to vanish). Not seen on a real GPU yet: open `docs/fill-test.litevector`; if the three bottom/right rectangles are empty on your machine too, it is a liteui fill bug. | liteui fills paths on the GPU with a stencil technique. | Check on real hardware, then fix in liteui. |

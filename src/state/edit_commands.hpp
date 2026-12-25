@@ -1,6 +1,7 @@
 #pragma once
 #include "core/ops/align_ops.hpp"
 #include "core/ops/clipboard_ops.hpp"
+#include "core/ops/compound_selection_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "state/app_state.hpp"
 #include "state/style_editing.hpp"
@@ -12,21 +13,24 @@
 namespace editcmd
 {
 inline bool hasSelection(const AppState& s) { return !s.selection.empty(); }
+// Two or more things (a group counts as one) can be put in a group.
 inline bool canGroup(const AppState& s) { return s.selection.count() >= 2; }
 inline bool canPaste(const AppState& s) { return !s.clipboard.empty(); }
 inline bool canDelete(const AppState& s) { return hasSelection(s); }
 
-inline void selectAll(AppState& s) { selops::selectAll(s.drawing, s.selection); }
+inline void selectAll(AppState& s) { selops::selectAll(s.drawing, s.selection, s.scope.isolation(s.drawing.document())); }
 inline void deselect(AppState& s) { s.selection.clear(); }
 
 // Delete: the selected anchors when the Direct Selection tool has some selected,
-// otherwise the selected shapes.
+// otherwise the selected shapes (and groups). A group that loses its last shape can
+// be the isolation root, so the scope is pruned too.
 inline void deleteSelection(AppState& s)
 {
     if (s.activeTool == ToolId::DirectSelect && !s.selection.anchors().empty())
         selops::deleteAnchors(s.drawing, s.selection);
     else
         selops::deleteShapes(s.drawing, s.selection);
+    s.pruneToDocument();
 }
 
 inline void copy(AppState& s)
@@ -38,17 +42,37 @@ inline void cut(AppState& s)
 {
     copy(s);
     selops::deleteShapes(s.drawing, s.selection);
+    s.pruneToDocument();
 }
-inline void paste(AppState& s) { clipops::paste(s.drawing, s.selection, s.clipboard.shapes, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
-inline void pasteInPlace(AppState& s) { clipops::paste(s.drawing, s.selection, s.clipboard.shapes, Point{}); }
-inline void duplicate(AppState& s) { clipops::duplicate(s.drawing, s.selection, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
+// Paste and Duplicate put the copies where new shapes go (the isolation root or the
+// active layer). Nothing happens when that place is hidden or locked.
+inline void pasteAt(AppState& s, Point offset)
+{
+    if (const NodeId parent = s.scope.insertParent(s.drawing.document()); parent != 0)
+        clipops::paste(s.drawing, s.selection, s.clipboard.items, offset, parent);
+}
+inline void paste(AppState& s) { pasteAt(s, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
+inline void pasteInPlace(AppState& s) { pasteAt(s, Point{}); }
+inline void duplicate(AppState& s)
+{
+    if (const NodeId parent = s.scope.insertParent(s.drawing.document()); parent != 0)
+        clipops::duplicate(s.drawing, s.selection, Point{clipops::kPasteOffset, clipops::kPasteOffset}, parent);
+}
 
 // The arrow keys: moves the selection by (dx, dy) document units.
 inline void nudge(AppState& s, double dx, double dy) { selops::transform(s.drawing, s.selection, Affine::translation(Point{dx, dy})); }
 
 inline void arrange(AppState& s, ZMove m) { selops::arrange(s.drawing, s.selection, m); }
 inline void group(AppState& s) { selops::group(s.drawing, s.selection); }
-inline void ungroup(AppState& s) { selops::ungroup(s.drawing, s.selection); }
+inline void ungroup(AppState& s)
+{
+    selops::ungroup(s.drawing, s.selection);
+    s.pruneToDocument();
+}
+inline bool canMakeCompound(const AppState& s) { return selops::canMakeCompound(s.drawing, s.selection); }
+inline bool canReleaseCompound(const AppState& s) { return selops::canReleaseCompound(s.drawing, s.selection); }
+inline void makeCompound(AppState& s) { selops::makeCompound(s.drawing, s.selection); }
+inline void releaseCompound(AppState& s) { selops::releaseCompound(s.drawing, s.selection); }
 inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a); }
 inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }
 inline void rotate90(AppState& s, bool clockwise) { selops::rotate90(s.drawing, s.selection, clockwise); }

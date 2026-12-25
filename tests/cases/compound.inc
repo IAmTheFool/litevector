@@ -51,7 +51,7 @@ TEST_CASE("pathsBounds, transformed and distanceToPaths cover every path", "[com
 TEST_CASE("hitShape on a compound shape follows its fill rule", "[compound][hit]")
 {
     Drawing d;
-    const ShapeId evenOdd = d.addShape(testDonut(kOuter, kHole));
+    const NodeId evenOdd = d.addShape(testDonut(kOuter, kHole));
     REQUIRE(hitShape(d, {10, 50}, 1) == evenOdd);
     REQUIRE_FALSE(hitShape(d, {50, 50}, 1).has_value());              // the hole
     REQUIRE(hitShape(d, {25, 50}, 1) == evenOdd);                      // the stroke of the inner path
@@ -59,7 +59,7 @@ TEST_CASE("hitShape on a compound shape follows its fill rule", "[compound][hit]
     REQUIRE_FALSE(hitShape(d, {50, 50}, 1, HitMode::Outline).has_value());
 
     Drawing filled;
-    const ShapeId nonZero = filled.addShape(testDonut(kOuter, kHole, ShapeFillRule::NonZero));
+    const NodeId nonZero = filled.addShape(testDonut(kOuter, kHole, ShapeFillRule::NonZero));
     REQUIRE(hitShape(filled, {50, 50}, 1) == nonZero); // same direction: no hole
 }
 
@@ -76,7 +76,7 @@ TEST_CASE("Moving, flipping and measuring a compound shape treats every path", "
     Drawing d;
     Shape s = testRect(0, 0, 10, 10);
     s.subpaths.push_back(shape::rectPath({200, 300, 210, 310}));
-    const ShapeId id = d.addShape(s);
+    const NodeId id = d.addShape(s);
     Selection sel;
     sel.only(id);
     REQUIRE(must(selops::selectionBounds(d, sel)) == Bounds{0, 0, 210, 310});
@@ -92,7 +92,7 @@ TEST_CASE("closePaths closes every open path of a shape", "[compound][ops]")
     Drawing d;
     Shape s;
     s.subpaths = {shape::linePath({0, 0}, {5, 5}), shape::linePath({10, 0}, {15, 5})};
-    const ShapeId id = d.addShape(s);
+    const NodeId id = d.addShape(s);
     Selection sel;
     sel.only(id);
     REQUIRE(selops::closePaths(d, sel));
@@ -105,7 +105,7 @@ TEST_CASE("deleteAnchors works inside one path and drops a path left too short",
     Drawing d;
     Shape s = testRect(0, 0, 10, 10);
     s.subpaths.push_back(shape::linePath({50, 50}, {60, 60}));
-    const ShapeId id = d.addShape(s);
+    const NodeId id = d.addShape(s);
     Selection sel;
     sel.addAnchor({id, 1, 0}); // an end of the line
     selops::deleteAnchors(d, sel);
@@ -121,12 +121,12 @@ TEST_CASE("deleteAnchors works inside one path and drops a path left too short",
 TEST_CASE("prune checks the path of an anchor as well as its index", "[compound][selection]")
 {
     Drawing d;
-    const ShapeId id = d.addShape(testDonut(kOuter, kHole));
+    const NodeId id = d.addShape(testDonut(kOuter, kHole));
     Selection sel;
     sel.addAnchor({id, 1, 3}); // the last corner of the inner path
     sel.addAnchor({id, 2, 0}); // there is no third path
     sel.addAnchor({id, 0, 9}); // there is no such anchor
-    sel.prune(d.page());
+    sel.prune(d.document());
     REQUIRE(sel.anchors().size() == 1);
     REQUIRE(sel.hasAnchor({id, 1, 3}));
 }
@@ -134,7 +134,7 @@ TEST_CASE("prune checks the path of an anchor as well as its index", "[compound]
 TEST_CASE("Direct: an anchor of the second path can be selected and moved alone", "[compound][direct]")
 {
     SelectRig r;
-    const ShapeId id = r.drawing.addShape(testDonut({500, 0, 600, 100}, {525, 25, 575, 75}));
+    const NodeId id = r.drawing.addShape(testDonut({500, 0, 600, 100}, {525, 25, 575, 75}));
     r.selection.only(id);
     clickWith(r.direct, r, {525, 25});
     REQUIRE(r.selection.anchors().size() == 1);
@@ -150,9 +150,9 @@ TEST_CASE("Direct: an anchor of the second path can be selected and moved alone"
 TEST_CASE("Select moves a compound shape as one", "[compound][select]")
 {
     SelectRig r;
-    const ShapeId id = r.drawing.addShape(testDonut({500, 0, 600, 100}, {525, 25, 575, 75}));
+    const NodeId id = r.drawing.addShape(testDonut({500, 0, 600, 100}, {525, 25, 575, 75}));
     dragWith(r.select, r, {510, 50}, {520, 50});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{id});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{id});
     REQUIRE(r.drawing.find(id)->subpaths[0].anchors[0].pos == Point{510, 0});
     REQUIRE(r.drawing.find(id)->subpaths[1].anchors[0].pos == Point{535, 25});
 }
@@ -165,11 +165,11 @@ TEST_CASE("litevector keeps every path and the fill rule", "[compound][io][litev
     d.setDocument({s, testDonut(kOuter, kHole, ShapeFillRule::NonZero)}, 640, 480);
     const std::string text = written(d);
     const auto loaded = must(parsed(text));
-    REQUIRE(loaded.shapes.size() == 2);
-    REQUIRE(loaded.shapes[0].subpaths.size() == 3);
-    REQUIRE(loaded.shapes[0].subpaths == d.shapes()[0].subpaths);
-    REQUIRE(loaded.shapes[0].fillRule == ShapeFillRule::EvenOdd);
-    REQUIRE(loaded.shapes[1].fillRule == ShapeFillRule::NonZero);
+    REQUIRE(loaded.shapes().size() == 2);
+    REQUIRE(loaded.shapes()[0].subpaths.size() == 3);
+    REQUIRE(loaded.shapes()[0].subpaths == d.shapes()[0].subpaths);
+    REQUIRE(loaded.shapes()[0].fillRule == ShapeFillRule::EvenOdd);
+    REQUIRE(loaded.shapes()[1].fillRule == ShapeFillRule::NonZero);
     for (std::size_t n = 0; n < text.size(); ++n) // and a cut-off file is still refused
         REQUIRE_FALSE(parsed(text.substr(0, n)).has_value());
 }

@@ -4,6 +4,7 @@
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
+#include "state/guide_commands.hpp"
 #include "ui/file_commands.hpp"
 #include "ui/widgets/menu_model.hpp"
 
@@ -37,6 +38,9 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
 {
     KeyModifiers ctrl;
     ctrl.ctrl = true;
+    KeyModifiers ctrlAlt;
+    ctrlAlt.ctrl = true;
+    ctrlAlt.alt = true;
     KeyModifiers ctrlShift;
     ctrlShift.ctrl = true;
     ctrlShift.shift = true;
@@ -114,6 +118,11 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     object.items.emplace_back("Rotate 90° Counterclockwise", Key::Unknown, KeyModifiers{},
                               [&state] { editcmd::rotate90(state, false); }, onSelection);
     object.items.push_back(MenuItem::sep());
+    object.items.emplace_back("Make Compound Path", Key::N8, ctrl, [&state] { editcmd::makeCompound(state); },
+                              [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
+    object.items.emplace_back("Release Compound Path", Key::N8, ctrlAlt, [&state] { editcmd::releaseCompound(state); },
+                              [&state, noDialog] { return noDialog() && editcmd::canReleaseCompound(state); });
+    object.items.push_back(MenuItem::sep());
     object.items.emplace_back("Close Path", Key::J, ctrl, [&state] { editcmd::closePaths(state); }, onSelection);
 
     Menu align{"Align", {}};
@@ -135,6 +144,17 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     view.items.push_back(MenuItem::sep());
     view.items.emplace_back("Outline", Key::Y, ctrlShift, [&state] { state.outlineMode = !state.outlineMode; },
                             noDialog, [&state] { return state.outlineMode; });
+    view.items.push_back(MenuItem::sep());
+    view.items.emplace_back("Show Rulers", Key::R, ctrl, [&state] { guidecmd::toggleRulers(state); }, noDialog,
+                            [&state] { return state.showRulers; });
+    view.items.emplace_back("Show Grid", Key::Quote, ctrl, [&state] { guidecmd::toggleGrid(state); }, noDialog,
+                            [&state] { return state.showGrid; });
+    view.items.emplace_back("Show Guides", Key::Semicolon, ctrl, [&state] { guidecmd::toggleGuides(state); }, noDialog,
+                            [&state] { return state.showGuides; });
+    view.items.emplace_back("Snap to Guides and Points", Key::Semicolon, ctrlShift, [&state] { guidecmd::toggleSnap(state); }, noDialog,
+                            [&state] { return state.snapEnabled; });
+    view.items.emplace_back("Clear Guides", Key::Unknown, KeyModifiers{}, [&state] { guidecmd::clearAll(state); },
+                            [&state, noDialog] { return noDialog() && !state.drawing.document().guides.empty(); });
 
     // One item per tool, straight from the tool table: its name, its letter
     // (no modifier), and a check mark on the selected one.

@@ -3,7 +3,7 @@
 #include <unordered_set>
 #include <vector>
 #include "core/color/rgba.hpp"
-#include "core/document/page.hpp"
+#include "core/document/document.hpp"
 
 // The default page (US Letter at 96 dpi), in document units. Shapes are stored in
 // document units, so a saved file is independent of zoom and display scale. The
@@ -18,12 +18,12 @@ inline constexpr int kMaxPageSize = 8192;
 // The colour of the page.
 inline constexpr Rgba8 kPageColor{255, 255, 255, 255};
 
-// The picture as it was at one moment: the page and the revision it had. A plain
+// The picture as it was at one moment: the document and the revision it had. A plain
 // value that owns everything it holds, so a worker thread can read it while the
 // user keeps editing (see Drawing::snapshot).
 struct DrawingSnapshot
 {
-    Page page;
+    Document document;
     unsigned revision = 0;
 };
 
@@ -39,11 +39,11 @@ enum class ZMove
 // The drawing order after the chosen shapes move: all the way to an end, or past
 // the nearest unchosen neighbour. Shapes keep their order among themselves. Pure,
 // so Drawing::reorder only has to record the result.
-inline std::vector<ShapeId> arrangedOrder(std::vector<ShapeId> order, const std::unordered_set<ShapeId>& chosen, ZMove move)
+inline std::vector<NodeId> arrangedOrder(std::vector<NodeId> order, const std::unordered_set<NodeId>& chosen, ZMove move)
 {
-    auto isChosen = [&](ShapeId id) { return chosen.contains(id); };
+    auto isChosen = [&](NodeId id) { return chosen.contains(id); };
     if (move == ZMove::ToFront)
-        std::stable_partition(order.begin(), order.end(), [&](ShapeId id) { return !isChosen(id); });
+        std::stable_partition(order.begin(), order.end(), [&](NodeId id) { return !isChosen(id); });
     else if (move == ZMove::ToBack)
         std::stable_partition(order.begin(), order.end(), isChosen);
     else if (move == ZMove::Forward)

@@ -77,16 +77,17 @@ inline void traceShape(CanvasContext& ctx, const Shape& s)
 inline constexpr Color kOutlineColor{40, 120, 220, 255};
 
 // `px` is one screen unit in document units, so an outline stays one pixel wide at
-// any zoom. A shape with no path of two anchors or more draws nothing (the SVG
+// any zoom. `dim` (0 to 1) fades the whole shape, for what is outside the group being edited. A shape with no path of two anchors or more draws nothing (the SVG
 // export agrees).
-inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px)
+inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px, float dim = 1.0f)
 {
     if (!drawable(s))
         return;
     traceShape(ctx, s);
     if (outline)
     {
-        ctx.setStrokeColor(kOutlineColor);
+        ctx.setStrokeColor(Color{kOutlineColor.r, kOutlineColor.g, kOutlineColor.b,
+                                 static_cast<uint8_t>(std::lround(static_cast<float>(kOutlineColor.a) * dim))});
         ctx.setLineWidth(px);
         ctx.setLineCap(LineCap::Butt);
         ctx.setLineJoin(LineJoin::Miter);
@@ -95,12 +96,12 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
     }
     if (s.style.fill)
     {
-        ctx.setFillColor(shapeColor(*s.style.fill, s.style.opacity));
+        ctx.setFillColor(shapeColor(*s.style.fill, s.style.opacity * dim));
         ctx.fill(toCanvasFillRule(s.fillRule));
     }
     if (s.style.stroke)
     {
-        ctx.setStrokeColor(shapeColor(*s.style.stroke, s.style.opacity));
+        ctx.setStrokeColor(shapeColor(*s.style.stroke, s.style.opacity * dim));
         ctx.setLineWidth(s.style.strokeWidth);
         ctx.setLineCap(toCanvasCap(s.style.cap));
         ctx.setLineJoin(toCanvasJoin(s.style.join));

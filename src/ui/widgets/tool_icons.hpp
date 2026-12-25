@@ -115,6 +115,73 @@ inline void starIcon(CanvasContext& c, float w, float h)
     c.stroke();
 }
 
+// A turning arrow: most of a circle with an arrowhead.
+inline void rotateIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.8f);
+    c.beginPath();
+    c.arc(w / 2, h / 2, w * 0.30f, -0.6f, 4.4f);
+    c.stroke();
+    const float x = w / 2 + w * 0.30f * std::cos(-0.6f), y = h / 2 + w * 0.30f * std::sin(-0.6f);
+    c.beginPath();
+    c.moveTo(x + 5.0f, y - 1.0f);
+    c.lineTo(x, y);
+    c.lineTo(x + 1.0f, y - 6.0f);
+    c.stroke();
+    c.beginPath();
+    c.arc(w / 2, h / 2, 1.6f, 0, 6.2831853f);
+    c.fill();
+}
+
+// A small square inside a big one, with a diagonal between their corners.
+inline void scaleIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.7f);
+    c.beginPath();
+    c.rect(w * 0.20f, h * 0.38f, w * 0.34f, h * 0.42f);
+    c.stroke();
+    begin(c, kAccent, 1.7f);
+    c.beginPath();
+    c.rect(w * 0.20f, h * 0.18f, w * 0.60f, h * 0.62f);
+    c.stroke();
+    line(c, w * 0.54f, h * 0.44f, w * 0.80f, h * 0.18f);
+}
+
+// A dashed mirror line with a triangle on each side.
+inline void reflectIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kAccent, 1.5f);
+    c.setLineDash({3.0f, 2.5f});
+    line(c, w / 2, h * 0.14f, w / 2, h * 0.86f);
+    c.setLineDash({});
+    begin(c, kInk, 1.7f);
+    c.beginPath();
+    c.moveTo(w * 0.42f, h * 0.28f);
+    c.lineTo(w * 0.42f, h * 0.76f);
+    c.lineTo(w * 0.14f, h * 0.76f);
+    c.closePath();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(w * 0.58f, h * 0.28f);
+    c.lineTo(w * 0.58f, h * 0.76f);
+    c.lineTo(w * 0.86f, h * 0.76f);
+    c.closePath();
+    c.stroke();
+}
+
+// A slanted box.
+inline void shearIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.8f);
+    c.beginPath();
+    c.moveTo(w * 0.34f, h * 0.28f);
+    c.lineTo(w * 0.86f, h * 0.28f);
+    c.lineTo(w * 0.66f, h * 0.74f);
+    c.lineTo(w * 0.14f, h * 0.74f);
+    c.closePath();
+    c.stroke();
+}
+
 inline void handIcon(CanvasContext& c, float w, float h)
 {
     begin(c, kInk, 1.6f);

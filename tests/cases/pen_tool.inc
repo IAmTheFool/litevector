@@ -26,7 +26,7 @@ TEST_CASE("Pen: clicks build a path in the tool; the document is untouched until
     REQUIRE(s.subpaths.front().anchors[1].pos == Point{60, 10});
     REQUIRE(isZero(s.subpaths.front().anchors[1].out)); // corners
     REQUIRE(s.style == r.style);
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{s.id});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{s.id});
     REQUIRE(pen.path().anchors.empty()); // ready for the next one
     r.drawing.undo();
     REQUIRE(r.drawing.shapes().empty()); // one step

@@ -133,7 +133,7 @@ inline void putShape(std::ostream& out, const Shape& s)
     out << "\"/>\n";
 }
 
-inline void writeSvg(std::ostream& out, int width, int height, const std::vector<Shape>& shapes)
+inline void writeSvg(std::ostream& out, int width, int height, const ShapeList& shapes)
 {
     out << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << width << "\" height=\"" << height
         << "\" viewBox=\"0 0 " << width << ' ' << height << "\">\n";
@@ -145,9 +145,12 @@ inline void writeSvg(std::ostream& out, int width, int height, const std::vector
 
 inline void write(std::ostream& out, const DrawingSnapshot& snap)
 {
-    detail::writeSvg(out, snap.page.width, snap.page.height, snap.page.shapes);
+    detail::writeSvg(out, snap.document.width(), snap.document.height(), ShapeList(shownShapes(snap.document)));
 }
-inline void write(std::ostream& out, const Drawing& d) { detail::writeSvg(out, d.width(), d.height(), d.shapes()); }
+inline void write(std::ostream& out, const Drawing& d)
+{
+    detail::writeSvg(out, d.width(), d.height(), ShapeList(shownShapes(d.document())));
+}
 
 inline std::string toString(const Drawing& d)
 {

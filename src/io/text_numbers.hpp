@@ -7,6 +7,7 @@
 #include <memory>
 #include <ostream>
 #include <streambuf>
+#include <string>
 #include <string_view>
 #include <system_error>
 
@@ -104,6 +105,21 @@ public:
         return next(t) && parse(t, v) && std::isfinite(v);
     }
 
+    // Reads `n` raw bytes that follow the last token and exactly one whitespace
+    // character, for text that may itself contain spaces (a name written as
+    // "<length> <bytes>").
+    // False when the bytes are not all there.
+    bool readBytes(std::size_t n, std::string& out)
+    {
+        if (buf_ == nullptr || !terminated_ || !isSpace(buf_->sgetc()))
+            return false;
+        buf_->sbumpc();
+        out.assign(n, '\0');
+        if (n > 0 && static_cast<std::size_t>(buf_->sgetn(out.data(), static_cast<std::streamsize>(n))) != n)
+            return false;
+        terminated_ = true; // what follows is read as a token, which sets it again
+        return true;
+    }
     // Whether the last token was followed by whitespace and not by the end of
     // the input. The writer ends every line with a newline, so a file that stops
     // in the middle of its last number is not mistaken for a complete one

@@ -10,6 +10,10 @@
 #include "ui/panels/confirm_dialog.hpp"
 #include "ui/panels/new_document_dialog.hpp"
 #include "ui/panels/info_bar.hpp"
+#include "ui/panels/layers_panel.hpp"
+#include "ui/panels/rename_dialog.hpp"
+#include "ui/panels/tool_options_bar.hpp"
+#include "ui/panels/transform_panel.hpp"
 #include "ui/panels/stroke_bar.hpp"
 #include "ui/panels/tool_strip.hpp"
 #include "ui/app_menus.hpp"
@@ -24,23 +28,32 @@ public:
     RootView(AppState& state, DamagePoller& damage)
         : menus_(makeAppMenus(state))
         , menuState_(std::make_shared<MenuState>(menus_.size()))
-        , appearance_(state, damage), strokeBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state)
+        , appearance_(state, damage), strokeBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), rename_(state, damage)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
         root_.style.height = Size::full();
-        // The top bar (title, menu headers, window buttons), then the two toolbars.
+        // The top bar (title, menu headers, window buttons), then the three toolbars.
         // Pressing the empty drag area closes an open menu.
         root_.addChild(makeTopBar("LiteVector", makeMenuHeaders(menus_, menuState_), [st = menuState_] { st->close(); }));
         root_.addChild(appearance_.view());
         root_.addChild(strokeBar_.view());
+        root_.addChild(optionsBar_.view());
 
-        // Under the bars: the tool strip on the left, the canvas taking the rest.
+        // Under the bars: the tool strip on the left, the layers on the right, the canvas between.
         body_.style.direction = FlexDirection::Row;
         body_.style.width = Size::full();
         body_.style.flexGrow = 1;
         body_.addChild(toolStrip_.view());
         body_.addChild(canvas_.view());
+        // The right-hand column: the Transform panel over the Layers panel.
+        side_.style.direction = FlexDirection::Column;
+        side_.style.width = Size::pixel(220);
+        side_.style.flexShrink = 0;
+        layers_.view().style.flexGrow = 1;
+        side_.addChild(transform_.view());
+        side_.addChild(layers_.view());
+        body_.addChild(side_);
         root_.addChild(body_);
 
         // The status bar sits at the very bottom, under the body.
@@ -52,6 +65,7 @@ public:
         // Last child, and zIndex 100: paints and hit-tests above everything.
         root_.addChild(colorPopup_.view());
         root_.addChild(newDialog_.view()); // zIndex 150
+        root_.addChild(rename_.view());    // zIndex 170
         root_.addChild(confirm_.view()); // above the popup (zIndex 200)
     }
     RootView(const RootView&) = delete;
@@ -66,12 +80,17 @@ private:
     std::shared_ptr<MenuState> menuState_;
     AppearanceBar appearance_;
     StrokeBar strokeBar_;
+    ToolOptionsBar optionsBar_;
     InfoBar info_;
     ToolStrip toolStrip_;
     CanvasPanel canvas_;
     ColorPopup colorPopup_;
     NewDocumentDialog newDialog_;
     ConfirmDialog confirm_;
+    TransformPanel transform_;
+    LayersPanel layers_;
+    View side_;
+    RenameDialog rename_;
     View body_;
     View root_;
 };

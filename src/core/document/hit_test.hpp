@@ -4,6 +4,7 @@
 #include <set>
 #include "core/document/drawing.hpp"
 #include "core/document/path_geometry.hpp"
+#include "core/document/scope.hpp"
 #include "core/document/selection.hpp"
 
 // What is under a point. All distances are in document units; a tool turns its
@@ -27,20 +28,27 @@ inline bool onPathLine(const Shape& s, Point p, double tolerance)
     return distanceToPaths(s.subpaths, p) <= tolerance;
 }
 
-// The topmost shape the point is on (see HitMode).
-inline std::optional<ShapeId> hitShape(const Drawing& drawing, Point p, double tolerance, HitMode mode = HitMode::Painted)
+// The topmost shape the point is on (see HitMode). Shapes that are hidden or locked
+// are never hit, and with `isolationRoot` set only the shapes inside that group are
+// (see isSelectable).
+inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double tolerance, HitMode mode = HitMode::Painted,
+                                      NodeId isolationRoot = 0)
 {
     const auto& shapes = drawing.shapes();
+    const Document& doc = drawing.document();
+    auto pickable = [&](const Shape& s) { return isSelectable(doc, s.id, isolationRoot); };
     if (mode == HitMode::Outline)
     {
         for (std::size_t i = shapes.size(); i-- > 0;)
-            if (onPathLine(shapes[i], p, tolerance))
+            if (pickable(shapes[i]) && onPathLine(shapes[i], p, tolerance))
                 return shapes[i].id;
         return std::nullopt;
     }
     for (std::size_t i = shapes.size(); i-- > 0;)
     {
         const Shape& s = shapes[i];
+        if (!pickable(s))
+            continue;
         const bool onFill = s.style.fill && pathsContain(s.subpaths, s.fillRule, p);
         const bool onStroke =
             s.style.stroke && distanceToPaths(s.subpaths, p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
@@ -50,7 +58,7 @@ inline std::optional<ShapeId> hitShape(const Drawing& drawing, Point p, double t
     // Nothing visible here: a shape with no paint can still be picked by its line,
     // otherwise it could only be selected with a marquee.
     for (std::size_t i = shapes.size(); i-- > 0;)
-        if (!shapes[i].style.fill && !shapes[i].style.stroke && onPathLine(shapes[i], p, tolerance))
+        if (pickable(shapes[i]) && !shapes[i].style.fill && !shapes[i].style.stroke && onPathLine(shapes[i], p, tolerance))
             return shapes[i].id;
     return std::nullopt;
 }

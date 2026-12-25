@@ -3181,6 +3181,9 @@ public:
   void setScrollbarColors(Color track, Color thumb);
   // App-global shortcut, checked before the focused view's onKeyDown.
   void addShortcut(KeyModifiers mods, Key key, std::function<void()> fn);
+  // LOCAL PATCH (LiteVector): takes keyboard focus off whatever has it (a text
+  // field after Enter or Esc), so keys reach the shortcuts again.
+  void clearFocus();
   void requestRepaint();
   static LiteUI *current();
 
@@ -17656,6 +17659,8 @@ public:
     scrollThumb_ = thumb;
     requestRepaint();
   }
+  void clearFocus() { setFocus(nullptr); }
+
   void addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
     shortcuts_.push_back({mods, key, std::move(fn)});
   }
@@ -17805,6 +17810,28 @@ private:
   // afterward, same idiom as dispatchClick/dispatchScroll, since a
   // handler may have mutated app state a Dynamic<> field reads from.
   bool dispatchKeyDown(KeyEvent e) {
+    // LOCAL PATCH (LiteVector): a focused text field gets the keys it edits
+    // with BEFORE the app-wide shortcuts. Otherwise a shortcut on Backspace,
+    // Delete, Enter or an arrow key takes it from the field. Ctrl+V pastes.
+    const bool ctrlOk = e.key == Key::V ? e.mods.ctrl : !e.mods.ctrl;
+    if (focusedView_ && focusedView_->onTextInput && focusedView_->onKeyDown &&
+        ctrlOk && !e.mods.alt && !e.mods.super) {
+      switch (e.key) {
+      case Key::Left:
+      case Key::Right:
+      case Key::Home:
+      case Key::End:
+      case Key::Backspace:
+      case Key::Delete:
+      case Key::Enter:
+      case Key::V:
+        focusedView_->onKeyDown(e);
+        pollAndRelayout();
+        return true;
+      default:
+        break;
+      }
+    }
     for (auto &sc : shortcuts_) {
       if (sc.key == e.key && sc.mods == e.mods) {
         if (sc.fn)
@@ -23853,6 +23880,7 @@ void LiteUI::setScrollbarColors(Color track, Color thumb) {
 void LiteUI::addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
   p_->addShortcut(mods, key, std::move(fn));
 }
+void LiteUI::clearFocus() { p_->clearFocus(); }
 void LiteUI::requestRepaint() { p_->requestRepaint(); }
 LiteUI *LiteUI::current() { return liteui_currentFacade_; }
 void LiteUI::wake() { p_->wake(); }

@@ -1,88 +1,103 @@
 #pragma once
 #include "io/litevector_file.hpp"
+#include "io/litevector_read_shape.hpp"
 
 // Reading and saving .litevector files; the writer is in litevector_file.hpp.
 namespace litevector
 {
-// A document read from a stream, not yet in any drawing.
+// A document read from a stream, not yet in any drawing: the layers with all that
+// is in them, and the artboards.
 struct Loaded
 {
-    std::vector<Shape> shapes;
-    int width = 0;
-    int height = 0;
+    std::vector<Subtree> layers;
+    std::vector<Artboard> artboards;
+    std::vector<Guide> guides;
+
+    int width() const { return artboards.front().width; }
+    int height() const { return artboards.front().height; }
+    // Every shape in drawing order, whatever group or layer it is in.
+    std::vector<Shape> shapes() const
+    {
+        std::vector<Shape> out;
+        auto collect = [&](auto&& self, const Subtree& t) -> void
+        {
+            if (const Shape* s = std::get_if<Shape>(&t.content))
+                out.push_back(*s);
+            for (const Subtree& c : t.children)
+                self(self, c);
+        };
+        for (const Subtree& t : layers)
+            collect(collect, t);
+        return out;
+    }
 };
 
 namespace detail
 {
-// A 0/1 flag.
-inline bool readFlag(textnum::TokenReader& t, bool& v)
+
+// A name: its length, then that many bytes. No control characters.
+inline bool readName(textnum::TokenReader& t, std::string& name)
 {
-    int n = 0;
-    if (!t.readInt(n) || (n != 0 && n != 1))
-        return false;
-    v = n == 1;
-    return true;
+    std::size_t n = 0;
+    return t.readSize(n) && n <= kMaxNameBytes && t.readBytes(n, name) && validName(name);
 }
 
-// A flag and four channels; the channels are clamped to 0..255.
-inline bool readColor(textnum::TokenReader& t, std::optional<Rgba8>& out)
-{
-    bool has = false;
-    int c[4] = {0, 0, 0, 255};
-    if (!readFlag(t, has) || !t.readInt(c[0]) || !t.readInt(c[1]) || !t.readInt(c[2]) || !t.readInt(c[3]))
-        return false;
-    auto byte = [](int v) { return static_cast<uint8_t>(std::clamp(v, 0, 255)); };
-    out = has ? std::optional<Rgba8>(Rgba8{byte(c[0]), byte(c[1]), byte(c[2]), byte(c[3])}) : std::nullopt;
-    return true;
-}
+// The most nodes a file may hold; more is refused, so a damaged file cannot ask
+// for unbounded memory.
+inline constexpr std::size_t kMaxNodes = 5'000'000;
 
-inline bool readAnchor(textnum::TokenReader& t, Anchor& a)
+// A node and everything under it. `parent` is what it is read into, so that a
+// shape in a shape, or a layer in a group, is refused (the rule in canContain).
+inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int depth, std::size_t& budget, Subtree& out)
 {
-    return t.readReal(a.pos.x) && t.readReal(a.pos.y) && t.readReal(a.in.x) && t.readReal(a.in.y) &&
-           t.readReal(a.out.x) && t.readReal(a.out.y) && readFlag(t, a.smooth);
-}
-
-inline bool readPath(textnum::TokenReader& t, Path& path)
-{
-    std::size_t anchorCount = 0;
-    if (!readFlag(t, path.closed) || !t.readSize(anchorCount))
+    if (depth > kMaxDepth || budget == 0)
         return false;
-    path.anchors.reserve(std::min<std::size_t>(anchorCount, 65536)); // don't trust the count
-    for (std::size_t i = 0; i < anchorCount; ++i)
+    --budget;
+    std::string_view word;
+    if (!t.next(word) || word.size() != 1)
+        return false;
+    const char kind = word[0];
+    if (!readFlag(t, out.info.visible) || !readFlag(t, out.info.locked) || !readName(t, out.info.name))
+        return false;
+    if (kind == 'S')
     {
-        Anchor a;
-        if (!readAnchor(t, a))
+        Shape s;
+        if (!readShape(t, s))
             return false;
-        path.anchors.push_back(a);
+        out.content = std::move(s);
+    }
+    else if (kind == 'L')
+        out.content = Layer{};
+    else if (kind == 'G')
+        out.content = Group{};
+    else
+        return false;
+    if (!canContain(parent, out.content))
+        return false;
+    if (isShape(out.content))
+        return true;
+    std::size_t count = 0;
+    if (!t.readSize(count) || (isGroup(out.content) && count == 0))
+        return false;
+    out.children.reserve(std::min<std::size_t>(count, 4096)); // don't trust the count
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        Subtree child;
+        if (!readNode(t, out.content, depth + 1, budget, child))
+            return false;
+        out.children.push_back(std::move(child));
     }
     return true;
 }
 
-inline bool readShape(textnum::TokenReader& t, Shape& s)
+inline bool readArtboard(textnum::TokenReader& t, Artboard& a)
 {
-    int group = 0, rule = 0, cap = 0, join = 0;
-    std::size_t pathCount = 0;
-    float opacity = 1.0f;
-    if (!t.readInt(group) || group < 0 || !t.readInt(rule) || !readColor(t, s.style.fill) ||
-        !readColor(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
-        !t.readInt(cap) || !t.readInt(join) || !t.readReal(opacity) || !t.readSize(pathCount))
+    constexpr int kFar = 10'000'000;
+    if (!t.readInt(a.x) || !t.readInt(a.y) || !t.readInt(a.width) || !t.readInt(a.height) || !readName(t, a.name))
         return false;
-    if (rule < 0 || rule > 1 || cap < 0 || cap > 2 || join < 0 || join > 2)
-        return false; // a value this version does not know: refuse, never guess
-    s.group = static_cast<std::uint32_t>(group);
-    s.fillRule = static_cast<ShapeFillRule>(rule);
-    s.style.cap = static_cast<StrokeCap>(cap);
-    s.style.join = static_cast<StrokeJoin>(join);
-    s.style.opacity = std::clamp(opacity, 0.0f, 1.0f);
-    s.subpaths.reserve(std::min<std::size_t>(pathCount, 4096)); // don't trust the count
-    for (std::size_t i = 0; i < pathCount; ++i)
-    {
-        Path path;
-        if (!readPath(t, path))
-            return false;
-        s.subpaths.push_back(std::move(path));
-    }
-    return true;
+    const auto near = [](int v) { return v >= -kFar && v <= kFar; };
+    return near(a.x) && near(a.y) && a.width >= kMinPageSize && a.width <= kMaxPageSize && a.height >= kMinPageSize &&
+           a.height <= kMaxPageSize;
 }
 } // namespace detail
 
@@ -91,7 +106,7 @@ inline bool readShape(textnum::TokenReader& t, Shape& s)
 // can run on a worker thread; the caller applies the result on the UI thread.
 // Numbers are read strictly (see textnum::TokenReader), and the file must be
 // exactly what its counts say: it cannot stop inside its last number, and
-// nothing but whitespace may follow the last shape. (A count that is too small or
+// nothing but whitespace may follow the last node. (A count that is too small or
 // a missing word would otherwise open as a smaller picture, and saving it would
 // replace the original.)
 inline std::optional<Loaded> parse(std::istream& in)
@@ -105,31 +120,55 @@ inline std::optional<Loaded> parse(std::istream& in)
     if (version < kOldestVersion || version > kCurrentVersion)
         return std::nullopt; // not a LiteVector file, or one from a newer LiteVector
 
-    int pageW = 0, pageH = 0;
-    if (!tokens.readInt(pageW) || !tokens.readInt(pageH))
+    Loaded loaded;
+    std::size_t artboardCount = 0;
+    if (!tokens.readSize(artboardCount) || artboardCount < 1 || artboardCount > 1024)
         return std::nullopt;
-    if (pageW < kMinPageSize || pageW > kMaxPageSize || pageH < kMinPageSize || pageH > kMaxPageSize)
-        return std::nullopt;
-
-    std::size_t shapeCount = 0;
-    if (!tokens.readSize(shapeCount))
-        return std::nullopt;
-
-    std::vector<Shape> loaded;
-    loaded.reserve(std::min<std::size_t>(shapeCount, 4096)); // don't trust the count
-    for (std::size_t i = 0; i < shapeCount; ++i)
+    for (std::size_t i = 0; i < artboardCount; ++i)
     {
-        Shape s;
-        if (!detail::readShape(tokens, s))
+        Artboard a;
+        if (!detail::readArtboard(tokens, a))
             return std::nullopt;
-        loaded.push_back(std::move(s));
+        loaded.artboards.push_back(std::move(a));
+    }
+
+    std::size_t layerCount = 0;
+    if (!tokens.readSize(layerCount) || layerCount < 1)
+        return std::nullopt;
+    const NodeContent root = Root{};
+    std::size_t budget = detail::kMaxNodes;
+    loaded.layers.reserve(std::min<std::size_t>(layerCount, 4096)); // don't trust the count
+    for (std::size_t i = 0; i < layerCount; ++i)
+    {
+        Subtree layer;
+        if (!detail::readNode(tokens, root, 1, budget, layer))
+            return std::nullopt;
+        loaded.layers.push_back(std::move(layer));
+    }
+
+    if (!tokens.atEnd()) // the optional guides section (see writeDocument)
+    {
+        std::string_view word;
+        std::size_t count = 0;
+        if (!tokens.next(word) || word != "G" || !tokens.readSize(count) || count < 1 || count > kMaxGuides)
+            return std::nullopt;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            Guide g;
+            if (!tokens.next(word) || (word != "V" && word != "H"))
+                return std::nullopt;
+            g.vertical = word == "V"; // before the next read: `word` points into the reader's buffer
+            if (!tokens.readReal(g.pos) || !guideSane(g))
+                return std::nullopt;
+            loaded.guides.push_back(g);
+        }
     }
 
     // A file cut off inside its last number would still read as a number, and
     // more data than the counts allow means a count is wrong.
     if (!tokens.lastTokenTerminated() || !tokens.atEnd())
         return std::nullopt;
-    return Loaded{std::move(loaded), pageW, pageH};
+    return loaded;
 }
 
 // Replaces `drawing` only if the whole stream parses.
@@ -138,7 +177,7 @@ inline bool read(std::istream& in, Drawing& drawing)
     std::optional<Loaded> loaded = parse(in);
     if (!loaded)
         return false;
-    drawing.setDocument(std::move(loaded->shapes), loaded->width, loaded->height);
+    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides));
     return true;
 }
 
@@ -204,7 +243,7 @@ inline bool load(Drawing& drawing, const std::string& path)
     std::optional<Loaded> loaded = loadFile(path);
     if (!loaded)
         return false;
-    drawing.setDocument(std::move(loaded->shapes), loaded->width, loaded->height);
+    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides));
     return true;
 }
 } // namespace litevector

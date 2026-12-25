@@ -2,7 +2,7 @@
 
 TEST_CASE("The tool table has one row per tool, in enum order, with distinct letters", "[tools]")
 {
-    REQUIRE(kToolCount == 9);
+    REQUIRE(kToolCount == 13);
     REQUIRE(kAllTools.size() == kToolCount);
     for (std::size_t i = 0; i < kToolCount; ++i)
     {
@@ -39,7 +39,7 @@ TEST_CASE("RectTool makes a closed four-corner shape, selected, in the current s
     REQUIRE(s.subpaths.front().anchors.size() == 4);
     REQUIRE(must(pathBounds(s.subpaths.front())) == Bounds{10, 20, 110, 70});
     REQUIRE(s.style == rig.style);
-    REQUIRE(rig.selection.ids() == std::vector<ShapeId>{s.id});
+    REQUIRE(rig.selection.ids() == std::vector<NodeId>{s.id});
     rig.drawing.undo();
     REQUIRE(rig.drawing.shapes().empty()); // one step
 }
@@ -105,14 +105,14 @@ TEST_CASE("PolygonTool and StarTool draw from the centre, upright with Shift", "
     StarTool star;
     dragWith(poly, rig, {100, 100}, {130, 100});
     const Path& p = rig.drawing.shapes()[0].subpaths.front();
-    REQUIRE(p.anchors.size() == static_cast<std::size_t>(PolygonTool::kSides));
+    REQUIRE(p.anchors.size() == static_cast<std::size_t>(ToolOptions{}.polygonSides));
     REQUIRE(near(p.anchors[0].pos.x, 130.0, 1e-3)); // the first corner is where the pointer went
     dragWith(star, rig, {100, 100}, {130, 100}, withMods(true));
     const Path& s = rig.drawing.shapes()[1].subpaths.front();
-    REQUIRE(s.anchors.size() == static_cast<std::size_t>(2 * StarTool::kPoints));
+    REQUIRE(s.anchors.size() == static_cast<std::size_t>(2 * ToolOptions{}.starPoints));
     REQUIRE(near(s.anchors[0].pos.x, 100.0, 1e-3)); // upright: the first tip points up
     REQUIRE(near(s.anchors[0].pos.y, 70.0, 1e-3));
-    REQUIRE(near(length(s.anchors[1].pos - Point{100, 100}), 30.0 * StarTool::kInnerRatio, 1e-3));
+    REQUIRE(near(length(s.anchors[1].pos - Point{100, 100}), 30.0 * ToolOptions{}.starInnerPercent / 100.0, 1e-3));
 }
 
 TEST_CASE("A shape tool shows a live preview that follows the pointer and goes away", "[tools][shape]")

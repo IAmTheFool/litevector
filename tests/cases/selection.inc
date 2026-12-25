@@ -11,9 +11,9 @@ TEST_CASE("Selection selects, toggles and clears shapes", "[selection]")
     s.toggle(3);
     REQUIRE_FALSE(s.has(3));
     s.toggle(7);
-    REQUIRE(s.ids() == std::vector<ShapeId>{5, 7});
+    REQUIRE(s.ids() == std::vector<NodeId>{5, 7});
     s.only(9);
-    REQUIRE(s.ids() == std::vector<ShapeId>{9});
+    REQUIRE(s.ids() == std::vector<NodeId>{9});
     s.set({1, 2, 2});
     REQUIRE(s.count() == 2);
     s.clear();
@@ -80,22 +80,22 @@ TEST_CASE("set and clear drop the anchors too", "[selection][anchors]")
 TEST_CASE("prune drops shapes that are gone and anchors that no longer exist", "[selection]")
 {
     Drawing d;
-    const ShapeId a = d.addShape(testRect(0, 0, 1, 1)), b = d.addShape(testRect(1, 1, 2, 2));
+    const NodeId a = d.addShape(testRect(0, 0, 1, 1)), b = d.addShape(testRect(1, 1, 2, 2));
     Selection s;
     s.set({a, b, 999});
     s.addAnchor({a, 0, 3});  // the last corner of a rectangle
     s.addAnchor({a, 0, 9});  // there is no such anchor
     s.addAnchor({77, 0, 0}); // there is no such shape
-    s.prune(d.page());
-    REQUIRE(s.ids() == std::vector<ShapeId>{a, b});
+    s.prune(d.document());
+    REQUIRE(s.ids() == std::vector<NodeId>{a, b});
     REQUIRE(s.anchors().size() == 1);
     REQUIRE(s.hasAnchor({a, 0, 3}));
 
     const unsigned r = s.revision();
-    s.prune(d.page()); // nothing more to drop
+    s.prune(d.document()); // nothing more to drop
     REQUIRE(s.revision() == r);
     d.removeShapes({b});
-    s.prune(d.page());
-    REQUIRE(s.ids() == std::vector<ShapeId>{a});
+    s.prune(d.document());
+    REQUIRE(s.ids() == std::vector<NodeId>{a});
     REQUIRE(s.revision() != r);
 }

@@ -4,8 +4,11 @@
 #include <set>
 #include <vector>
 #include "core/document/hit_test.hpp"
+#include "core/document/shape_transform.hpp"
 #include "core/geometry/shape_geometry.hpp"
 #include "core/ops/anchor_ops.hpp"
+#include "core/ops/selection_ops.hpp"
+#include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
 
 // Edits the anchors and handles of paths (the white arrow).
@@ -19,6 +22,10 @@
 //   drag a shape             moves the whole selected shape
 //   drag empty space         marquee: selects the anchors inside the box
 //
+// It works on shapes, not on groups: a press first replaces a selected group by its
+// shapes (selops::expandToShapes). Hidden and locked shapes cannot be picked, and
+// inside an isolation root nothing outside it can.
+//
 // Like the Select tool, a drag is one undo step through the edit session.
 class DirectSelectTool final : public Tool
 {
@@ -30,6 +37,7 @@ public:
         mode_ = Mode::None;
         const double tol = ctx.docDistance(kHitTolerance);
         const bool shift = info.mods.shift;
+        selops::expandToShapes(ctx.drawing, ctx.selection);
 
         if (const auto h = hitHandle(ctx.drawing, ctx.selection, p, tol))
         {
@@ -44,6 +52,7 @@ public:
             {
                 Shape s = *ctx.drawing.find(ref->shape);
                 s.subpaths[ref->subpath] = anchorops::toggleSmooth(s.subpaths[ref->subpath], ref->index);
+                s.live.reset(); // single anchors changed: no longer what it was drawn as
                 ctx.drawing.replaceShapes({s});
                 ctx.selection.onlyAnchor(*ref);
                 return;
@@ -57,10 +66,12 @@ public:
             else if (!ctx.selection.hasAnchor(*ref))
                 ctx.selection.onlyAnchor(*ref);
             mode_ = Mode::Anchors;
+            anchorStart_ = ctx.drawing.find(ref->shape)->subpaths[ref->subpath].anchors[ref->index].pos;
+            snap_.begin(ctx, anchorShapes(ctx));
             ctx.drawing.beginEdit(anchorShapes(ctx));
             return;
         }
-        if (const auto hit = hitShape(ctx.drawing, p, tol, ctx.hitMode()))
+        if (const auto hit = ctx.hit(p))
         {
             if (shift)
                 ctx.selection.toggle(*hit);
@@ -103,6 +114,8 @@ public:
         {
             if (info.mods.shift)
                 (std::fabs(d.x) > std::fabs(d.y)) ? d.y = 0.0 : d.x = 0.0;
+            else if (mode_ == Mode::Anchors)
+                d = snap_.point(anchorStart_ + d) - anchorStart_; // the pressed anchor lines up with things
             moveLive(ctx, d);
         }
     }
@@ -110,8 +123,12 @@ public:
     void pointerUp(ToolContext& ctx, Point, const PointerInfo&) override { end(ctx); }
     void cancel(ToolContext& ctx) override { end(ctx); }
 
-    void overlay(ToolOverlay& out) const override { out.marquee = marquee_; }
-    unsigned previewRevision() const override { return rev_; }
+    void overlay(ToolOverlay& out) const override
+    {
+        out.marquee = marquee_;
+        out.snapMarks = snap_.marks();
+    }
+    unsigned previewRevision() const override { return rev_ + snap_.revision(); }
 
 private:
     enum class Mode { None, Anchors, Shapes, Handle, Marquee };
@@ -129,9 +146,9 @@ private:
         return std::nullopt;
     }
 
-    static std::vector<ShapeId> anchorShapes(ToolContext& ctx)
+    static std::vector<NodeId> anchorShapes(ToolContext& ctx)
     {
-        std::set<ShapeId> ids;
+        std::set<NodeId> ids;
         for (const AnchorRef& a : ctx.selection.anchors())
             ids.insert(a.shape);
         return {ids.begin(), ids.end()};
@@ -139,20 +156,23 @@ private:
 
     void moveLive(ToolContext& ctx, Point d)
     {
-        std::map<ShapeId, std::map<std::size_t, std::set<std::size_t>>> byShape; // shape, path, anchors
+        std::map<NodeId, std::map<std::size_t, std::set<std::size_t>>> byShape; // shape, path, anchors
         if (mode_ == Mode::Anchors)
             for (const AnchorRef& a : ctx.selection.anchors())
                 byShape[a.shape][a.subpath].insert(a.index);
-        for (ShapeId id : ctx.selection.ids())
+        for (NodeId id : ctx.selection.ids())
             if (const Shape* before = ctx.drawing.editStart(id))
             {
                 Shape s = *before;
                 if (mode_ == Mode::Shapes)
-                    s.subpaths = transformed(before->subpaths, Affine::translation(d));
+                    transformShape(s, Affine::translation(d)); // s is a copy of *before
                 else
                     for (const auto& [sp, anchors] : byShape[id])
                         if (sp < s.subpaths.size())
+                        {
                             s.subpaths[sp] = anchorops::moveAnchors(before->subpaths[sp], anchors, d);
+                            s.live.reset();
+                        }
                 ctx.drawing.editShape(s);
             }
     }
@@ -182,14 +202,16 @@ private:
         for (const AnchorRef& a : initialAnchors_)
             ctx.selection.addAnchor(a);
         for (const Shape& s : ctx.drawing.shapes())
-            for (std::size_t sp = 0; sp < s.subpaths.size(); ++sp)
-                for (std::size_t i = 0; i < s.subpaths[sp].anchors.size(); ++i)
-                    if (marquee.contains(s.subpaths[sp].anchors[i].pos))
-                        ctx.selection.addAnchor(AnchorRef{s.id, sp, i});
+            if (ctx.pickable(s.id))
+                for (std::size_t sp = 0; sp < s.subpaths.size(); ++sp)
+                    for (std::size_t i = 0; i < s.subpaths[sp].anchors.size(); ++i)
+                        if (marquee.contains(s.subpaths[sp].anchors[i].pos))
+                            ctx.selection.addAnchor(AnchorRef{s.id, sp, i});
     }
 
     void end(ToolContext& ctx)
     {
+        snap_.end();
         ctx.drawing.commitEdit();
         if (marquee_)
         {
@@ -199,11 +221,13 @@ private:
         mode_ = Mode::None;
     }
 
+    SnapSession snap_;
+    Point anchorStart_; // where the pressed anchor was
     Mode mode_ = Mode::None;
     Point start_;
     bool moved_ = false;
     HandleHit handle_;
-    std::vector<ShapeId> initialShapes_;
+    std::vector<NodeId> initialShapes_;
     std::vector<AnchorRef> initialAnchors_;
     std::optional<Bounds> marquee_;
     unsigned rev_ = 0;

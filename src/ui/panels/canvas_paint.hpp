@@ -4,6 +4,8 @@
 #include "core/document/drawing.hpp"
 #include "core/viewport/viewport.hpp"
 #include "ui/color_convert.hpp"
+#include "ui/panels/aids_paint.hpp"
+#include "ui/panels/breadcrumb.hpp"
 #include "ui/panels/canvas_overlay.hpp"
 #include "ui/panels/page_geometry.hpp"
 #include "ui/panels/shape_paint.hpp"
@@ -68,6 +70,9 @@ struct CanvasExtras
     const ToolOverlay& toolOverlay;
     bool outlineMode;
     bool dropHover;
+    NodeId isolation = 0;           // the group being edited from inside, 0 for none
+    std::vector<Crumb>* crumbs = nullptr; // where paintBreadcrumb leaves the crumbs
+    const UiState* aids = nullptr;        // rulers, guides and grid settings
 };
 
 // Backdrop, page, shapes (bottom first, also outside the page: it is a pasteboard),
@@ -96,18 +101,33 @@ inline void paintCanvas(CanvasContext& ctx, const Viewport& vp, const Drawing& d
     ctx.setStrokeColor(Color{90, 90, 95});
     ctx.setLineWidth(1);
     ctx.strokeRect(ox, oy, pw, ph);
+    if (x.aids && x.aids->showGrid)
+        paintGrid(ctx, pg, x.aids->gridSpacing, toF(g.availW), toF(g.availH));
 
     ctx.save(); // shapes, in document units
     ctx.translate(ox, oy);
     ctx.scale(k, k);
-    for (const Shape& s : drawing.shapes())
-        drawShape(ctx, s, x.outlineMode, 1.0f / k);
+    const Document& doc = drawing.document();
+    for (const Shape* s : shownShapes(doc)) // what is outside the group being edited is faded
+        drawShape(ctx, *s, x.outlineMode, 1.0f / k, x.isolation == 0 || isBelow(doc, s->id, x.isolation) ? 1.0f : 0.3f);
     ctx.restore();
 
+    if (x.aids && x.aids->showGuides)
+        paintGuides(ctx, pg, doc, x.aids->guideDrag, toF(g.availW), toF(g.availH));
     paintOverlays(ctx, pg, drawing, x.selection, x.tool, x.toolOverlay, x.outlineMode);
     ctx.restore();
 
     drawScrollbars(ctx, vp, g);
+    if (x.crumbs)
+    {
+        std::vector<NodeId> trail;
+        for (const Node* n = findNode(doc, x.isolation); n && !isRoot(n->content); n = findNode(doc, n->parent))
+            trail.insert(trail.begin(), n->id);
+        const float inset = x.aids ? rulerInset(*x.aids) : 0.0f;
+        paintBreadcrumb(ctx, doc, trail, *x.crumbs, inset, inset);
+    }
+    if (x.aids && x.aids->showRulers)
+        paintRulers(ctx, pg, w, h);
     if (x.dropHover)
         drawDropOverlay(ctx);
 }

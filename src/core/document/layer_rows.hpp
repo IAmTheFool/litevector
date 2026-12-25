@@ -1,0 +1,62 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+#include "core/document/document.hpp"
+
+// The document as the lines of the Layers panel: the top of the stack first, a
+// layer or group followed by what is in it when it is open. Layers start open and
+// groups closed; `toggled` holds the ids the user has flipped.
+struct LayerRow
+{
+    NodeId id = 0;
+    int depth = 0; // 0 for a layer
+    bool container = false;
+    bool open = false;
+};
+
+inline std::vector<LayerRow> layerRows(const Document& doc, const std::set<NodeId>& toggled)
+{
+    std::vector<LayerRow> out;
+    auto visit = [&](auto&& self, NodeId id, int depth) -> void
+    {
+        const Node* n = findNode(doc, id);
+        if (!n)
+            return;
+        const bool container = !isShape(n->content);
+        const bool open = container && (isLayer(n->content) != toggled.contains(id));
+        out.push_back({id, depth, container, open});
+        if (open)
+            for (auto it = n->children.rbegin(); it != n->children.rend(); ++it)
+                self(self, *it, depth + 1);
+    };
+    if (const Node* root = findNode(doc, doc.root))
+        for (auto it = root->children.rbegin(); it != root->children.rend(); ++it)
+            visit(visit, *it, 0);
+    return out;
+}
+
+// What a row says: the node's name, or what it is.
+inline std::string layerRowLabel(const Node& n)
+{
+    if (!n.info.name.empty())
+        return n.info.name;
+    if (isLayer(n.content))
+        return "Layer";
+    if (isGroup(n.content))
+        return "Group";
+    const Shape* s = std::get_if<Shape>(&n.content);
+    return s && s->subpaths.size() > 1 ? "Compound path" : "Path";
+}
+
+// The rows [first, last) that show in a view `height` tall, scrolled by `scroll`.
+inline std::pair<std::size_t, std::size_t> visibleRows(double scroll, double rowHeight, double height, std::size_t count)
+{
+    const auto first = std::min(count, static_cast<std::size_t>(std::max(0.0, scroll) / rowHeight));
+    const auto last = std::min(count, static_cast<std::size_t>(std::ceil((std::max(0.0, scroll) + height) / rowHeight)));
+    return {first, std::max(first, last)};
+}

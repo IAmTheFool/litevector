@@ -36,9 +36,17 @@ struct Affine
     }
 
     // Turns by `radians` about `origin` (clockwise on screen, y grows downward).
+    // Whole quarter turns come out exact: cos(pi / 2) is 6e-17, not 0, and that noise
+    // in every coordinate made a rectangle turned by 90 degrees vanish from the canvas.
     static Affine rotation(Point origin, double radians)
     {
-        const double c = std::cos(radians), s = std::sin(radians);
+        const auto snap = [](double v)
+        {
+            if (std::fabs(v) < 1e-12)
+                return 0.0;
+            return std::fabs(std::fabs(v) - 1.0) < 1e-12 ? (v < 0 ? -1.0 : 1.0) : v;
+        };
+        const double c = snap(std::cos(radians)), s = snap(std::sin(radians));
         return {c, s, -s, c, origin.x - c * origin.x + s * origin.y, origin.y - s * origin.x - c * origin.y};
     }
 };

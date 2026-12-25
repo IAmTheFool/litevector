@@ -16,7 +16,7 @@ What is done and what comes next. Each phase ends with a working, tested app; a 
 | Phase | Goal | Status |
 |---|---|---|
 | 0 | Clean base: commit liteui, verify Windows, split large files, fix docs, fix two selection gaps | In progress |
-| 1 | Document model v2: layers, nested groups, compound paths, artboard list, file format 2 | Not started |
+| 1 | Document model (new tree): layers, nested groups, compound paths, artboard list, file format rewritten in place (no v2 until a first release) | In progress (1.1 to 1.3 and 1.5 done; 1.4 delivered, waiting for checks) |
 | 2 | Layers panel, show/hide and lock, isolation mode, compound path commands | Not started |
 | 3 | Precision: tool options, transform panel, rulers and guides, snapping, rotate/scale/reflect/shear | Not started |
 | 4 | Path editing: add/delete/convert anchors, join, scissors, pencil, simplify, offset | Not started |

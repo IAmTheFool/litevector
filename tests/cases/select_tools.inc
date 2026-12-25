@@ -5,7 +5,7 @@ namespace
 // A rig with one big square (0..100) and a far one (300..400), neither selected.
 struct SelectRig : ToolRig
 {
-    ShapeId a = 0, b = 0;
+    NodeId a = 0, b = 0;
     SelectTool select;
     DirectSelectTool direct;
     SelectRig()
@@ -13,7 +13,7 @@ struct SelectRig : ToolRig
         a = drawing.addShape(testRect(0, 0, 100, 100));
         b = drawing.addShape(testRect(300, 300, 400, 400));
     }
-    Point cornerOf(ShapeId id, std::size_t i) { return drawing.find(id)->subpaths.front().anchors[i].pos; }
+    Point cornerOf(NodeId id, std::size_t i) { return drawing.find(id)->subpaths.front().anchors[i].pos; }
 };
 } // namespace
 
@@ -21,9 +21,9 @@ TEST_CASE("Select: a click selects the shape under it and a click on nothing cle
 {
     SelectRig r;
     clickWith(r.select, r, {50, 50});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.a});
     clickWith(r.select, r, {350, 350});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.b});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.b});
     clickWith(r.select, r, {200, 200});
     REQUIRE(r.selection.empty());
 }
@@ -35,18 +35,20 @@ TEST_CASE("Select: Shift-click adds and removes; Shift-click on nothing keeps th
     clickWith(r.select, r, {350, 350}, withMods(true));
     REQUIRE(r.selection.count() == 2);
     clickWith(r.select, r, {50, 50}, withMods(true));
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.b});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.b});
     clickWith(r.select, r, {200, 200}, withMods(true));
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.b});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.b});
 }
 
-TEST_CASE("Select: a click on one member selects the whole group", "[select][group]")
+TEST_CASE("Select: a click on one member selects the whole group, as one thing", "[select][group]")
 {
     SelectRig r;
-    selops::group(r.drawing, selectionOf({r.a, r.b}));
+    Selection both = selectionOf({r.a, r.b});
+    const NodeId g = selops::group(r.drawing, both);
     r.selection.clear();
     clickWith(r.select, r, {50, 50});
-    REQUIRE(r.selection.count() == 2);
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{g});
+    REQUIRE(r.selection.shapeIds(r.drawing.document()) == std::vector<NodeId>{r.a, r.b});
 }
 
 TEST_CASE("Select: dragging a shape moves it as ONE undo step", "[select][move]")
@@ -100,7 +102,7 @@ TEST_CASE("Select: a plain click on one of several selected shapes narrows to it
     SelectRig r;
     r.selection.set({r.a, r.b});
     clickWith(r.select, r, {50, 50});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.a});
     r.selection.set({r.a, r.b});
     dragWith(r.select, r, {50, 50}, {70, 50}); // a drag keeps the selection
     REQUIRE(r.selection.count() == 2);
@@ -110,7 +112,7 @@ TEST_CASE("Select: a marquee selects what it touches; Shift adds to the selectio
 {
     SelectRig r;
     dragWith(r.select, r, {-20, -20}, {20, 20});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.a});
     dragWith(r.select, r, {350, 350}, {500, 500}, withMods(true));
     REQUIRE(r.selection.count() == 2);
     dragWith(r.select, r, {-20, -20}, {500, 500}); // everything
@@ -232,7 +234,7 @@ TEST_CASE("Direct: a click on a shape selects it alone, without any anchor", "[d
 {
     SelectRig r;
     clickWith(r.direct, r, {50, 50});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.a});
     REQUIRE(r.selection.anchors().empty());
     clickWith(r.direct, r, {200, 200});
     REQUIRE(r.selection.empty());
@@ -255,7 +257,7 @@ TEST_CASE("Direct: anchors of a shape that is not selected cannot be grabbed", "
 {
     SelectRig r;
     clickWith(r.direct, r, {400, 400}); // b's corner: hits b's fill/edge, selects b
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.b});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.b});
     REQUIRE(r.selection.anchors().empty());
 }
 
@@ -311,7 +313,7 @@ TEST_CASE("Direct: dragging a handle reshapes the curve and a smooth anchor keep
     ToolRig r;
     Shape e;
     e.subpaths = {shape::ellipsePath({0, 0, 100, 100})};
-    const ShapeId id = r.drawing.addShape(e);
+    const NodeId id = r.drawing.addShape(e);
     DirectSelectTool tool;
     r.selection.set({id});
     clickWith(tool, r, {100, 50}); // the right anchor
@@ -334,7 +336,7 @@ TEST_CASE("Direct: Alt while dragging a handle breaks it into a corner", "[direc
     ToolRig r;
     Shape e;
     e.subpaths = {shape::ellipsePath({0, 0, 100, 100})};
-    const ShapeId id = r.drawing.addShape(e);
+    const NodeId id = r.drawing.addShape(e);
     DirectSelectTool tool;
     r.selection.set({id});
     clickWith(tool, r, {100, 50});
@@ -364,7 +366,7 @@ TEST_CASE("Select in outline view: a click inside a filled shape selects nothing
     clickWith(r.select, r, {50, 50});
     REQUIRE(r.selection.empty());
     clickWith(r.select, r, {50, 0});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.a});
 }
 
 TEST_CASE("Select: a shape with no fill and no stroke can be clicked on its edge", "[select]")
@@ -373,11 +375,11 @@ TEST_CASE("Select: a shape with no fill and no stroke can be clicked on its edge
     Shape ghost = testRect(500, 0, 600, 100);
     ghost.style.fill.reset();
     ghost.style.stroke.reset();
-    const ShapeId g = r.drawing.addShape(ghost);
+    const NodeId g = r.drawing.addShape(ghost);
     clickWith(r.select, r, {550, 50});
     REQUIRE(r.selection.empty());
     clickWith(r.select, r, {500, 50});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{g});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{g});
 }
 
 TEST_CASE("Select in outline view: a marquee inside a filled shape selects nothing, one crossing its line does", "[select][marquee][outline]")
@@ -387,7 +389,7 @@ TEST_CASE("Select in outline view: a marquee inside a filled shape selects nothi
     dragWith(r.select, r, {40, 40}, {60, 60});
     REQUIRE(r.selection.empty());
     dragWith(r.select, r, {90, 40}, {110, 60});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.a});
 }
 
 TEST_CASE("Direct in outline view: a click inside a filled shape selects nothing, on its edge selects it", "[direct][outline]")
@@ -397,5 +399,5 @@ TEST_CASE("Direct in outline view: a click inside a filled shape selects nothing
     clickWith(r.direct, r, {50, 50});
     REQUIRE(r.selection.empty());
     clickWith(r.direct, r, {50, 0});
-    REQUIRE(r.selection.ids() == std::vector<ShapeId>{r.a});
+    REQUIRE(r.selection.ids() == std::vector<NodeId>{r.a});
 }

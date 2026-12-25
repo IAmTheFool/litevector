@@ -8,6 +8,7 @@
 #include "state/document_session.hpp"
 #include "state/overlays.hpp"
 #include "state/pending_action.hpp"
+#include "core/viewport/ruler.hpp"
 #include "state/tool_state.hpp"
 #include "state/ui_state.hpp"
 #include "core/viewport/viewport.hpp"
@@ -65,7 +66,13 @@ struct AppState : DocumentSession, ToolState, UiState
 
     // ---- tools ----
     // What a tool may touch, as it is right now.
-    ToolContext toolContext() { return ToolContext{drawing, selection, style, viewport.pxScale(), outlineMode}; }
+    ToolContext toolContext() { return ToolContext{drawing, selection, style, scope, viewport.pxScale(), outlineMode, options, snapSettings()}; }
+
+    // What the pointer snaps to: guides if shown, and the grid if shown (as drawn at this zoom).
+    SnapSettings snapSettings() const
+    {
+        return {snapEnabled, showGuides, showGrid ? ruler::gridSpacingFor(gridSpacing, viewport.pxScale()) : 0.0};
+    }
 
     // Chooses a tool. Whatever the old one had half done (the Pen's open path) is
     // finished first.
@@ -130,6 +137,7 @@ struct AppState : DocumentSession, ToolState, UiState
     void newDocument(int width, int height)
     {
         resetDocument(width, height);
+        resetLayersView(); // ids start again in a new document
         syncViewportToDrawing();
         notice.set("New " + std::to_string(drawing.width()) + " x " + std::to_string(drawing.height()) +
                    " document");
@@ -139,6 +147,7 @@ struct AppState : DocumentSession, ToolState, UiState
     {
         if (loadFrom(path))
         {
+            resetLayersView();
             syncViewportToDrawing();
             notice.set("Opened " + title);
             return true;
@@ -187,7 +196,7 @@ struct AppState : DocumentSession, ToolState, UiState
 private:
     void afterHistoryStep()
     {
-        selection.prune(drawing.page());
+        pruneToDocument();
         syncViewportToDrawing();
     }
 

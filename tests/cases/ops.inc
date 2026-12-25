@@ -9,7 +9,7 @@ Path threeCorners() // (0,0) (10,10) (20,0), open
         p.anchors.push_back(Anchor{q, {}, {}, false});
     return p;
 }
-Selection selectionOf(const std::vector<ShapeId>& ids)
+Selection selectionOf(const std::vector<NodeId>& ids)
 {
     Selection s;
     s.set(ids);
@@ -134,7 +134,7 @@ TEST_CASE("flip mirrors about the selection's centre and keeps its box", "[ops][
     Drawing d;
     Shape tri;
     tri.subpaths = {shape::linePath({0, 0}, {10, 4})};
-    const ShapeId id = d.addShape(tri);
+    const NodeId id = d.addShape(tri);
     REQUIRE(selops::flip(d, selectionOf({id}), true));
     REQUIRE(d.find(id)->subpaths.front().anchors[0].pos == Point{10, 0});
     REQUIRE(d.find(id)->subpaths.front().anchors[1].pos == Point{0, 4});
@@ -146,7 +146,7 @@ TEST_CASE("flip mirrors about the selection's centre and keeps its box", "[ops][
 TEST_CASE("rotate90 turns a wide box into a tall one about the same centre", "[ops][selection]")
 {
     Drawing d;
-    const ShapeId id = d.addShape(testRect(0, 0, 10, 4));
+    const NodeId id = d.addShape(testRect(0, 0, 10, 4));
     REQUIRE(selops::rotate90(d, selectionOf({id}), true));
     const Bounds b = must(pathBounds(d.find(id)->subpaths.front()));
     REQUIRE(near(b.width(), 4.0, 1e-3));
@@ -157,20 +157,31 @@ TEST_CASE("rotate90 turns a wide box into a tall one about the same centre", "[o
     REQUIRE(near(must(pathBounds(d.find(id)->subpaths.front())).width(), 10.0, 1e-3));
 }
 
-TEST_CASE("group needs two shapes, gives them one group id, and ungroup takes it away", "[ops][group]")
+TEST_CASE("group needs two things, puts them in one group and selects it; ungroup takes it away", "[ops][group]")
 {
     Drawing d;
     const auto ids = d.addShapes({testRect(0, 0, 1, 1), testRect(1, 1, 2, 2), testRect(2, 2, 3, 3)});
-    REQUIRE_FALSE(selops::group(d, selectionOf({ids[0]})));
-    REQUIRE(selops::group(d, selectionOf({ids[0], ids[1]})));
-    REQUIRE(d.find(ids[0])->group != 0);
-    REQUIRE(d.find(ids[0])->group == d.find(ids[1])->group);
-    REQUIRE(d.find(ids[2])->group == 0);
-    REQUIRE(selops::ungroup(d, selectionOf({ids[0], ids[1]})));
-    REQUIRE(d.find(ids[0])->group == 0);
-    REQUIRE_FALSE(selops::ungroup(d, selectionOf({ids[0]}))); // nothing grouped: no step
+    Selection one = selectionOf({ids[0]});
+    REQUIRE(selops::group(d, one) == 0);
+    Selection sel = selectionOf({ids[0], ids[1]});
+    const NodeId g = selops::group(d, sel);
+    REQUIRE(g != 0);
+    REQUIRE(sel.ids() == std::vector<NodeId>{g}); // the group is what is selected now
+    REQUIRE(inGroup(d, ids[0]));
+    REQUIRE(parentOf(d, ids[0]) == g);
+    REQUIRE(parentOf(d, ids[1]) == g);
+    REQUIRE_FALSE(inGroup(d, ids[2]));
+    REQUIRE(d.shapes().size() == 3);
+    REQUIRE(d.shapes()[0].id == ids[0]); // the drawing order is the same
+    REQUIRE(treeProblem(d) == "");
+    REQUIRE(selops::ungroup(d, sel));
+    REQUIRE(sel.ids() == std::vector<NodeId>{ids[0], ids[1]}); // what was in the group is selected
+    REQUIRE_FALSE(inGroup(d, ids[0]));
+    REQUIRE(treeProblem(d) == "");
+    REQUIRE_FALSE(selops::ungroup(d, sel)); // nothing grouped: no step
     d.undo();
-    REQUIRE(d.find(ids[0])->group != 0); // the ungroup was the last step
+    REQUIRE(inGroup(d, ids[0])); // the ungroup was the last step
+    REQUIRE(treeProblem(d) == "");
 }
 
 TEST_CASE("closePaths closes open paths only", "[ops]")
@@ -178,8 +189,8 @@ TEST_CASE("closePaths closes open paths only", "[ops]")
     Drawing d;
     Shape open;
     open.subpaths = {threeCorners()};
-    const ShapeId o = d.addShape(open);
-    const ShapeId c = d.addShape(testRect(0, 0, 1, 1));
+    const NodeId o = d.addShape(open);
+    const NodeId c = d.addShape(testRect(0, 0, 1, 1));
     REQUIRE(selops::closePaths(d, selectionOf({o, c})));
     REQUIRE(d.find(o)->subpaths.front().closed);
     REQUIRE_FALSE(selops::closePaths(d, selectionOf({o, c}))); // all closed now
@@ -190,10 +201,10 @@ TEST_CASE("deleteAnchors removes selected anchors and drops paths left with fewe
     Drawing d;
     Shape tri;
     tri.subpaths = {threeCorners()};
-    const ShapeId keep = d.addShape(tri);
+    const NodeId keep = d.addShape(tri);
     Shape seg;
     seg.subpaths = {shape::linePath({0, 0}, {5, 5})};
-    const ShapeId gone = d.addShape(seg);
+    const NodeId gone = d.addShape(seg);
     Selection sel;
     sel.addAnchor({keep, 0, 1});
     sel.addAnchor({gone, 0, 0});
@@ -202,8 +213,7 @@ TEST_CASE("deleteAnchors removes selected anchors and drops paths left with fewe
     REQUIRE(d.find(gone) == nullptr);
     REQUIRE(sel.anchors().empty());
     REQUIRE(sel.has(keep));
-    d.undo();
-    d.undo();
+    d.undo(); // trimming one shape and removing another is one step
     REQUIRE(d.find(keep)->subpaths.front().anchors.size() == 3);
     REQUIRE(d.find(gone) != nullptr);
 }
@@ -220,13 +230,13 @@ TEST_CASE("copy and paste make new shapes, offset, selected, in one step", "[ops
 {
     Drawing d;
     Selection sel;
-    const ShapeId id = d.addShape(testRect(0, 0, 10, 10));
+    const NodeId id = d.addShape(testRect(0, 0, 10, 10));
     sel.only(id);
     const Clipboard clip = clipops::copy(d, sel);
-    REQUIRE(clip.shapes.size() == 1);
-    REQUIRE(clipops::paste(d, sel, clip.shapes, {12, 12}));
+    REQUIRE(clip.items.size() == 1);
+    REQUIRE(clipops::paste(d, sel, clip.items, {12, 12}));
     REQUIRE(d.shapes().size() == 2);
-    REQUIRE(sel.ids() == std::vector<ShapeId>{d.shapes()[1].id}); // the copy is selected
+    REQUIRE(sel.ids() == std::vector<NodeId>{d.shapes()[1].id}); // the copy is selected
     REQUIRE(d.shapes()[1].id != id);
     REQUIRE(d.shapes()[1].subpaths.front().anchors[0].pos == Point{12, 12});
     REQUIRE(d.shapes()[0].subpaths.front().anchors[0].pos == Point{0, 0});
@@ -238,18 +248,21 @@ TEST_CASE("copy and paste make new shapes, offset, selected, in one step", "[ops
 TEST_CASE("paste keeps a group together but apart from the original's", "[ops][clipboard]")
 {
     Drawing d;
-    Shape a = testRect(0, 0, 1, 1), b = testRect(2, 2, 3, 3);
-    a.group = b.group = 7;
-    d.addShapes({a, b});
+    const auto ids = d.addShapes({testRect(0, 0, 1, 1), testRect(2, 2, 3, 3)});
+    REQUIRE(d.group(ids));
     Selection sel;
     selops::selectAll(d, sel);
     REQUIRE(clipops::duplicate(d, sel, {10, 10}));
     REQUIRE(d.shapes().size() == 4);
-    const auto g1 = d.shapes()[0].group, g2 = d.shapes()[2].group;
-    REQUIRE(g1 == d.shapes()[1].group);
-    REQUIRE(g2 == d.shapes()[3].group);
+    const NodeId g1 = parentOf(d, d.shapes()[0].id), g2 = parentOf(d, d.shapes()[2].id);
+    REQUIRE(g1 == parentOf(d, d.shapes()[1].id));
+    REQUIRE(g2 == parentOf(d, d.shapes()[3].id));
     REQUIRE(g2 != g1);
-    REQUIRE(g2 != 0);
+    REQUIRE(inGroup(d, d.shapes()[2].id));
+    REQUIRE(treeProblem(d) == "");
+    d.undo(); // the whole paste is one step: the copy and its group go
+    REQUIRE(d.shapes().size() == 2);
+    REQUIRE(treeProblem(d) == "");
 }
 
 TEST_CASE("align lines several shapes up on the selection's box", "[ops][align]")
@@ -270,7 +283,7 @@ TEST_CASE("align with one shape lines it up with the page", "[ops][align]")
 {
     Drawing d;
     d.reset(200, 100);
-    const ShapeId id = d.addShape(testRect(50, 10, 70, 30));
+    const NodeId id = d.addShape(testRect(50, 10, 70, 30));
     REQUIRE(alignops::align(d, selectionOf({id}), Alignment::Right));
     REQUIRE(must(pathBounds(d.find(id)->subpaths.front())).x1 == 200.0);
     REQUIRE(alignops::align(d, selectionOf({id}), Alignment::VCenter));

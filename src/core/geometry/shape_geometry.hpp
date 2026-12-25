@@ -54,6 +54,26 @@ inline Path rectPath(const Bounds& b)
     return p;
 }
 
+// A rectangle with rounded corners of this radius (at most half the shorter side).
+// Eight anchors, clockwise from the top edge's left end, each corner a cubic arc;
+// a radius of 0 or less gives rectPath. Closed.
+inline Path roundedRectPath(const Bounds& b, double radius)
+{
+    const double r = std::min(radius, std::min(b.width(), b.height()) / 2);
+    if (r <= 0)
+        return rectPath(b);
+    const double h = bezier::kCircleHandle * r;
+    Path p;
+    p.closed = true;
+    p.anchors = {
+        Anchor{{b.x0 + r, b.y0}, {-h, 0}, {0, 0}, false}, Anchor{{b.x1 - r, b.y0}, {0, 0}, {h, 0}, false},
+        Anchor{{b.x1, b.y0 + r}, {0, -h}, {0, 0}, false}, Anchor{{b.x1, b.y1 - r}, {0, 0}, {0, h}, false},
+        Anchor{{b.x1 - r, b.y1}, {h, 0}, {0, 0}, false},  Anchor{{b.x0 + r, b.y1}, {0, 0}, {-h, 0}, false},
+        Anchor{{b.x0, b.y1 - r}, {0, h}, {0, 0}, false},  Anchor{{b.x0, b.y0 + r}, {0, 0}, {0, -h}, false},
+    };
+    return p;
+}
+
 // Four smooth anchors (right, bottom, left, top: clockwise on screen) whose
 // handles make the cubic arcs that fit the ellipse inscribed in the box. Closed.
 inline Path ellipsePath(const Bounds& b)

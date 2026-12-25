@@ -17,14 +17,13 @@ Drawing richDrawing()
     line.style.strokeWidth = 12.5f;
     line.style.cap = StrokeCap::Square;
     line.style.join = StrokeJoin::Round;
-    line.group = 4;
     Shape pen;
     pen.subpaths.emplace_back();
     pen.subpaths.front().anchors.push_back(Anchor{{0, 0}, {-3, 1}, {3, -1}, true});
     pen.subpaths.front().anchors.push_back(Anchor{{9, 9}, {}, {2, 2}, false});
     pen.subpaths.front().anchors.push_back(Anchor{{-5, 8}, {1, 1}, {}, false});
-    pen.group = 4;
     d.setDocument({ell, line, pen}, 640, 480);
+    d.group({d.shapes()[1].id, d.shapes()[2].id}); // the line and the pen are one group
     return d;
 }
 
@@ -39,6 +38,19 @@ std::optional<litevector::Loaded> parsed(const std::string& text)
 {
     std::istringstream in(text);
     return litevector::parse(in);
+}
+
+// A file with one 10 by 10 artboard (no name) and one layer (no name) that says it
+// holds `children` nodes, followed by `nodes`.
+std::string fileWith(const std::string& nodes, int children = 1)
+{
+    return "LITEVECTOR1\n1\n0 0 10 10 0 \n1\nL 1 0 0  " + std::to_string(children) + "\n" + nodes;
+}
+// A shape node (no name) with this header (fill rule, fill, stroke, width, cap, join,
+// opacity, path count), then this path line and these anchors.
+std::string shapeNode(const std::string& header, const std::string& pathLine = "0 2")
+{
+    return "S 1 0 0  " + header + " 0\n" + pathLine + "\n0 0 0 0 0 0 0\n0 0 0 0 0 0 0\n";
 }
 } // namespace
 
@@ -55,9 +67,11 @@ TEST_CASE("litevector writes the exact documented bytes", "[io][litevector]")
     d.setDocument({s}, 640, 480);
     REQUIRE(written(d) ==
             "LITEVECTOR1\n"
-            "640 480\n"
             "1\n"
-            "0 0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1\n"
+            "0 0 640 480 10 Artboard 1\n"
+            "1\n"
+            "L 1 0 7 Layer 1 1\n"
+            "S 1 0 0  0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1 0\n"
             "1 4\n"
             "0 0 0 0 0 0 0\n"
             "10 0 0 0 0 0 0\n"
@@ -65,19 +79,53 @@ TEST_CASE("litevector writes the exact documented bytes", "[io][litevector]")
             "0 5 0 0 0 0 0\n");
 }
 
+TEST_CASE("litevector writes a group as a node with its children", "[io][litevector][group]")
+{
+    Drawing d;
+    const auto ids = d.addShapes({testRect(0, 0, 1, 1), testRect(1, 1, 2, 2), testRect(2, 2, 3, 3)});
+    d.group({ids[0], ids[1]});
+    const std::string text = written(d);
+    // the layer holds the group and the shape; the group holds two shapes
+    REQUIRE(text.find("L 1 0 7 Layer 1 2\nG 1 0 0  2\nS ") != std::string::npos);
+}
+
 TEST_CASE("litevector round trips every field exactly", "[io][litevector]")
 {
     const Drawing a = richDrawing();
+    REQUIRE(treeProblem(a) == "");
     const auto loaded = parsed(written(a));
     REQUIRE(loaded.has_value());
-    REQUIRE(must(loaded).width == 640);
-    REQUIRE(must(loaded).height == 480);
-    REQUIRE(sameShapes(must(loaded).shapes, a.shapes()));
+    REQUIRE(must(loaded).width() == 640);
+    REQUIRE(must(loaded).height() == 480);
+    REQUIRE(sameShapes(must(loaded).shapes(), a.shapes()));
     Drawing b;
     REQUIRE(b.shapes().empty());
     std::istringstream in(written(a));
     REQUIRE(litevector::read(in, b));
+    REQUIRE(treeProblem(b) == "");
     REQUIRE(written(b) == written(a)); // the same bytes again
+    REQUIRE(inGroup(b, b.shapes()[1].id)); // and the group is still a group
+    REQUIRE_FALSE(inGroup(b, b.shapes()[0].id));
+}
+
+TEST_CASE("litevector keeps names, visibility and locking of layers and groups", "[io][litevector][group]")
+{
+    std::vector<Subtree> layers;
+    Subtree layer{0, NodeInfo{"Background art", false, true}, Layer{}, {}};
+    Subtree grp{0, NodeInfo{"two  words\xC3\xA9", true, false}, Group{}, {}};
+    grp.children.push_back(Subtree{0, NodeInfo{"a shape", true, true}, testRect(0, 0, 1, 1), {}});
+    layer.children.push_back(grp);
+    layers.push_back(layer);
+    layers.push_back(Subtree{0, NodeInfo{""}, Layer{}, {}}); // an empty layer
+    Drawing d;
+    d.setDocument(layers, {Artboard{"Page A", 5, -7, 300, 200}});
+    const auto loaded = must(parsed(written(d)));
+    REQUIRE(loaded.layers.size() == 2);
+    REQUIRE(loaded.layers[0].info == NodeInfo{"Background art", false, true});
+    REQUIRE(loaded.layers[0].children[0].info.name == "two  words\xC3\xA9");
+    REQUIRE(loaded.layers[0].children[0].children[0].info == NodeInfo{"a shape", true, true});
+    REQUIRE(loaded.layers[1].children.empty());
+    REQUIRE(loaded.artboards == std::vector<Artboard>{Artboard{"Page A", 5, -7, 300, 200}});
 }
 
 TEST_CASE("litevector round trips an empty drawing", "[io][litevector]")
@@ -86,8 +134,9 @@ TEST_CASE("litevector round trips an empty drawing", "[io][litevector]")
     a.reset(33, 77);
     const auto loaded = parsed(written(a));
     REQUIRE(loaded.has_value());
-    REQUIRE(must(loaded).shapes.empty());
-    REQUIRE(must(loaded).width == 33);
+    REQUIRE(must(loaded).shapes().empty());
+    REQUIRE(must(loaded).width() == 33);
+    REQUIRE(must(loaded).layers.size() == 1);
 }
 
 TEST_CASE("A snapshot writes the same bytes as the drawing", "[io][litevector]")
@@ -102,13 +151,16 @@ TEST_CASE("litevector accepts trailing whitespace and any whitespace between num
 {
     std::string text = written(richDrawing());
     REQUIRE(parsed(text + "\n\n  \t").has_value());
+    // Names are raw bytes, so keep their spaces; every other space becomes a newline.
+    for (const auto& [from, to] : {std::pair<std::string, std::string>{"Layer 1", "Layer_1"}, {"Artboard 1", "Artboard_1"}})
+        text.replace(text.find(from), from.size(), to);
     std::replace(text.begin(), text.end(), ' ', '\n');
     REQUIRE(parsed(text).has_value());
 }
 
 TEST_CASE("litevector refuses what is not a version it knows", "[io][litevector]")
 {
-    const std::string body = "\n10 10\n0\n";
+    const std::string body = "\n1\n0 0 10 10 0 \n1\nL 1 0 0  0\n";
     for (const char* magic : {"LITEVECTOR0", "LITEVECTOR2", "LITEVECTOR01", "LITEVECTOR", "LITEVECTOR-1", "LITEVECTOR1x",
                               "LITEPAINT3", "litevector1", ""})
         REQUIRE_FALSE(parsed(std::string(magic) + body).has_value());
@@ -118,34 +170,64 @@ TEST_CASE("litevector refuses what is not a version it knows", "[io][litevector]
 TEST_CASE("litevector refuses page sizes out of range", "[io][litevector]")
 {
     for (const char* size : {"0 10", "10 0", "8193 10", "10 8193", "-5 10", "1.5 10", "x 10"})
-        REQUIRE_FALSE(parsed(std::string("LITEVECTOR1\n") + size + "\n0\n").has_value());
-    REQUIRE(parsed("LITEVECTOR1\n8192 1\n0\n").has_value());
+        REQUIRE_FALSE(parsed(std::string("LITEVECTOR1\n1\n0 0 ") + size + " 0 \n1\nL 1 0 0  0\n").has_value());
+    REQUIRE(parsed("LITEVECTOR1\n1\n0 0 8192 1 0 \n1\nL 1 0 0  0\n").has_value());
 }
 
 TEST_CASE("litevector refuses values this version does not know", "[io][litevector]")
 {
-    const std::string anchor = "0 0 0 0 0 0 0\n0 0 0 0 0 0 0\n";
-    // header: group, fill rule, fill, stroke, width, cap, join, opacity, path count; then the path line
+    // header: fill rule, fill, stroke, width, cap, join, opacity, path count; then the path line
     auto file = [&](const std::string& header, const std::string& pathLine = "0 2")
-    { return "LITEVECTOR1\n10 10\n1\n" + header + "\n" + pathLine + "\n" + anchor; };
-    REQUIRE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());
-    REQUIRE(parsed(file("0 1 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());       // even-odd
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1", "2 2")).has_value()); // closed flag 2
-    REQUIRE_FALSE(parsed(file("0 2 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());  // fill rule 2
-    REQUIRE_FALSE(parsed(file("0 0 2 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());  // fill flag 2
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 3 0 1 1")).has_value());  // cap 3
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 2 0 3 1 1")).has_value());  // join 3
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 -2 0 0 1 1")).has_value()); // negative width
-    REQUIRE_FALSE(parsed(file("-1 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value()); // negative group
-    REQUIRE_FALSE(parsed(file("0 0 1 0 0 0 255 1 0 0 0 255 nan 0 0 1 1")).has_value());
+    { return fileWith(shapeNode(header, pathLine)); };
+    REQUIRE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());
+    REQUIRE(parsed(file("1 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());                  // even-odd
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1", "2 2")).has_value());     // closed flag 2
+    REQUIRE_FALSE(parsed(file("2 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());            // fill rule 2
+    REQUIRE_FALSE(parsed(file("0 2 0 0 0 255 1 0 0 0 255 2 0 0 1 1")).has_value());            // fill flag 2
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 3 0 1 1")).has_value());            // cap 3
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 3 1 1")).has_value());            // join 3
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 -2 0 0 1 1")).has_value());           // negative width
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 nan 0 0 1 1")).has_value());
+}
+
+TEST_CASE("litevector refuses a tree that breaks the rules", "[io][litevector][group]")
+{
+    const std::string shape = shapeNode("0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1");
+    REQUIRE(parsed(fileWith(shape)).has_value());
+    REQUIRE(parsed(fileWith("G 1 0 0  1\n" + shape)).has_value());
+    REQUIRE_FALSE(parsed(fileWith("G 1 0 0  0\n")).has_value());            // an empty group
+    REQUIRE_FALSE(parsed(fileWith("L 1 0 0  0\n")).has_value());            // a layer in a layer
+    REQUIRE_FALSE(parsed(fileWith("Q 1 0 0  0\n")).has_value());            // a kind that does not exist
+    REQUIRE_FALSE(parsed(fileWith("G 2 0 0  1\n" + shape)).has_value());    // visible must be 0 or 1
+    REQUIRE_FALSE(parsed(fileWith("G 1 0 300  1\n" + shape)).has_value());  // a name over the limit
+    REQUIRE_FALSE(parsed(fileWith("G 1 0 2 a\x01  1\n" + shape)).has_value()); // a control character in a name
+    REQUIRE_FALSE(parsed("LITEVECTOR1\n1\n0 0 10 10 0 \n0\n").has_value());  // no layer
+    REQUIRE_FALSE(parsed("LITEVECTOR1\n0\n1\nL 1 0 0  0\n").has_value());    // no artboard
+    // a shape cannot hold anything: the next node is not read as its child
+    REQUIRE_FALSE(parsed(fileWith(shape + shape, 1)).has_value());
+}
+
+TEST_CASE("litevector refuses a tree nested deeper than kMaxDepth", "[io][litevector][group]")
+{
+    auto nested = [](int groups)
+    {
+        std::string nodes;
+        for (int i = 0; i < groups; ++i)
+            nodes += "G 1 0 0  1\n";
+        return fileWith(nodes + shapeNode("0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1"));
+    };
+    // layer 1, groups 2..n+1, the shape n+2
+    REQUIRE(parsed(nested(kMaxDepth - 2)).has_value());
+    REQUIRE_FALSE(parsed(nested(kMaxDepth - 1)).has_value());
+    REQUIRE_FALSE(parsed(nested(100000)).has_value()); // and no stack overflow reading it
 }
 
 TEST_CASE("litevector clamps colors and opacity instead of refusing", "[io][litevector]")
 {
-    const auto l = parsed("LITEVECTOR1\n10 10\n1\n0 0 1 999 -5 300 255 0 0 0 0 255 2 0 0 7 1\n0 0\n");
+    const auto l = parsed(fileWith("S 1 0 0  0 1 999 -5 300 255 0 0 0 0 255 2 0 0 7 1 0\n0 0\n"));
     REQUIRE(l.has_value());
-    REQUIRE(must(l).shapes[0].style.fill == Rgba8{255, 0, 255, 255});
-    REQUIRE(must(l).shapes[0].style.opacity == 1.0f);
+    REQUIRE(must(l).shapes()[0].style.fill == Rgba8{255, 0, 255, 255});
+    REQUIRE(must(l).shapes()[0].style.opacity == 1.0f);
 }
 
 TEST_CASE("litevector refuses every truncated file", "[io][litevector]")
@@ -159,18 +241,22 @@ TEST_CASE("litevector refuses a file whose counts do not match its content", "[i
 {
     const std::string two = written(richDrawing());
     REQUIRE_FALSE(parsed(two + "0 0 0 0 0 0 0\n").has_value()); // data past the last anchor
+    const std::string layerLine = "L 1 0 7 Layer 1 ";
+    const std::size_t count = two.find(layerLine) + layerLine.size(); // the layer holds two nodes
     std::string fewer = two;
-    fewer.replace(fewer.find("\n3\n") + 1, 1, "2"); // says two shapes, holds three
-    REQUIRE_FALSE(parsed(fewer).has_value());
+    fewer[count] = '1';
+    REQUIRE_FALSE(parsed(fewer).has_value()); // says one, holds two
     std::string more = two;
-    more.replace(more.find("\n3\n") + 1, 1, "4"); // says four, holds three
-    REQUIRE_FALSE(parsed(more).has_value());
+    more[count] = '3';
+    REQUIRE_FALSE(parsed(more).has_value()); // says three, holds two
 }
 
 TEST_CASE("litevector does not trust huge counts", "[io][litevector]")
 {
-    REQUIRE_FALSE(parsed("LITEVECTOR1\n10 10\n99999999999\n").has_value());
-    REQUIRE_FALSE(parsed("LITEVECTOR1\n10 10\n4000000000\n0 0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 4000000000\n").has_value());
+    REQUIRE_FALSE(parsed("LITEVECTOR1\n1\n0 0 10 10 0 \n99999999999\n").has_value());
+    REQUIRE_FALSE(parsed("LITEVECTOR1\n99999999999\n").has_value());
+    REQUIRE_FALSE(parsed(fileWith("G 1 0 0  4000000000\n")).has_value());
+    REQUIRE_FALSE(parsed(fileWith("S 1 0 0  0 1 0 0 0 255 1 0 0 0 255 2 0 0 1 1 0\n0 4000000000\n")).has_value());
 }
 
 TEST_CASE("litevector save then load, and a failed save leaves the old file alone", "[io][litevector][file]")
@@ -195,7 +281,7 @@ TEST_CASE("litevector load of a damaged file changes nothing", "[io][litevector]
     const std::string path = (std::filesystem::temp_directory_path() / "vector_test_damaged.litevector").string();
     {
         std::ofstream out(path);
-        out << "LITEVECTOR1\n10 10\n2\n";
+        out << "LITEVECTOR1\n1\n0 0 10 10 0 \n2\n";
     }
     Drawing d = richDrawing();
     REQUIRE_FALSE(litevector::load(d, path));
@@ -211,16 +297,18 @@ TEST_CASE("litevector keeps coordinates a float cannot hold", "[io][litevector]"
     Drawing d;
     d.setDocument({testRect(x, 1.0 / 3.0, x + 1e-7, 2)}, 640, 480);
     const auto loaded = must(parsed(written(d)));
-    REQUIRE(loaded.shapes[0].subpaths.front() == d.shapes()[0].subpaths.front()); // exact, not near
+    REQUIRE(loaded.shapes()[0].subpaths.front() == d.shapes()[0].subpaths.front()); // exact, not near
 }
 
-TEST_CASE("litevector rewrites a float-era file byte for byte", "[io][litevector]")
+TEST_CASE("litevector rewrites a file byte for byte", "[io][litevector]")
 {
-    // Numbers as the float build wrote them must not grow extra digits.
+    // Numbers as they were written must not grow extra digits.
     const std::string old = "LITEVECTOR1\n"
-                            "640 480\n"
                             "1\n"
-                            "0 0 0 0 0 0 255 1 20 20 20 255 12.5 0 0 0.35 1\n"
+                            "0 0 640 480 10 Artboard 1\n"
+                            "1\n"
+                            "L 1 0 7 Layer 1 1\n"
+                            "S 1 0 0  0 0 0 0 0 255 1 20 20 20 255 12.5 0 0 0.35 1 0\n"
                             "0 2\n"
                             "0.1 -7 0 0 0 0 0\n"
                             "1e+06 3.3333333 0 0 0 0 0\n";

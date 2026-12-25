@@ -2,6 +2,7 @@
 #include <optional>
 #include "core/geometry/shape_geometry.hpp"
 #include "core/style/style_defaults.hpp"
+#include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
 
 // Draws a path one anchor at a time (the pen).
@@ -20,14 +21,21 @@ class PenTool final : public Tool
 public:
     void pointerDown(ToolContext& ctx, Point p, const PointerInfo&) override
     {
+        if (path_.anchors.empty() && ctx.insertParent() == 0)
+            return; // a hidden or locked place takes no new shapes
         if (path_.anchors.empty())
+        {
             previewStyle_ = previewStyleFor(ctx.style);
+            snap_.begin(ctx); // gathered once, for the whole path
+        }
         if (path_.anchors.size() >= 2 && distance(p, path_.anchors[0].pos) <= ctx.docDistance(kHitTolerance))
         {
             path_.closed = true;
             finish(ctx);
             return;
         }
+        p = snap_.point(p);
+        snap_.addPoint(p); // the next anchors line up with this one
         path_.anchors.push_back(Anchor{p, {}, {}, false});
         down_ = p;
         dragging_ = true;
@@ -65,7 +73,7 @@ public:
     {
         if (path_.anchors.empty())
             return;
-        hover_ = p;
+        hover_ = snap_.point(p);
         ++rev_;
     }
 
@@ -77,10 +85,12 @@ public:
             Shape s;
             s.subpaths = {path_};
             s.style = ctx.style;
-            ctx.selection.only(ctx.drawing.addShape(std::move(s)));
+            if (const NodeId parent = ctx.insertParent(); parent != 0) // 0: hidden or locked place
+                ctx.selection.only(ctx.drawing.addShape(std::move(s), parent));
         }
         path_ = Path{};
         dragging_ = false;
+        snap_.end();
         ++rev_;
     }
 
@@ -97,13 +107,14 @@ public:
         out.shape = std::move(s);
         for (const Anchor& a : path_.anchors)
             out.anchors.push_back(a.pos);
+        out.snapMarks = snap_.marks();
         const Anchor& last = path_.anchors.back();
         if (!isZero(last.out))
             out.handles.emplace_back(last.pos, last.pos + last.out);
         if (!isZero(last.in))
             out.handles.emplace_back(last.pos, last.pos + last.in);
     }
-    unsigned previewRevision() const override { return rev_; }
+    unsigned previewRevision() const override { return rev_ + snap_.revision(); }
 
     // The path so far (for tests and the status line).
     const Path& path() const { return path_; }
@@ -120,6 +131,7 @@ private:
         return s;
     }
 
+    SnapSession snap_;
     Path path_;
     bool dragging_ = false;
     Point down_, hover_;

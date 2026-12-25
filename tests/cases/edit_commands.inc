@@ -5,7 +5,7 @@ namespace
 struct EditRig
 {
     AppState s;
-    std::vector<ShapeId> ids;
+    std::vector<NodeId> ids;
     EditRig() { ids = s.drawing.addShapes({testRect(0, 0, 10, 10), testRect(40, 40, 60, 60), testRect(100, 0, 110, 10)}); }
 };
 } // namespace
@@ -59,10 +59,10 @@ TEST_CASE("Cut removes and keeps; copy with nothing selected keeps the old clipb
     r.s.selection.only(r.ids[2]);
     editcmd::cut(r.s);
     REQUIRE(r.s.drawing.shapes().size() == 2);
-    REQUIRE(r.s.clipboard.shapes.size() == 1);
+    REQUIRE(r.s.clipboard.items.size() == 1);
     r.s.selection.clear();
     editcmd::copy(r.s);
-    REQUIRE(r.s.clipboard.shapes.size() == 1);
+    REQUIRE(r.s.clipboard.items.size() == 1);
     editcmd::pasteInPlace(r.s);
     REQUIRE(r.s.drawing.shapes().size() == 3);
 }
@@ -99,9 +99,11 @@ TEST_CASE("Group needs two shapes; the menu predicate says so", "[edit][group]")
     r.s.selection.set({r.ids[0], r.ids[1]});
     REQUIRE(editcmd::canGroup(r.s));
     editcmd::group(r.s);
-    REQUIRE(r.s.drawing.find(r.ids[0])->group == r.s.drawing.find(r.ids[1])->group);
+    REQUIRE(inGroup(r.s.drawing, r.ids[0]));
+    REQUIRE(parentOf(r.s.drawing, r.ids[0]) == parentOf(r.s.drawing, r.ids[1]));
     editcmd::ungroup(r.s);
-    REQUIRE(r.s.drawing.find(r.ids[0])->group == 0);
+    REQUIRE_FALSE(inGroup(r.s.drawing, r.ids[0]));
+    REQUIRE(treeProblem(r.s.drawing) == "");
 }
 
 TEST_CASE("Arrange, align, flip, rotate and close through the commands", "[edit]")
@@ -127,7 +129,7 @@ TEST_CASE("Every command is undone through AppState and the selection stays vali
     EditRig r;
     r.s.selection.only(r.ids[0]);
     editcmd::duplicate(r.s);
-    const ShapeId copy = r.s.selection.ids()[0];
+    const NodeId copy = r.s.selection.ids()[0];
     r.s.undo();
     REQUIRE(r.s.drawing.find(copy) == nullptr);
     REQUIRE(r.s.selection.empty()); // the copy it held is gone

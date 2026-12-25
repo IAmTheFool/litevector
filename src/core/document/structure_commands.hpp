@@ -1,0 +1,128 @@
+#pragma once
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <utility>
+#include <vector>
+#include "core/document/commands.hpp"
+
+// The commands that change the shape of the tree without making or deleting nodes.
+
+// Moves nodes to another place, one after the other: each is taken out of where it
+// is and put under `toParent` at `toIndex` among that parent's children as they are
+// then. Where each came from is noted when the command is applied, so reverting
+// can play the moves backwards.
+class MoveNodesCommand final : public Command
+{
+public:
+    struct Move
+    {
+        NodeId id;
+        NodeId toParent;
+        std::size_t toIndex;
+    };
+    explicit MoveNodesCommand(std::vector<Move> moves) : moves_(std::move(moves)) {}
+    void apply(Document& doc) override
+    {
+        from_.clear();
+        for (const Move& m : moves_)
+        {
+            const Node* n = findNode(doc, m.id);
+            from_.push_back(From{n ? n->parent : 0, indexInParent(doc, m.id)});
+            moveNode(doc, m.id, m.toParent, m.toIndex);
+        }
+    }
+    void revert(Document& doc) override
+    {
+        for (std::size_t i = moves_.size(); i-- > 0;)
+            if (i < from_.size())
+                moveNode(doc, moves_[i].id, from_[i].parent, from_[i].index);
+        from_.clear();
+    }
+
+private:
+    struct From
+    {
+        NodeId parent;
+        std::size_t index;
+    };
+    std::vector<Move> moves_;
+    std::vector<From> from_;
+};
+
+// Changes the order of one parent's children. Holds the whole order before and
+// after, by id; both are orders of the same children.
+class ReorderChildrenCommand final : public Command
+{
+public:
+    ReorderChildrenCommand(NodeId parent, std::vector<NodeId> before, std::vector<NodeId> after)
+        : parent_(parent), before_(std::move(before)), after_(std::move(after))
+    {
+    }
+    void apply(Document& doc) override { set(doc, after_); }
+    void revert(Document& doc) override { set(doc, before_); }
+
+private:
+    void set(Document& doc, const std::vector<NodeId>& order)
+    {
+        if (Node* p = findNode(doc, parent_))
+            p->children = order;
+    }
+    NodeId parent_;
+    std::vector<NodeId> before_, after_;
+};
+
+// Changes a node's name, visibility or lock (its NodeInfo) to `after`.
+class SetNodeInfoCommand final : public Command
+{
+public:
+    SetNodeInfoCommand(NodeId id, NodeInfo before, NodeInfo after)
+        : id_(id), before_(std::move(before)), after_(std::move(after))
+    {
+    }
+    void apply(Document& doc) override { set(doc, after_); }
+    void revert(Document& doc) override { set(doc, before_); }
+
+private:
+    void set(Document& doc, const NodeInfo& info)
+    {
+        if (Node* n = findNode(doc, id_))
+            n->info = info;
+    }
+    NodeId id_;
+    NodeInfo before_, after_;
+};
+
+// Replaces the document's guides.
+class SetGuidesCommand final : public Command
+{
+public:
+    SetGuidesCommand(std::vector<Guide> before, std::vector<Guide> after) : before_(std::move(before)), after_(std::move(after)) {}
+    void apply(Document& doc) override { doc.guides = after_; }
+    void revert(Document& doc) override { doc.guides = before_; }
+
+private:
+    std::vector<Guide> before_, after_;
+};
+
+// Several commands that are one step: applied in order, reverted in the reverse
+// order. (Between its parts the document may break a rule, an empty group for
+// one; it must be whole again when the last part is done.)
+class CompositeCommand final : public Command
+{
+public:
+    explicit CompositeCommand(std::vector<std::unique_ptr<Command>> parts) : parts_(std::move(parts)) {}
+    void apply(Document& doc) override
+    {
+        for (auto& p : parts_)
+            p->apply(doc);
+    }
+    void revert(Document& doc) override
+    {
+        for (auto it = parts_.rbegin(); it != parts_.rend(); ++it)
+            (*it)->revert(doc);
+    }
+
+private:
+    std::vector<std::unique_ptr<Command>> parts_;
+};

@@ -124,6 +124,7 @@ inline bool openFileAsync(AppState& s, const std::string& path, JobDone onDone =
             else
             {
                 s.adoptLoaded(std::move(**r), path);
+                s.resetLayersView();
                 s.syncViewportToDrawing();
                 s.notice.set("Opened " + s.title);
                 result = JobResult::Ok;

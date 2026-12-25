@@ -2,6 +2,8 @@
 
 namespace
 {
+// A document with three shapes in its layer, ids 1 to 3 (the root is 100 and the
+// layer 101, so they do not clash), and a page of 100 by 80.
 std::vector<Shape> sample()
 {
     Shape a = testRect(0, 0, 10, 10), b = testRect(20, 20, 30, 30), c = testRect(40, 40, 50, 50);
@@ -11,15 +13,15 @@ std::vector<Shape> sample()
     b.style.fill.reset();
     return {a, b, c};
 }
-Page samplePage()
+Document samplePage()
 {
-    Page p;
-    p.shapes = sample();
-    p.width = 100;
-    p.height = 80;
-    return p;
+    Document d = makeDocument(100, 80, 100, 101);
+    std::size_t at = 0;
+    for (const Shape& s : sample())
+        attachSubtree(d, 101, at++, Subtree{s.id, {}, s, {}});
+    return d;
 }
-bool samePage(const Page& a, const Page& b) { return a.shapes == b.shapes && a.width == b.width && a.height == b.height; }
+std::vector<NodeId> layerOrder(const Document& d) { return findNode(d, 101)->children; }
 } // namespace
 
 TEST_CASE("Every command's revert undoes its apply exactly, and apply again redoes it", "[history][commands]")
@@ -30,62 +32,97 @@ TEST_CASE("Every command's revert undoes its apply exactly, and apply again redo
     moved.subpaths = {transformed(moved.subpaths.front(), Affine::translation({5, 5}))};
 
     std::vector<std::unique_ptr<Command>> all;
-    all.push_back(std::make_unique<AddShapesCommand>(std::vector<Shape>{extra}));
-    all.push_back(std::make_unique<RemoveShapesCommand>(std::vector<ShapeId>{1, 3}));
-    all.push_back(std::make_unique<RemoveShapesCommand>(std::vector<ShapeId>{1, 2, 3}));
+    all.push_back(std::make_unique<InsertNodesCommand>(101, 3, std::vector<Subtree>{Subtree{9, {}, extra, {}}}));
+    all.push_back(std::make_unique<InsertNodesCommand>(101, 1, std::vector<Subtree>{Subtree{9, {}, extra, {}}}));
+    all.push_back(std::make_unique<RemoveNodesCommand>(std::vector<NodeId>{1, 3}));
+    all.push_back(std::make_unique<RemoveNodesCommand>(std::vector<NodeId>{1, 2, 3}));
     all.push_back(std::make_unique<ModifyShapesCommand>(std::vector<ModifyShapesCommand::Change>{{sample()[1], moved}}));
-    all.push_back(std::make_unique<ReorderCommand>(std::vector<ShapeId>{1, 2, 3}, std::vector<ShapeId>{3, 1, 2}));
+    all.push_back(std::make_unique<ReorderChildrenCommand>(101, std::vector<NodeId>{1, 2, 3}, std::vector<NodeId>{3, 1, 2}));
+    all.push_back(std::make_unique<MoveNodesCommand>(std::vector<MoveNodesCommand::Move>{{1, 101, 2}, {3, 101, 0}}));
     all.push_back(std::make_unique<ResizeCommand>(100, 80, 640, 480));
+    {
+        std::vector<std::unique_ptr<Command>> parts;
+        parts.push_back(std::make_unique<InsertNodesCommand>(101, 3, std::vector<Subtree>{Subtree{20, {}, Group{}, {}}}));
+        parts.push_back(std::make_unique<MoveNodesCommand>(std::vector<MoveNodesCommand::Move>{{1, 20, 0}, {2, 20, 1}}));
+        all.push_back(std::make_unique<CompositeCommand>(std::move(parts)));
+    }
 
     for (auto& cmd : all)
     {
-        Page page = samplePage();
+        Document page = samplePage();
         cmd->apply(page);
-        const Page after = page;
-        REQUIRE_FALSE(samePage(page, samplePage()));
+        const Document after = page;
+        REQUIRE_FALSE(page == samplePage());
         cmd->revert(page);
-        REQUIRE(samePage(page, samplePage()));
+        REQUIRE(page == samplePage());
         cmd->apply(page);
-        REQUIRE(samePage(page, after));
+        REQUIRE(page == after);
         cmd->revert(page);
-        REQUIRE(samePage(page, samplePage()));
+        REQUIRE(page == samplePage());
     }
 }
 
-TEST_CASE("RemoveShapesCommand restores the original order around the survivors", "[history][commands]")
+TEST_CASE("RemoveNodesCommand restores the original order around the survivors", "[history][commands]")
 {
-    Page page = samplePage();
-    RemoveShapesCommand cmd({2});
+    Document page = samplePage();
+    RemoveNodesCommand cmd({2});
     cmd.apply(page);
-    REQUIRE(page.shapes.size() == 2);
+    REQUIRE(layerOrder(page) == std::vector<NodeId>{1, 3});
     // Something added on top meanwhile would be undone first (undo is a stack), so
-    // the page seen by revert is the one apply left.
+    // the document seen by revert is the one apply left.
     cmd.revert(page);
-    REQUIRE(page.shapes[1].id == 2);
+    REQUIRE(layerOrder(page) == std::vector<NodeId>{1, 2, 3});
 }
 
-TEST_CASE("ModifyShapesCommand finds shapes by id even after they were reordered", "[history][commands]")
+TEST_CASE("RemoveNodesCommand takes a group with what is in it, and brings it all back", "[history][commands]")
 {
-    Page page = samplePage();
-    Shape moved = page.shapes[0];
-    moved.style.strokeWidth = 8;
-    ModifyShapesCommand cmd({{page.shapes[0], moved}});
-    std::swap(page.shapes[0], page.shapes[2]);
+    Document page = samplePage();
+    std::vector<std::unique_ptr<Command>> parts;
+    parts.push_back(std::make_unique<InsertNodesCommand>(101, 3, std::vector<Subtree>{Subtree{20, {}, Group{}, {}}}));
+    parts.push_back(std::make_unique<MoveNodesCommand>(std::vector<MoveNodesCommand::Move>{{1, 20, 0}, {2, 20, 1}}));
+    CompositeCommand(std::move(parts)).apply(page);
+    REQUIRE_FALSE(validateDocument(page).has_value());
+    const Document grouped = page;
+    RemoveNodesCommand cmd({20});
     cmd.apply(page);
-    REQUIRE(page.shapes[2].style.strokeWidth == 8.0f);
-    REQUIRE(page.shapes[0].style.strokeWidth == 2.0f);
+    REQUIRE(layerOrder(page) == std::vector<NodeId>{3});
+    REQUIRE(page.nodes.size() == 3); // the root, the layer and shape 3, and nothing of the group
+    cmd.revert(page);
+    REQUIRE(page == grouped);
+}
+
+TEST_CASE("MoveNodesCommand moves nodes in turn and puts them back in reverse", "[history][commands]")
+{
+    Document page = samplePage();
+    MoveNodesCommand cmd({{1, 101, 2}, {2, 101, 2}});
+    cmd.apply(page);
+    REQUIRE(layerOrder(page) == std::vector<NodeId>{3, 1, 2}); // 1 to the top, then 2 to the top
+    cmd.revert(page);
+    REQUIRE(layerOrder(page) == std::vector<NodeId>{1, 2, 3});
+}
+
+TEST_CASE("ModifyShapesCommand finds shapes by id wherever they are", "[history][commands]")
+{
+    Document page = samplePage();
+    Shape moved = *findShape(page, 1);
+    moved.style.strokeWidth = 8;
+    ModifyShapesCommand cmd({{*findShape(page, 1), moved}});
+    std::swap(findNode(page, 101)->children.front(), findNode(page, 101)->children.back());
+    cmd.apply(page);
+    REQUIRE(findShape(page, 1)->style.strokeWidth == 8.0f);
+    REQUIRE(findShape(page, 3)->style.strokeWidth == 2.0f);
 }
 
 TEST_CASE("History runs undo and redo in order and discards redo on a new edit", "[history]")
 {
-    Page page = samplePage();
+    Document page = samplePage();
     History h;
     REQUIRE_FALSE(h.canUndo());
     h.execute(page, std::make_unique<ResizeCommand>(100, 80, 10, 10));
     h.execute(page, std::make_unique<ResizeCommand>(10, 10, 20, 20));
     REQUIRE(h.undoSteps() == 2);
     h.undo(page);
-    REQUIRE(page.width == 10);
+    REQUIRE(page.width() == 10);
     REQUIRE(h.canRedo());
     h.execute(page, std::make_unique<ResizeCommand>(10, 10, 30, 30));
     REQUIRE_FALSE(h.canRedo());

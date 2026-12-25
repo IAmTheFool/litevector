@@ -1,4 +1,8 @@
 #pragma once
+#include <functional>
+#include <set>
+#include "core/document/node_id.hpp"
+#include "core/ops/transform_ops.hpp"
 #include "core/notice/notice.hpp"
 #include "state/overlays.hpp"
 
@@ -12,6 +16,57 @@ struct UiState
     // View > Outline: every shape drawn as a hairline, no fills (Illustrator's
     // outline mode). A view setting: not part of the document.
     bool outlineMode = false;
+
+    // The Layers panel: which rows were flipped from their usual open or closed,
+    // how far it is scrolled, the node the Rename dialog is for, and a counter
+    // that moves when any of this changes what the panel shows.
+    std::set<NodeId> layersToggled;
+    double layersScroll = 0;
+    NodeId renameTarget = 0;
+    unsigned layersRevision = 0;
+    void resetLayersView()
+    {
+        layersToggled.clear();
+        layersScroll = 0;
+        renameTarget = 0;
+        ++layersRevision;
+    }
+
+    // Takes keyboard focus off the text field that has it, so that Backspace, Enter
+    // and the arrows reach the shortcuts again. The window sets it; until then it
+    // does nothing.
+    std::function<void()> releaseFocus = [] {};
+
+    // Rulers, guides and the grid (View menu). The grid spacing is in document units.
+    // These last for the session; there are no saved preferences yet. A guide being
+    // dragged (a new one from a ruler, or an old one) is held here until release.
+    bool showRulers = true;
+    bool showGuides = true;
+    bool showGrid = false;
+    bool snapEnabled = true; // the pointer snaps to guides, the grid, edges, centers and anchors
+    double gridSpacing = 10;
+    struct GuideDrag
+    {
+        bool active = false;
+        int index = -1;       // which guide, or -1 for a new one
+        bool vertical = false;
+        double pos = 0;       // where it is now, document units
+        bool overRuler = false; // released there, it is taken away
+    } guideDrag;
+    unsigned guideRevision = 0; // moves with the drag, so the canvas repaints
+    // Anything that changes what the rulers, guides or grid look like.
+    unsigned viewAidsStamp() const
+    {
+        return (showRulers ? 1u : 0u) | (showGuides ? 2u : 0u) | (showGrid ? 4u : 0u) | (snapEnabled ? 1u << 20 : 0u) |
+               (static_cast<unsigned>(gridSpacing) << 3) | (guideRevision << 12);
+    }
+
+    // The Transform panel: which of the nine points of the selection the fields
+    // measure at, whether width and height keep their proportions, and a counter that
+    // moves when the point changes (the fields then show other numbers).
+    xform::Ref transformRef = xform::Ref::Center;
+    bool transformLinked = false;
+    unsigned transformRevision = 0;
 
     // The popups and dialogs. Read them through overlays(); open and close the
     // color picker and the New dialog with openOverlay / closeOverlay. (The

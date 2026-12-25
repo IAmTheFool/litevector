@@ -11,10 +11,11 @@ enum class Overlay : std::uint8_t
 {
     ColorPicker, // a popup: it closes on an outside click, shortcuts still work
     NewDialog,   // a dialog: it needs an answer first
+    RenameDialog, // the name of a layer or object
     ConfirmSave, // the "Save changes?" question: shown over everything else
 };
 
-inline constexpr std::size_t kOverlayCount = 3;
+inline constexpr std::size_t kOverlayCount = 4;
 
 struct AppState;
 
@@ -36,9 +37,9 @@ public:
 
     bool any() const { return top().has_value(); }
 
-    // A dialog (New, or the "Save changes?" question) is open: it needs an
+    // A dialog (New, Rename, or the "Save changes?" question) is open: it needs an
     // answer, so the file shortcuts wait. A popup alone does not count.
-    bool dialogOpen() const { return isOpen(Overlay::NewDialog) || isOpen(Overlay::ConfirmSave); }
+    bool dialogOpen() const { return isOpen(Overlay::NewDialog) || isOpen(Overlay::RenameDialog) || isOpen(Overlay::ConfirmSave); }
 
     // The overlay shown over all the others, if any is open.
     std::optional<Overlay> top() const

@@ -2,19 +2,26 @@
 #include <optional>
 #include <vector>
 #include "core/document/hit_test.hpp"
+#include "core/document/shape_transform.hpp"
 #include "core/document/path_geometry.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "core/tools/select_handles.hpp"
+#include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
 
 // Selects and transforms whole shapes (the black arrow).
 //
-//   click a shape        selects it and the rest of its group (Shift toggles)
+//   click a shape        selects what the click stands for (selectionUnit): the
+//                        outermost group it is in, as one thing, or the shape itself;
+//                        inside an isolated group, the child it is in (Shift toggles)
 //   click empty space    deselects (Shift keeps the selection)
 //   drag a shape         moves the selection (Shift: along one axis)
 //   drag a box handle    scales (Shift: proportional, Alt: from the center)
 //   drag outside a corner  rotates (Shift: in 15 degree steps)
-//   drag empty space     marquee: selects every shape the box touches
+//   drag empty space     marquee: selects every thing the box touches
+//
+// Hidden and locked shapes cannot be picked, and inside an isolation root nothing
+// outside it can.
 //
 // A move, scale or rotate is one undo step: the shapes are changed live through
 // the drawing's edit session and recorded when the pointer is released.
@@ -37,26 +44,28 @@ public:
                 mode_ = h == BoxHandle::Rotate ? Mode::Rotate : Mode::Scale;
                 handle_ = h;
                 box_ = *box;
-                ctx.drawing.beginEdit(ctx.selection.ids());
+                beginLive(ctx);
+                snap_.begin(ctx, live_);
                 return;
             }
         }
-        if (const auto hit = hitShape(ctx.drawing, p, ctx.docDistance(kHitTolerance), ctx.hitMode()))
+        if (const auto hit = ctx.hit(p))
         {
-            const std::vector<ShapeId> group = ctx.drawing.groupOf(*hit);
+            const NodeId unit = ctx.unitOf(*hit);
             if (shift)
             {
-                const bool allIn = std::all_of(group.begin(), group.end(), [&](ShapeId id) { return ctx.selection.has(id); });
-                for (ShapeId id : group)
-                    allIn ? ctx.selection.remove(id) : ctx.selection.add(id);
+                ctx.selection.toggle(unit);
                 return;
             }
-            if (!ctx.selection.has(*hit))
-                ctx.selection.set(group);
+            if (!ctx.selection.has(unit))
+                ctx.selection.only(unit);
             else if (ctx.selection.count() > 1)
-                clickSelect_ = hit; // a plain click on one of many narrows to it
+                clickSelect_ = unit; // a plain click on one of many narrows to it
             mode_ = Mode::Move;
-            ctx.drawing.beginEdit(ctx.selection.ids());
+            beginLive(ctx);
+            if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
+                box_ = *box;
+            snap_.begin(ctx, live_);
             return;
         }
         if (!shift)
@@ -77,20 +86,26 @@ public:
             if (!moved_ && length(d) * ctx.pxScale < kDragThreshold)
                 return;
             moved_ = true;
+            bool along = true, across = true; // which axes may snap (one only when Shift holds the move to one)
             if (info.mods.shift)
-                (std::fabs(d.x) > std::fabs(d.y)) ? d.y = 0.0 : d.x = 0.0;
+            {
+                const bool horizontal = std::fabs(d.x) > std::fabs(d.y);
+                (horizontal ? d.y : d.x) = 0.0;
+                (horizontal ? across : along) = false;
+            }
+            d = snap_.moved(box_, d, along, across);
             applyLive(ctx, Affine::translation(d));
             break;
         }
         case Mode::Scale:
-            applyLive(ctx, boxhandle::scale(box_, handle_, p, info.mods.shift, info.mods.alt));
+            applyLive(ctx, boxhandle::scale(box_, handle_, snap_.point(p), info.mods.shift, info.mods.alt));
             break;
         case Mode::Rotate:
             applyLive(ctx, boxhandle::rotate(box_.center(), start_, p, info.mods.shift));
             break;
         case Mode::Marquee:
             marquee_ = Bounds::fromCorners(start_, p);
-            ctx.selection.set(withTouched(ctx));
+            ctx.selection.set(orderedItems(ctx.drawing.document(), withTouched(ctx)));
             ++rev_;
             break;
         case Mode::None:
@@ -101,47 +116,60 @@ public:
     void pointerUp(ToolContext& ctx, Point, const PointerInfo&) override
     {
         if (mode_ == Mode::Move && !moved_ && clickSelect_)
-            ctx.selection.set(ctx.drawing.groupOf(*clickSelect_));
+            ctx.selection.only(*clickSelect_);
         end(ctx);
     }
 
     // A cancelled gesture keeps what was done so far.
     void cancel(ToolContext& ctx) override { end(ctx); }
 
-    void overlay(ToolOverlay& out) const override { out.marquee = marquee_; }
-    unsigned previewRevision() const override { return rev_; }
+    void overlay(ToolOverlay& out) const override
+    {
+        out.marquee = marquee_;
+        out.snapMarks = snap_.marks();
+    }
+    unsigned previewRevision() const override { return rev_ + snap_.revision(); }
 
 private:
     enum class Mode { None, Move, Scale, Rotate, Marquee };
 
+    // Opens the edit session on the shapes the selection stands for.
+    void beginLive(ToolContext& ctx)
+    {
+        live_ = ctx.selection.shapeIds(ctx.drawing.document());
+        ctx.drawing.beginEdit(live_);
+    }
+
     // Puts every shape of the open edit where `m` takes it from where it started.
     void applyLive(ToolContext& ctx, const Affine& m)
     {
-        for (ShapeId id : ctx.selection.ids())
+        for (NodeId id : live_)
             if (const Shape* before = ctx.drawing.editStart(id))
             {
                 Shape s = *before;
-                s.subpaths = transformed(before->subpaths, m);
+                transformShape(s, m); // s is a copy of *before
                 ctx.drawing.editShape(s);
             }
     }
 
-    // The shapes selected before the marquee began plus those it touches now.
-    std::vector<ShapeId> withTouched(ToolContext& ctx) const
+    // The things selected before the marquee began plus those it touches now: what a
+    // click on each touched shape would select.
+    std::vector<NodeId> withTouched(ToolContext& ctx) const
     {
-        std::vector<ShapeId> ids = initial_;
+        std::vector<NodeId> ids = initial_;
         if (!marquee_)
             return ids;
         const Bounds marquee = *marquee_;
         for (const Shape& s : ctx.drawing.shapes())
-            if (shapeTouchesBounds(s, marquee, ctx.hitMode()))
-                for (ShapeId id : ctx.drawing.groupOf(s.id))
-                    ids.push_back(id);
+            if (ctx.pickable(s.id) && shapeTouchesBounds(s, marquee, ctx.hitMode()))
+                if (const NodeId unit = ctx.unitOf(s.id))
+                    ids.push_back(unit);
         return ids;
     }
 
     void end(ToolContext& ctx)
     {
+        snap_.end();
         ctx.drawing.commitEdit();
         if (marquee_)
         {
@@ -151,13 +179,15 @@ private:
         mode_ = Mode::None;
     }
 
+    SnapSession snap_;
     Mode mode_ = Mode::None;
     Point start_;
     bool moved_ = false;
     BoxHandle handle_ = BoxHandle::None;
     Bounds box_;
-    std::optional<ShapeId> clickSelect_;
-    std::vector<ShapeId> initial_;
+    std::optional<NodeId> clickSelect_; // the thing a plain click narrows to
+    std::vector<NodeId> live_;          // the shapes of the open edit
+    std::vector<NodeId> initial_;
     std::optional<Bounds> marquee_;
     unsigned rev_ = 0;
 };

@@ -3,6 +3,8 @@
 #include <optional>
 #include <vector>
 #include "core/color/rgba.hpp"
+#include "core/document/live_shape.hpp"
+#include "core/document/node_id.hpp"
 #include "core/document/path.hpp"
 
 // How the ends and the corners of a stroke look. The numbers are part of the
@@ -39,21 +41,20 @@ struct ShapeStyle
     friend constexpr bool operator==(const ShapeStyle&, const ShapeStyle&) = default;
 };
 
-// A shape has an id that is unique in its document and does not change when the
-// shape moves in the drawing order, so selections and history can name it.
-using ShapeId = std::uint32_t;
-
 // One drawn object: one or more paths (a compound path: a donut is two) and its
 // look. The paths are filled together by `fillRule`; each is stroked on its own.
-// `group` is 0 for a shape on its own; shapes with the same non-zero group are
-// selected and moved together.
+// `id` is the id of the node that holds the shape; the document sets it when the
+// shape is put in, and validateDocument() checks that the two agree. Groups are
+// nodes of their own (node.hpp), not a field of the shape.
 struct Shape
 {
-    ShapeId id = 0;
+    NodeId id = 0;
     std::vector<Path> subpaths;
     ShapeFillRule fillRule = ShapeFillRule::NonZero;
     ShapeStyle style;
-    std::uint32_t group = 0;
+    // What the shape was drawn as, so its tool options can still change (see
+    // live_shape.hpp). Only meaningful while isLive(shape) (shape_transform.hpp).
+    std::optional<LiveShape> live;
 
     friend constexpr bool operator==(const Shape&, const Shape&) = default;
 };

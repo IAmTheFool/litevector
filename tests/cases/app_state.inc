@@ -107,7 +107,8 @@ TEST_CASE("The status line counts shapes and selected shapes", "[app][status]")
     s.drawing.undo();
     s.drawing.undo();
     s.drawing.addShape(testRect(0, 0, 1, 1));
-    REQUIRE(statusText(s).find("1 shape ") != std::string::npos);
+    REQUIRE(statusText(s).find("1 shape") != std::string::npos);
+    REQUIRE(statusText(s).find("selected") == std::string::npos); // the stale id counts for nothing
 }
 
 TEST_CASE("The tool context follows outline view", "[app][tools][outline]")

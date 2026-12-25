@@ -5,6 +5,8 @@
 #include "core/tools/tool.hpp"
 #include "state/app_state.hpp"
 #include "state/file_jobs.hpp"
+#include "state/isolation_commands.hpp"
+#include "ui/panels/guide_pointer.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/panels/canvas_paint.hpp"
 #include "ui/panels/canvas_pointer.hpp"
@@ -21,7 +23,7 @@
 class CanvasPanel
 {
 public:
-    CanvasPanel(AppState& state, DamagePoller& damage) : state_(state), pointer_(state)
+    CanvasPanel(AppState& state, DamagePoller& damage) : state_(state), pointer_(state), guides_(state)
     {
         canvas_.isCanvas = true;
         // Sits in a row next to the tool strip: it takes the width that is
@@ -64,7 +66,8 @@ public:
             ToolOverlay overlay;
             pointer_.shownTool().overlay(overlay);
             paintCanvas(ctx, state_.viewport, state_.drawing,
-                        CanvasExtras{state_.selection, state_.activeTool, overlay, state_.outlineMode, dropHover_});
+                        CanvasExtras{state_.selection, state_.activeTool, overlay, state_.outlineMode, dropHover_,
+                                     state_.scope.isolation(state_.drawing.document()), &crumbs_, &state_});
         };
         canvas_.canvasDamage = damage.watch([this] { return !seen_ || *seen_ != stamp(); });
         // Fires on every relayout (window resize included) with the final size.
@@ -80,11 +83,49 @@ public:
 
         // The press captures the pointer, so the moves and the release keep
         // arriving here in canvas-local coordinates, even outside the canvas.
-        canvas_.onPointerDown = [this](PointerEvent& e) { pointer_.down(e); };
-        canvas_.onPointerMove = [this](PointerEvent& e) { pointer_.move(e); };
+        canvas_.onPointerDown = [this](PointerEvent& e)
+        {
+            if (guides_.down(e, pointer_.panWithLeft()))
+            {
+                e.stopPropagation();
+                return;
+            }
+            const float inset = rulerInset(state_);
+            if (const Crumb* c = crumbAt(crumbs_, e.x, e.y, inset); c && e.button == MouseButton::Left)
+            {
+                isocmd::goTo(state_, c->id);
+                e.stopPropagation();
+                return;
+            }
+            if (e.y >= inset && e.y < inset + kCrumbBar && state_.scope.isolation(state_.drawing.document()) != 0)
+            {
+                e.stopPropagation(); // the strip is not part of the drawing
+                return;
+            }
+            pointer_.down(e);
+        };
+        // A double-click on a group with the Selection tool works inside it.
+        canvas_.onDoubleClick = [this](PointerEvent& e)
+        {
+            if (state_.activeTool == ToolId::Select && e.button == MouseButton::Left && e.y >= rulerInset(state_) + kCrumbBar)
+                isocmd::enterAt(state_, state_.viewport.toDoc(e.x, e.y));
+        };
+        canvas_.onPointerMove = [this](PointerEvent& e)
+        {
+            if (!guides_.move(e))
+                pointer_.move(e);
+        };
         canvas_.onPointerLeave = [this](PointerEvent&) { state_.clearHover(); };
-        canvas_.onPointerUp = [this](PointerEvent& e) { pointer_.up(e); };
-        canvas_.onPointerCancel = [this](PointerEvent& e) { pointer_.cancel(e); };
+        canvas_.onPointerUp = [this](PointerEvent& e)
+        {
+            if (!guides_.up(e))
+                pointer_.up(e);
+        };
+        canvas_.onPointerCancel = [this](PointerEvent& e)
+        {
+            if (!guides_.cancel())
+                pointer_.cancel(e);
+        };
 
         // File drop onto the canvas: highlight while a file is over it, open on drop.
         canvas_.onDragEnter = [this](DropEvent& e) { setDropHover(e.hasFiles); };
@@ -102,20 +143,22 @@ public:
 
 private:
     // Everything whose change needs a repaint, as one comparable value.
-    using Stamp = std::tuple<unsigned, unsigned, unsigned, unsigned, ToolId, bool, bool>;
+    using Stamp = std::tuple<unsigned, unsigned, unsigned, unsigned, ToolId, bool, bool, NodeId, unsigned>;
     Stamp stamp() const
     {
         return Stamp{state_.drawing.revision(),        state_.selection.revision(), state_.viewport.revision(),
                      state_.tools.previewRevision(), state_.activeTool,          state_.outlineMode,
-                     dropHover_};
+                     dropHover_,                 state_.scope.isolationRoot, state_.viewAidsStamp()};
     }
 
     void setDropHover(bool on) { dropHover_ = on; }
 
     AppState& state_;
     CanvasPointer pointer_;
+    GuidePointer guides_;
     View canvas_;
 
+    std::vector<Crumb> crumbs_; // as last painted
     bool dropHover_ = false;
     std::optional<Stamp> seen_; // what the last paint showed
 };

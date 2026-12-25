@@ -8,26 +8,45 @@ Written and read by `src/io/litevector_file.hpp` (the writer) and
 
 ```
 LITEVECTOR1
-<width> <height>
-<shapeCount>
-<group> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <pathCount>
+<artboardCount>
+<x> <y> <width> <height> <name>
+...
+<layerCount>
+L <visible> <locked> <name> <childCount>
+G <visible> <locked> <name> <childCount>
+S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
 <closed> <anchorCount>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
 ...
 ```
 
-The last three kinds of line repeat: one shape header per shape; after it one
-path line per path of the shape, each followed by one anchor line per anchor.
-Shapes are in drawing order, **bottom first**.
+The document is a tree (see `document-model.md`), written parents before children and
+bottom first. One artboard line per artboard. After `layerCount` come the layers: each
+`L` line is followed by its `childCount` children, each a `G` (group, followed by its own
+children) or an `S` (shape, followed by its path lines). A path line is followed by one
+anchor line per anchor. Reading follows the counts, so no end marker is needed.
+
+Until the first public release this format is changed in place (no version 2, no reader
+for older files); see rule 16 of `architecture.md`.
 
 | Field | Meaning | Range |
 |---|---|---|
-| `width`, `height` | page (artboard) size in document units | whole numbers, 1 to 8192 |
-| `shapeCount` | how many shapes follow | whole number; the file must hold exactly this many |
-| `group` | shapes with the same non-zero group are selected and moved together; `0` is "no group" | whole number, 0 or more |
+| `artboardCount` | artboards (pages); the app shows the first | 1 to 1024 |
+| `x y width height` | an artboard's position and size in document units | `x`, `y` within 10,000,000 of 0; size whole numbers, 1 to 8192 |
+| `layerCount` | layers at the top level | 1 or more; the file must hold exactly this many |
+| `L`, `G`, `S` | the kind of node: layer, group, shape | anything else rejects the file |
+| `visible`, `locked` | the node's flags (not acted on by the canvas yet) | `0` or `1` |
+| `name` | written as `<length> <bytes>`: the length in bytes, one space, then exactly that many bytes (so it may hold spaces); `0 ` for none | length 0 to 256; no control characters |
+| `childCount` | nodes inside this layer or group | whole number; a group needs at least 1; a layer may have 0 |
 | `fillRule` | how the fill treats overlapping paths of one shape: `0` non-zero, `1` even-odd (an inner path cuts a hole) | `0` or `1`; anything else rejects the file |
 | `pathCount` | paths in this shape (one for a rectangle, two for a donut); the fill uses all of them together, the stroke draws each | whole number; may be 0 |
+| `live` | what the shape was drawn as, so that the tool options can still change: `0` for a plain path, `1` rectangle, `2` polygon, `3` star. With 1 to 3 the eleven numbers follow on the same line (with `0` nothing follows) | 0 to 3; never renumbered |
+| `width` `height` `radius` | rectangle only: the box `0..width` by `0..height` in the shape's own units, and its corner radius (other kinds: 0) | not negative, finite |
+| `count` `innerPercent` | polygon: sides, star: tips (3 to 1000); star: valley radius as a percentage of the tip radius (1 to 99) | whole numbers; a rectangle has count 0 |
+| `a b c d e f` | the placement: the transform from that canonical shape (a rectangle's box, or the unit circle with the first corner at angle 0) to the document, `x' = a x + c y + e`, `y' = b x + d y + f` | finite |
+
+The path itself is always stored in full. `live` is only read when the path still is exactly what the numbers produce; a shape edited anchor by anchor is stored without it, and a record that no longer matches is ignored.
 | `closed` | `1` if the path has a closing segment from its last anchor back to its first | `0` or `1` |
 | `hasFill`, `hasStroke` | `0` means "none": the following `r g b a` are written as `0 0 0 255` and ignored | `0` or `1` |
 | `r g b a` | color; `a` is the alpha of the color itself (the picker keeps it 255) | 0 to 255 (values outside are clamped on read) |
@@ -40,21 +59,27 @@ Shapes are in drawing order, **bottom first**.
 | `inX inY`, `outX outY` | the two Bézier handles as **offsets from the anchor**; `0 0` means "no handle" | finite numbers |
 | `smooth` | `1`: the handles are kept on one line (dragging one turns the other); `0`: a corner | `0` or `1` |
 
-A shape is one or more paths (a compound path). A path is a list of anchors joined by cubic Bézier segments: segment *i* runs
+The tree must keep the rules of `architecture.md` rule 24: a layer holds groups and
+shapes, a group holds groups and shapes and is never empty, a shape holds nothing, and it
+is at most 64 levels deep (the layer is level 1). The reader refuses anything else.
+
+A path is a list of anchors joined by cubic Bézier segments: segment *i* runs
 from anchor *i* to anchor *i + 1* with control points `pos + out` and
 `next.pos + next.in`. A segment whose control points sit on its ends is a
 straight line. A rectangle is four corner anchors, an ellipse four smooth ones, a
 line two. Anchors are stored as offsets so moving an anchor never has to touch its
 handles.
 
-Example, a 640 x 480 page with one rectangle (fill `#010203`, no stroke, 1.5 wide,
-round cap, bevel join, 50% opacity):
+Example, a 640 x 480 page with one layer holding one rectangle (fill `#010203`, no
+stroke, 1.5 wide, round cap, bevel join, 50% opacity):
 
 ```
 LITEVECTOR1
-640 480
 1
-0 0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1
+0 0 640 480 10 Artboard 1
+1
+L 1 0 7 Layer 1 1
+S 1 0 0  0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1
 1 4
 0 0 0 0 0 0 0
 10 0 0 0 0 0 0
@@ -62,8 +87,10 @@ LITEVECTOR1
 0 5 0 0 0 0 0
 ```
 
-(The shape has one path, closed, with four anchors. The stroke is "none", so its color is written as `0 0 0 255` and the width,
-cap and join are kept only so a stroke added later starts from them.)
+(The layer is named "Layer 1", 7 bytes. The shape has no name, so its name is `0 `
+followed by a second space. It has one path, closed, with four anchors. The stroke is
+"none", so its color is written as `0 0 0 255` and the width, cap and join are kept only
+so a stroke added later starts from them.)
 
 ## Reading
 
@@ -73,17 +100,19 @@ or read into a drawing that writes and reads back unchanged.
 * The first word must be `LITEVECTOR` and a number written plainly (no sign, no
   leading zero) that is a version this build knows.
 * The file must be exactly what its counts say: it may not stop inside a number,
-  and nothing but whitespace may follow the last anchor.
+  and nothing but whitespace may follow the last node.
 * A value this version does not know (a flag other than 0 or 1, a cap or join
-  other than 0 to 2, a fill rule other than 0 or 1, a negative width or group) rejects the file rather than being
+  other than 0 to 2, a fill rule other than 0 or 1, a negative width, a node kind that is not `L`, `G` or `S`) rejects the file rather than being
   guessed at. Out-of-range colors and opacities are clamped.
 * Numbers are read with `std::from_chars`, never the stream's locale, so a file
   reads the same on every machine; `nan` and `inf` are refused.
 * Counts are not trusted for memory: a file that claims billions of shapes fails
-  when the data runs out, not by allocating first.
+  when the data runs out, not by allocating first. At most 5,000,000 nodes are read.
+* Nesting is checked as it is read, so a file nested thousands of levels deep is refused
+  without running out of stack.
 
-Shape ids are not stored: they are assigned 1, 2, 3 ... in order when the file is
-read, because they only need to be unique inside one document.
+Node ids are not stored: they are assigned in order when the file is read (the root is 1
+and the first layer 2), because they only need to be unique inside one document.
 
 ## Writing
 
@@ -95,10 +124,11 @@ where the old one was.
 
 ## Changing the format
 
-Raise `kCurrentVersion` (the next change writes `LITEVECTOR2`), keep reading every
-older version, add a "which version has what" function so the reader asks "does
-this version have X?" and never "is this the current version", and update this file
-and its golden test (`tests/cases/litevector_file.inc`) in the same change.
+Until the first public release: change the reader, the writer, this file and the golden
+tests in `tests/cases/litevector_file.inc` together, and keep `LITEVECTOR1`. From the
+first release on: raise `kCurrentVersion`, keep reading every older version, add a "which
+version has what" function so the reader asks "does this version have X?" and never "is
+this the current version", and add golden tests for each version.
 
 ## SVG export
 
@@ -106,5 +136,17 @@ File > Export SVG writes the page as the `viewBox` and one `<path>` per shape, i
 drawing order. Colors are `#rrggbb` with separate `fill-opacity` and
 `stroke-opacity` (the shape's opacity times the color's alpha), which is how the
 canvas paints them. Curved segments are `C`, straight ones `L`, closed paths end in
-`Z`. Shapes outside the page are written; the viewBox crops them. Groups are not
-written. SVG is an export only: there is no SVG import yet.
+`Z`; a shape with several paths is one `<path>` with all of them, and says `fill-rule="evenodd"` when it uses that rule. Shapes outside the page are written; the viewBox crops them. Layers and groups are not
+written (the export is flat for now). SVG is an export only: there is no SVG import yet.
+
+### Guides (optional trailing section)
+
+After the last layer a file may end with its guides. The section is left out when there are none, so files without guides are byte for byte as before.
+
+```
+G <count>
+V <x>          (one line per guide: V a vertical guide at x, H a horizontal one at y)
+H <y>
+```
+
+`count` is 1 to 1000; positions are finite document units, at most 1e7 in size. Anything else after the last node, or a section that does not match its count, makes the file invalid.

@@ -62,7 +62,7 @@ struct StyleRig
 {
     DocumentSession doc;
     ToolState tools;
-    ShapeId a = 0, b = 0;
+    NodeId a = 0, b = 0;
     StyleRig()
     {
         a = doc.drawing.addShape(testRect(0, 0, 1, 1));

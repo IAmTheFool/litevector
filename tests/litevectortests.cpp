@@ -15,6 +15,7 @@
 #include <limits>
 #include <locale>
 #include <map>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <random>
@@ -28,14 +29,17 @@
 #include <vector>
 
 #include "core/document/commands.hpp"
+#include "core/document/document_check.hpp"
 #include "core/document/drawing.hpp"
 #include "core/document/drawing_types.hpp"
+#include "core/document/edit_scope.hpp"
 #include "core/document/hit_test.hpp"
 #include "core/document/history.hpp"
-#include "core/document/page.hpp"
+#include "core/document/document.hpp"
 #include "core/document/page_size.hpp"
 #include "core/document/path.hpp"
 #include "core/document/path_geometry.hpp"
+#include "core/document/scope.hpp"
 #include "core/document/selection.hpp"
 #include "core/document/shape.hpp"
 #include "core/geometry/affine.hpp"
@@ -75,6 +79,13 @@
 #include "state/document_session.hpp"
 #include "state/edit_commands.hpp"
 #include "state/file_jobs.hpp"
+#include "state/layer_commands.hpp"
+#include "state/guide_commands.hpp"
+#include "core/viewport/ruler.hpp"
+#include "core/tools/transform_tools.hpp"
+#include "state/transform_commands.hpp"
+#include "state/option_editing.hpp"
+#include "state/isolation_commands.hpp"
 #include "state/overlays.hpp"
 #include "state/pending_action.hpp"
 #include "state/status_text.hpp"
@@ -113,6 +124,21 @@ Shape testRect(double x0, double y0, double x1, double y1)
     return s;
 }
 
+// The parent of a node (0 when there is none), and whether it is a group.
+NodeId parentOf(const Drawing& d, NodeId id)
+{
+    const Node* n = findNode(d.document(), id);
+    return n ? n->parent : 0;
+}
+bool inGroup(const Drawing& d, NodeId id)
+{
+    const Node* p = findNode(d.document(), parentOf(d, id));
+    return p && isGroup(p->content);
+}
+// What is wrong with the tree, or "" when it is sound: REQUIRE(treeProblem(d) == "")
+// shows the problem when it fails.
+std::string treeProblem(const Drawing& d) { return validateDocument(d.document()).value_or(""); }
+
 // A compound shape: an outer rectangle and an inner one, both running the same way
 // (so only the even-odd rule cuts the hole; non-zero fills it).
 Shape testDonut(const Bounds& outer, const Bounds& inner, ShapeFillRule rule = ShapeFillRule::EvenOdd)
@@ -129,9 +155,12 @@ struct ToolRig
     Drawing drawing;
     Selection selection;
     ShapeStyle style;
+    EditScope scope;
     double px = 1.0;
     bool outline = false; // outline view on
-    ToolContext ctx() { return ToolContext{drawing, selection, style, px, outline}; }
+    ToolOptions options;
+    SnapSettings snap; // off unless a test turns it on
+    ToolContext ctx() { return ToolContext{drawing, selection, style, scope, px, outline, options, snap}; }
 };
 
 PointerInfo withMods(bool shift = false, bool alt = false)
@@ -165,13 +194,15 @@ std::string tempLitevector(const char* name)
     return (std::filesystem::temp_directory_path() / name).string();
 }
 
-// The shapes' paths and looks, without the ids (which a reload gives anew).
-bool sameShapes(const std::vector<Shape>& a, const std::vector<Shape>& b)
+// The shapes' paths and looks, without the ids (which a reload gives anew). Takes
+// any two lists of shapes: a vector, a ShapeList.
+template <class A, class B>
+bool sameShapes(const A& a, const B& b)
 {
     if (a.size() != b.size())
         return false;
     for (std::size_t i = 0; i < a.size(); ++i)
-        if (!(a[i].subpaths == b[i].subpaths) || a[i].fillRule != b[i].fillRule || !(a[i].style == b[i].style) || a[i].group != b[i].group)
+        if (!(a[i].subpaths == b[i].subpaths) || a[i].fillRule != b[i].fillRule || !(a[i].style == b[i].style))
             return false;
     return true;
 }
@@ -193,8 +224,10 @@ bool sameShapes(const std::vector<Shape>& a, const std::vector<Shape>& b)
 #include "cases/litevector_robust.inc"
 #include "cases/svg.inc"
 #include "cases/compound.inc"
+#include "cases/document_tree.inc"
 #include "cases/app_state.inc"
 #include "cases/edit_commands.inc"
+#include "cases/scope.inc"
 #include "cases/state.inc"
 #include "cases/overlays.inc"
 #include "cases/viewport.inc"
@@ -202,6 +235,15 @@ bool sameShapes(const std::vector<Shape>& a, const std::vector<Shape>& b)
 #include "cases/text_numbers.inc"
 #include "cases/page.inc"
 #include "cases/hsv.inc"
+#include "cases/layers.inc"
+#include "cases/isolation.inc"
+#include "cases/compound_make.inc"
+#include "cases/tool_options.inc"
+#include "cases/live_shapes.inc"
+#include "cases/transform_fields.inc"
+#include "cases/guides.inc"
+#include "cases/snapping.inc"
+#include "cases/transform_tools.inc"
 #include "cases/layering.inc"
 #include "cases/workers.inc"
 #include "cases/file_jobs.inc"

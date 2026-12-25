@@ -11,18 +11,24 @@
 #include <system_error>
 #include <utility>
 #include <vector>
+#include "core/document/document_check.hpp"
 #include "core/document/drawing.hpp"
 #include "io/text_numbers.hpp"
 
-// The .litevector file: the page size and the shape list as plain
-// whitespace-separated text, one shape per block:
+// The .litevector file: the artboards and the tree of layers, groups and shapes as
+// plain whitespace-separated text, parents before their children, bottom first:
 //   LITEVECTOR1
-//   <width> <height>
-//   <shapeCount>
-//   <group> <closed> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <anchorCount>
-//   <x> <y> <inX> <inY> <outX> <outY> <smooth>
-//   ...
-// repeated per shape (one anchor line per anchor). Coordinates are in document
+//   <artboardCount>
+//   <x> <y> <width> <height> <name>              (one line per artboard)
+//   <layerCount>
+//   then each layer, and everything in it, as nodes:
+//   L <visible> <locked> <name> <childCount>     a layer, then its children
+//   G <visible> <locked> <name> <childCount>     a group, then its children
+//   S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a>
+//     <strokeWidth> <cap> <join> <opacity> <pathCount>      a shape
+//   <closed> <anchorCount>                       one line per path of a shape,
+//   <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor
+// A name is written as "<length in bytes> <the bytes>". Coordinates are in document
 // units, the handles are offsets from their anchor. Numbers are written in the
 // shortest form that reads back as exactly the same number, the same way on every
 // machine (see io/text_numbers.hpp). The format is documented in
@@ -73,54 +79,141 @@ inline void putColor(std::ostream& out, const std::optional<Rgba8>& c)
     }
 }
 
+// A name: its length, a space and the bytes. The reader takes exactly that many.
+inline void putName(std::ostream& out, const std::string& name)
+{
+    textnum::putSize(out, name.size());
+    out.put(' ');
+    out.write(name.data(), static_cast<std::streamsize>(name.size()));
+}
+
+inline void putPath(std::ostream& out, const Path& path)
+{
+    textnum::putInt(out, path.closed ? 1 : 0);
+    out.put(' ');
+    textnum::putSize(out, path.anchors.size());
+    out.put('\n');
+    for (const Anchor& a : path.anchors)
+    {
+        for (const double v : {a.pos.x, a.pos.y, a.in.x, a.in.y, a.out.x, a.out.y})
+        {
+            textnum::putReal(out, v);
+            out.put(' ');
+        }
+        textnum::putInt(out, a.smooth ? 1 : 0);
+        out.put('\n');
+    }
+}
+
+// 0 for a shape that is only a path; otherwise the kind (LiveKind) and its eleven
+// numbers: width height radius count innerPercent, then the placement a b c d e f.
+inline void putLive(std::ostream& out, const std::optional<LiveShape>& live)
+{
+    if (!live)
+    {
+        out.put('0');
+        return;
+    }
+    textnum::putInt(out, static_cast<int>(live->kind));
+    for (double v : {live->width, live->height, live->radius})
+    {
+        out.put(' ');
+        textnum::putReal(out, v);
+    }
+    out.put(' ');
+    textnum::putInt(out, live->count);
+    out.put(' ');
+    textnum::putInt(out, live->innerPercent);
+    for (double v : {live->placement.a, live->placement.b, live->placement.c, live->placement.d, live->placement.e, live->placement.f})
+    {
+        out.put(' ');
+        textnum::putReal(out, v);
+    }
+}
+
+inline void putShapeBody(std::ostream& out, const Shape& s)
+{
+    textnum::putInt(out, static_cast<int>(s.fillRule));
+    out.put(' ');
+    putColor(out, s.style.fill);
+    out.put(' ');
+    putColor(out, s.style.stroke);
+    out.put(' ');
+    textnum::putReal(out, s.style.strokeWidth);
+    out.put(' ');
+    textnum::putInt(out, static_cast<int>(s.style.cap));
+    out.put(' ');
+    textnum::putInt(out, static_cast<int>(s.style.join));
+    out.put(' ');
+    textnum::putReal(out, s.style.opacity);
+    out.put(' ');
+    textnum::putSize(out, s.subpaths.size());
+    out.put(' ');
+    putLive(out, s.live);
+    out.put('\n');
+    for (const Path& path : s.subpaths)
+        putPath(out, path);
+}
+
+// A node and everything under it.
+inline void putNode(std::ostream& out, const Document& doc, const Node& n)
+{
+    out.put(isLayer(n.content) ? 'L' : (isGroup(n.content) ? 'G' : 'S'));
+    out.put(' ');
+    textnum::putInt(out, n.info.visible ? 1 : 0);
+    out.put(' ');
+    textnum::putInt(out, n.info.locked ? 1 : 0);
+    out.put(' ');
+    putName(out, n.info.name);
+    out.put(' ');
+    if (const Shape* s = std::get_if<Shape>(&n.content))
+    {
+        putShapeBody(out, *s);
+        return;
+    }
+    textnum::putSize(out, n.children.size());
+    out.put('\n');
+    for (NodeId c : n.children)
+        if (const Node* child = findNode(doc, c))
+            putNode(out, doc, *child);
+}
+
 // Writes the whole document: the one body behind every write().
-inline void writeDocument(std::ostream& out, int width, int height, const std::vector<Shape>& shapes)
+inline void writeDocument(std::ostream& out, const Document& doc)
 {
     out.write(kMagicPrefix.data(), static_cast<std::streamsize>(kMagicPrefix.size()));
     textnum::putInt(out, kCurrentVersion);
     out.put('\n');
-    textnum::putInt(out, width);
-    out.put(' ');
-    textnum::putInt(out, height);
+    textnum::putSize(out, doc.artboards.size());
     out.put('\n');
-    textnum::putSize(out, shapes.size());
-    out.put('\n');
-    for (const Shape& s : shapes)
+    for (const Artboard& a : doc.artboards)
     {
-        textnum::putInt(out, s.group);
-        out.put(' ');
-        textnum::putInt(out, static_cast<int>(s.fillRule));
-        out.put(' ');
-        putColor(out, s.style.fill);
-        out.put(' ');
-        putColor(out, s.style.stroke);
-        out.put(' ');
-        textnum::putReal(out, s.style.strokeWidth);
-        out.put(' ');
-        textnum::putInt(out, static_cast<int>(s.style.cap));
-        out.put(' ');
-        textnum::putInt(out, static_cast<int>(s.style.join));
-        out.put(' ');
-        textnum::putReal(out, s.style.opacity);
-        out.put(' ');
-        textnum::putSize(out, s.subpaths.size());
-        out.put('\n');
-        for (const Path& path : s.subpaths)
+        for (const int v : {a.x, a.y, a.width, a.height})
         {
-            textnum::putInt(out, path.closed ? 1 : 0);
+            textnum::putInt(out, v);
             out.put(' ');
-            textnum::putSize(out, path.anchors.size());
+        }
+        putName(out, a.name);
+        out.put('\n');
+    }
+    const Node* root = findNode(doc, doc.root);
+    textnum::putSize(out, root ? root->children.size() : 0);
+    out.put('\n');
+    if (root)
+        for (NodeId layer : root->children)
+            if (const Node* n = findNode(doc, layer))
+                putNode(out, doc, *n);
+    if (!doc.guides.empty()) // optional trailing section: G <count>, then V|H <position> per guide
+    {
+        out.write("G ", 2);
+        textnum::putSize(out, doc.guides.size());
+        out.put('\n');
+        for (const Guide& g : doc.guides)
+        {
+            out.put(g.vertical ? 'V' : 'H');
+            out.put(' ');
+            textnum::putReal(out, g.pos);
             out.put('\n');
-            for (const Anchor& a : path.anchors)
-            {
-                for (const double v : {a.pos.x, a.pos.y, a.in.x, a.in.y, a.out.x, a.out.y})
-                {
-                    textnum::putReal(out, v);
-                    out.put(' ');
-                }
-                textnum::putInt(out, a.smooth ? 1 : 0);
-                out.put('\n');
-            }
         }
     }
 }
@@ -130,10 +223,10 @@ inline void writeDocument(std::ostream& out, int width, int height, const std::v
 // Drawing::snapshot): the same bytes either way.
 inline void write(std::ostream& out, const Drawing& drawing)
 {
-    detail::writeDocument(out, drawing.width(), drawing.height(), drawing.shapes());
+    detail::writeDocument(out, drawing.document());
 }
 inline void write(std::ostream& out, const DrawingSnapshot& snapshot)
 {
-    detail::writeDocument(out, snapshot.page.width, snapshot.page.height, snapshot.page.shapes);
+    detail::writeDocument(out, snapshot.document);
 }
 } // namespace litevector

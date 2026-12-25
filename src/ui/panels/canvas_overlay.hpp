@@ -49,17 +49,17 @@ inline void handleLine(CanvasContext& ctx, Point from, Point to, float px)
     knob(ctx, to, px);
 }
 
-// The outline of each selected shape.
+// The outline of each selected shape, and of each shape of a selected group.
 inline void selectionOutlines(CanvasContext& ctx, const Drawing& d, const Selection& sel, float px)
 {
     ctx.setStrokeColor(kBlue);
     ctx.setLineWidth(px);
     ctx.setLineCap(LineCap::Butt);
     ctx.setLineJoin(LineJoin::Miter);
-    for (const Shape& s : d.shapes())
-        if (sel.has(s.id) && pathsBounds(s.subpaths))
+    for (NodeId id : sel.shapeIds(d.document()))
+        if (const Shape* s = d.find(id); s && pathsBounds(s->subpaths))
         {
-            traceShape(ctx, s);
+            traceShape(ctx, *s);
             ctx.stroke();
         }
 }
@@ -81,10 +81,12 @@ inline void selectionBox(CanvasContext& ctx, const Drawing& d, const Selection& 
 // when selected) and the handles of the selected anchors.
 inline void anchorsAndHandles(CanvasContext& ctx, const Drawing& d, const Selection& sel, float px)
 {
-    for (const Shape& s : d.shapes())
+    for (NodeId id : sel.shapeIds(d.document()))
     {
-        if (!sel.has(s.id))
+        const Shape* shape = d.find(id);
+        if (!shape)
             continue;
+        const Shape& s = *shape;
         for (std::size_t sp = 0; sp < s.subpaths.size(); ++sp)
         {
             const Path& path = s.subpaths[sp];
@@ -124,6 +126,49 @@ inline void toolOverlay(CanvasContext& ctx, const ToolOverlay& o, bool outlineMo
         ctx.setLineDash({4.0f * px, 3.0f * px});
         ctx.strokeRect(toF(m.x0), toF(m.y0), toF(m.width()), toF(m.height()));
         ctx.setLineDash({});
+    }
+    if (o.origin) // the point a transform tool works around: a ring with a cross
+    {
+        const float x = toF(o.origin->x), y = toF(o.origin->y), r = 6.0f * px;
+        ctx.setStrokeColor(Color{235, 60, 200, 255});
+        ctx.setLineWidth(1.5f * px);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 6.2831853f);
+        ctx.moveTo(x - 2 * r, y);
+        ctx.lineTo(x + 2 * r, y);
+        ctx.moveTo(x, y - 2 * r);
+        ctx.lineTo(x, y + 2 * r);
+        ctx.stroke();
+    }
+    // The alignment lines of snapping: thin and magenta, across the whole canvas.
+    constexpr float kFar = 1.0e6f;
+    ctx.setStrokeColor(Color{235, 60, 200, 230});
+    ctx.setLineWidth(px);
+    for (const SnapMark& m : o.snapMarks)
+    {
+        const float pos = toF(m.pos);
+        ctx.beginPath();
+        if (m.vertical)
+        {
+            ctx.moveTo(pos, -kFar);
+            ctx.lineTo(pos, kFar);
+        }
+        else
+        {
+            ctx.moveTo(-kFar, pos);
+            ctx.lineTo(kFar, pos);
+        }
+        ctx.stroke();
+        if (m.at) // snapped to an anchor: a small cross on it
+        {
+            const float x = toF(m.at->x), y = toF(m.at->y), r = 5.0f * px;
+            ctx.beginPath();
+            ctx.moveTo(x - r, y - r);
+            ctx.lineTo(x + r, y + r);
+            ctx.moveTo(x - r, y + r);
+            ctx.lineTo(x + r, y - r);
+            ctx.stroke();
+        }
     }
 }
 } // namespace overlay_paint

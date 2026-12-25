@@ -28,10 +28,11 @@ TEST_CASE("Random damage to a valid file never crashes the reader", "[io][liteve
             continue;
         ++accepted;
         Drawing d;
-        d.setDocument(loaded->shapes, loaded->width, loaded->height);
-        const auto again = parsed(written(d)); // whatever was accepted must be writable and readable
+        d.setDocument(loaded->layers, loaded->artboards);
+        REQUIRE(treeProblem(d) == ""); // whatever was accepted is a sound document
+        const auto again = parsed(written(d)); // and it must be writable and readable
         REQUIRE(again.has_value());
-        REQUIRE(sameShapes(must(again).shapes, d.shapes()));
+        REQUIRE(sameShapes(must(again).shapes(), d.shapes()));
     }
     REQUIRE(accepted < 3000); // most damage is refused
 }

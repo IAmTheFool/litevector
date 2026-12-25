@@ -3,6 +3,7 @@
 #include "liteui.hpp"
 #include "state/file_jobs.hpp"
 #include "state/app_state.hpp"
+#include "state/option_editing.hpp"
 #include "state/style_editing.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/root_view.hpp"
@@ -28,9 +29,11 @@ public:
             [this]
             {
                 styleedit::syncFromSelection(state_, state_); // the style follows what is selected
+                optionedit::syncFromSelection(state_, state_); // and so do the tool options
                 damage_.poll();
             });
         ui_.setRoot(rootView_.view());
+        state_.releaseFocus = [this] { ui_.clearFocus(); };
         installWindowBindings(ui_, state_, rootView_.menus(), rootView_.menuState());
 
         // Background jobs (file save and open). A worker thread finishes a job and

@@ -46,6 +46,10 @@ public:
         case ToolId::Line: return "drag   Shift: 45 degrees   Alt: from the middle";
         case ToolId::Polygon:
         case ToolId::Star: return "drag from the center   Shift: upright";
+        case ToolId::Rotate: return "click: set the center   drag: rotate around it   Shift: 45 degree steps";
+        case ToolId::Scale: return "click: set the origin   drag: scale from it   Shift: each way on its own";
+        case ToolId::Reflect: return "click: set a point on the axis   drag: turn the mirror   Shift: 45 degree steps";
+        case ToolId::Shear: return "click: set the origin   drag: slant sideways   Shift: slant up and down";
         case ToolId::Hand: return "drag to move the view";
         case ToolId::Count: break;
         }

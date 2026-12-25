@@ -3,6 +3,7 @@
 #include <string>
 #include <utility>
 #include "core/document/drawing.hpp"
+#include "core/document/edit_scope.hpp"
 #include "io/file_name.hpp"
 #include "core/document/selection.hpp"
 #include "io/litevector_read.hpp"
@@ -14,6 +15,7 @@ struct DocumentSession
 {
     Drawing drawing;
     Selection selection; // what is selected; not part of the document or its history
+    EditScope scope;     // the isolation root and the active layer; session state like the selection
     std::string title = "Untitled";
     std::string currentPath; // where Save writes without asking; empty until the first save or open
 
@@ -28,6 +30,14 @@ struct DocumentSession
     // not as it is now: edits made while it ran stay unsaved.
     void markSavedAt(unsigned revision) { savedRevision = revision; }
 
+    // After anything that can remove nodes (undo, delete, ungroup): forgets the
+    // selected nodes, the isolation root and the active layer that are gone.
+    void pruneToDocument()
+    {
+        selection.prune(drawing.document());
+        scope.prune(drawing.document());
+    }
+
     // Counts how often the whole document was replaced (New, Open). Revisions
     // cannot tell: a new document starts a new history. A background job notes it
     // when it starts and compares when it ends, so it never writes its result
@@ -39,6 +49,7 @@ struct DocumentSession
     {
         drawing.reset(width, height);
         selection.clear();
+        scope = EditScope{};
         title = "Untitled";
         currentPath.clear();
         markSaved();
@@ -60,8 +71,12 @@ struct DocumentSession
     // worker) the document. Clean afterwards.
     void adoptLoaded(litevector::Loaded&& loaded, const std::string& path)
     {
-        drawing.setDocument(std::move(loaded.shapes), loaded.width, loaded.height);
+        drawing.setDocument(std::move(loaded.layers), std::move(loaded.artboards), std::move(loaded.guides));
         selection.clear();
+        scope = EditScope{};
+        // Start on the top layer, so new shapes are not drawn under the others.
+        const Node* root = findNode(drawing.document(), drawing.document().root);
+        scope.activeLayer = root->children.back();
         markSaved();
         currentPath = path;
         title = baseName(path);

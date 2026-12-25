@@ -15,7 +15,7 @@
 // made outside a gesture is its own step.
 namespace styleedit
 {
-inline void beginGesture(DocumentSession& doc) { doc.drawing.beginEdit(doc.selection.ids()); }
+inline void beginGesture(DocumentSession& doc) { doc.drawing.beginEdit(doc.selection.shapeIds(doc.drawing.document())); }
 
 inline void endGesture(DocumentSession& doc) { doc.drawing.commitEdit(); }
 
@@ -36,10 +36,10 @@ void apply(DocumentSession& doc, ToolState& tools, Change change)
     if (doc.selection.empty())
         return;
     std::vector<Shape> changed;
-    for (const Shape& s : doc.drawing.shapes())
-        if (doc.selection.has(s.id))
+    for (NodeId id : doc.selection.shapeIds(doc.drawing.document()))
+        if (const Shape* s = doc.drawing.find(id))
         {
-            Shape next = s;
+            Shape next = *s;
             change(next.style);
             changed.push_back(std::move(next));
         }
@@ -108,10 +108,10 @@ inline void syncFromSelection(const DocumentSession& doc, ToolState& tools)
         return;
     tools.syncedSelection = selRev;
     tools.syncedDrawing = drawRev;
-    for (const Shape& s : doc.drawing.shapes())
-        if (doc.selection.has(s.id))
+    for (NodeId id : doc.selection.shapeIds(doc.drawing.document()))
+        if (const Shape* s = doc.drawing.find(id))
         {
-            tools.style = s.style;
+            tools.style = s->style;
             return;
         }
 }

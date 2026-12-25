@@ -4,17 +4,32 @@
 #include "core/style/style_defaults.hpp"
 #include "core/tools/shape_tool.hpp"
 
-// A rectangle: four corner anchors. Shift makes a square, Alt draws from the
-// center. Kept only if both sides are at least `minDist`.
+namespace shape
+{
+// Puts the unit circle at `center`, with radius `r`, turned by `angle`.
+inline Affine aroundCenter(Point center, double r, double angle)
+{
+    return Affine::translation(center).after(Affine::rotation({0, 0}, angle).after(Affine::scaling({0, 0}, r, r)));
+}
+} // namespace shape
+
+// A rectangle: four corner anchors, or eight when the corner radius option is above
+// 0. Shift makes a square, Alt draws from the center. Kept only if both sides are at least `minDist`.
 class RectTool final : public ShapeTool
 {
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
+    std::optional<Made> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         const Bounds box = shape::makeBox(start, end, mods.shift, mods.alt);
         if (box.width() < minDist || box.height() < minDist)
             return std::nullopt;
-        return shape::rectPath(box);
+        LiveShape live;
+        live.kind = LiveKind::Rect;
+        live.width = box.width();
+        live.height = box.height();
+        live.radius = options_.cornerRadius;
+        live.placement = Affine::translation({box.x0, box.y0});
+        return Made{livePath(live), live};
     }
 };
 
@@ -23,12 +38,12 @@ protected:
 class EllipseTool final : public ShapeTool
 {
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
+    std::optional<Made> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         const Bounds box = shape::makeBox(start, end, mods.shift, mods.alt);
         if (box.width() < minDist || box.height() < minDist)
             return std::nullopt;
-        return shape::ellipsePath(box);
+        return Made{shape::ellipsePath(box), std::nullopt};
     }
 };
 
@@ -37,15 +52,15 @@ protected:
 class LineTool final : public ShapeTool
 {
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
+    std::optional<Made> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         if (mods.shift)
             end = shape::constrainLine(start, end);
         if (distance(start, end) < minDist)
             return std::nullopt;
         if (mods.alt)
-            return shape::linePath(start * 2.0 - end, end);
-        return shape::linePath(start, end);
+            return Made{shape::linePath(start * 2.0 - end, end), std::nullopt};
+        return Made{shape::linePath(start, end), std::nullopt};
     }
     ShapeStyle styleFor(const ShapeStyle& current) const override
     {
@@ -61,17 +76,18 @@ protected:
 // pointer, Shift keeps the polygon upright.
 class PolygonTool final : public ShapeTool
 {
-public:
-    static constexpr int kSides = 6;
-
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
+    std::optional<Made> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         const double r = distance(start, end);
         if (r < minDist)
             return std::nullopt;
         const double angle = mods.shift ? -shape::kPi / 2 : std::atan2(end.y - start.y, end.x - start.x);
-        return shape::polygonPath(start, r, kSides, angle);
+        LiveShape live;
+        live.kind = LiveKind::Polygon;
+        live.count = std::clamp(options_.polygonSides, kMinLiveCount, kMaxLiveCount);
+        live.placement = shape::aroundCenter(start, r, angle);
+        return Made{livePath(live), live};
     }
 };
 
@@ -79,17 +95,18 @@ protected:
 // the star upright.
 class StarTool final : public ShapeTool
 {
-public:
-    static constexpr int kPoints = 5;
-    static constexpr double kInnerRatio = 0.5; // inner radius / outer radius
-
 protected:
-    std::optional<Path> make(Point start, Point end, const PointerMods& mods, double minDist) const override
+    std::optional<Made> make(Point start, Point end, const PointerMods& mods, double minDist) const override
     {
         const double r = distance(start, end);
         if (r < minDist)
             return std::nullopt;
         const double angle = mods.shift ? -shape::kPi / 2 : std::atan2(end.y - start.y, end.x - start.x);
-        return shape::starPath(start, r, r * kInnerRatio, kPoints, angle);
+        LiveShape live;
+        live.kind = LiveKind::Star;
+        live.count = std::clamp(options_.starPoints, kMinLiveCount, kMaxLiveCount);
+        live.innerPercent = std::clamp(options_.starInnerPercent, 1, 99);
+        live.placement = shape::aroundCenter(start, r, angle);
+        return Made{livePath(live), live};
     }
 };

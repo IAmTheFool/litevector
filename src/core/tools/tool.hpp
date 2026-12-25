@@ -6,10 +6,13 @@
 #include <utility>
 #include <vector>
 #include "core/document/drawing.hpp"
+#include "core/document/edit_scope.hpp"
 #include "core/document/hit_test.hpp"
 #include "core/document/selection.hpp"
 #include "core/geometry/bounds.hpp"
 #include "core/geometry/point.hpp"
+#include "core/geometry/snap.hpp"
+#include "core/tools/tool_options.hpp"
 
 // The tools the toolbox offers. Add a new tool before `Count`; the table in
 // core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
@@ -23,6 +26,10 @@ enum class ToolId
     Line,
     Polygon,
     Star,
+    Rotate,
+    Scale,
+    Reflect,
+    Shear,
     Hand,
     Count, // not a tool: how many there are
 };
@@ -80,14 +87,37 @@ struct ToolContext
     Drawing& drawing;
     Selection& selection;
     const ShapeStyle& style; // the look a new shape gets
+    EditScope& scope;        // where the user is working (isolation root, active layer)
     double pxScale;      // logical units per document unit (Viewport::pxScale())
     bool outlineView = false; // outline view is on: only path lines can be picked
+    ToolOptions options;      // the settings of the shape tools (sides, points, corner radius)
+    SnapSettings snap;        // what the pointer snaps to (core/geometry/snap.hpp)
 
     // What counts as being on a shape right now (see HitMode).
     HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }
 
     // A screen distance in document units.
     double docDistance(double screenUnits) const { return screenUnits / pxScale; }
+
+    // The group being edited from inside, or 0 (EditScope::isolation).
+    NodeId isolation() const { return scope.isolation(drawing.document()); }
+
+    // Where a new shape goes, or 0 when that place is hidden or locked and nothing
+    // may be put there (EditScope::insertParent). A tool that makes shapes checks it.
+    NodeId insertParent() const { return scope.insertParent(drawing.document()); }
+
+    // Whether the shape can be picked now: it can be edited and, inside an isolation
+    // root, lies in it.
+    bool pickable(NodeId shape) const { return isSelectable(drawing.document(), shape, isolation()); }
+
+    // The topmost shape under the point that can be picked, within the hit tolerance.
+    std::optional<NodeId> hit(Point p) const
+    {
+        return hitShape(drawing, p, docDistance(kHitTolerance), hitMode(), isolation());
+    }
+
+    // What a click on this shape selects (selectionUnit in the current scope).
+    NodeId unitOf(NodeId shape) const { return selectionUnit(drawing.document(), shape, isolation()); }
 };
 
 // What a tool wants drawn on top of the picture, in document units. Pure data:
@@ -98,6 +128,8 @@ struct ToolOverlay
     std::optional<Bounds> marquee;   // a dashed selection rectangle
     std::vector<Point> anchors;      // small squares (a path under construction)
     std::vector<std::pair<Point, Point>> handles; // (anchor, handle tip): a line and a knob
+    std::optional<Point> origin; // the point a Rotate/Scale/Reflect/Shear tool works around
+    std::vector<SnapMark> snapMarks; // temporary alignment lines: what the pointer snapped to
 };
 
 // A tool turns pointer events into changes of the document, through the

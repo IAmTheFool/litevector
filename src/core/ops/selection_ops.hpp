@@ -7,44 +7,62 @@
 #include <set>
 #include <vector>
 #include "core/document/drawing.hpp"
+#include "core/document/shape_transform.hpp"
 #include "core/document/path_geometry.hpp"
+#include "core/document/scope.hpp"
 #include "core/document/selection.hpp"
 #include "core/geometry/affine.hpp"
 #include "core/ops/anchor_ops.hpp"
 
-// Operations on the selected shapes. Each one is a single undo step (or does
-// nothing and records none), and leaves the selection pointing at what it should.
+// Operations on the selection. Each one is a single undo step (or does nothing and
+// records none), and leaves the selection pointing at what it should. A selected
+// group is one thing for group, arrange, copy and delete, and its shapes are the
+// shapes for move, style and align (Selection::shapeIds).
 namespace selops
 {
-// The selected shapes that are on the page, bottom first.
+// The shapes the selection stands for that can be edited, bottom first.
 inline std::vector<Shape> selectedShapes(const Drawing& d, const Selection& sel)
 {
     std::vector<Shape> out;
-    for (const Shape& s : d.shapes())
-        if (sel.has(s.id))
-            out.push_back(s);
+    for (NodeId id : sel.shapeIds(d.document()))
+        if (const Shape* s = d.find(id))
+            out.push_back(*s);
     return out;
 }
 
-// The box around the selected shapes' paths, or nothing when none is selected.
+// The box around the paths of those shapes, or nothing when none is selected.
 inline std::optional<Bounds> selectionBounds(const Drawing& d, const Selection& sel)
 {
     std::optional<Bounds> all;
-    for (const Shape& s : d.shapes())
-        if (sel.has(s.id))
-            all = unitedBounds(all, pathsBounds(s.subpaths));
+    for (NodeId id : sel.shapeIds(d.document()))
+        if (const Shape* s = d.find(id))
+            all = unitedBounds(all, pathsBounds(s->subpaths));
     return all;
 }
 
-inline void selectAll(const Drawing& d, Selection& sel)
+// Selects everything that can be picked: what a click on each shape would select,
+// so a group is selected whole. Inside an isolation root, only what is in it.
+inline void selectAll(const Drawing& d, Selection& sel, NodeId isolationRoot = 0)
 {
-    std::vector<ShapeId> ids;
+    std::vector<NodeId> ids;
     for (const Shape& s : d.shapes())
-        ids.push_back(s.id);
+        if (isSelectable(d.document(), s.id, isolationRoot))
+            if (const NodeId unit = selectionUnit(d.document(), s.id, isolationRoot))
+                ids.push_back(unit);
     sel.set(ids);
 }
 
-// Removes the selected shapes.
+// Replaces a selection that holds groups by their shapes (the Direct Selection tool
+// works on shapes and anchors). Does nothing, and keeps the anchors, when the
+// selection already holds only shapes.
+inline void expandToShapes(const Drawing& d, Selection& sel)
+{
+    const bool onlyShapes = std::all_of(sel.nodes().begin(), sel.nodes().end(), [&](NodeId id) { return d.find(id) != nullptr; });
+    if (!onlyShapes)
+        sel.set(sel.shapeIds(d.document()));
+}
+
+// Removes the selected shapes, and the shapes of the selected groups.
 inline void deleteShapes(Drawing& d, Selection& sel)
 {
     d.removeShapes(sel.ids());
@@ -55,7 +73,7 @@ inline void deleteShapes(Drawing& d, Selection& sel)
 // and a shape left with no path goes with it.
 inline void deleteAnchors(Drawing& d, Selection& sel)
 {
-    std::vector<ShapeId> gone;
+    std::vector<NodeId> gone;
     std::vector<Shape> changed;
     for (const Shape& s : d.shapes())
     {
@@ -80,14 +98,14 @@ inline void deleteAnchors(Drawing& d, Selection& sel)
                 kept.push_back(std::move(trimmed));
         }
         next.subpaths = std::move(kept);
+        next.live.reset();
         if (next.subpaths.empty())
             gone.push_back(s.id);
         else
             changed.push_back(std::move(next));
     }
-    d.replaceShapes(changed);
-    d.removeShapes(gone);
-    sel.prune(d.page());
+    d.modifyAndRemove(changed, gone); // one step, even when both happen
+    sel.prune(d.document());
     sel.clearAnchors();
 }
 
@@ -98,7 +116,7 @@ inline bool transform(Drawing& d, const Selection& sel, const Affine& m)
     if (changed.empty())
         return false;
     for (Shape& s : changed)
-        s.subpaths = transformed(s.subpaths, m);
+        transformShape(s, m);
     d.replaceShapes(changed);
     return true;
 }
@@ -119,32 +137,30 @@ inline bool rotate90(Drawing& d, const Selection& sel, bool clockwise)
 
 inline void arrange(Drawing& d, const Selection& sel, ZMove move) { d.reorder(sel.ids(), move); }
 
-// Joins the selected shapes into one group (two or more are needed). Returns
-// whether it did. Shapes keep their place in the drawing order.
-inline bool group(Drawing& d, const Selection& sel)
+// Joins the selected things (shapes and groups) into one new group (two or more are
+// needed) and selects it. The new group goes just above the topmost of them.
+// Returns its id, or 0 when nothing was done.
+inline NodeId group(Drawing& d, Selection& sel)
 {
-    if (sel.count() < 2)
-        return false;
-    const std::uint32_t g = d.newGroupId();
-    std::vector<Shape> changed = selectedShapes(d, sel);
-    for (Shape& s : changed)
-        s.group = g;
-    d.replaceShapes(changed);
-    return true;
+    const NodeId id = d.group(sel.ids());
+    if (id != 0)
+        sel.only(id);
+    return id;
 }
 
-// Takes the selected shapes out of their groups. Returns whether any was in one.
-inline bool ungroup(Drawing& d, const Selection& sel)
+// Dissolves the selected groups, one level, and selects what was in them. Returns
+// whether any group was dissolved.
+inline bool ungroup(Drawing& d, Selection& sel)
 {
-    std::vector<Shape> changed;
-    for (Shape s : selectedShapes(d, sel))
-        if (s.group != 0)
-        {
-            s.group = 0;
-            changed.push_back(std::move(s));
-        }
-    d.replaceShapes(changed);
-    return !changed.empty();
+    std::vector<NodeId> released;
+    for (NodeId id : orderedItems(d.document(), sel.ids()))
+        if (const Node* n = findNode(d.document(), id); n && isGroup(n->content))
+            released.insert(released.end(), n->children.begin(), n->children.end());
+    if (!d.ungroup(sel.ids()))
+        return false;
+    sel.set(released);
+    sel.prune(d.document()); // a locked member of the group stays out of the selection
+    return true;
 }
 
 // Closes the selected open paths (Join). Returns whether any was open.
@@ -158,6 +174,7 @@ inline bool closePaths(Drawing& d, const Selection& sel)
             if (!path.closed && path.anchors.size() >= 2)
             {
                 path.closed = true;
+                s.live.reset();
                 any = true;
             }
         if (any)

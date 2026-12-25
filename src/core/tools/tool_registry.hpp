@@ -8,6 +8,7 @@
 #include "core/tools/pen_tool.hpp"
 #include "core/tools/select_tool.hpp"
 #include "core/tools/tool.hpp"
+#include "core/tools/transform_tools.hpp"
 
 // Everything the app knows about each tool, in one table. To add a tool: write
 // the class, add its id to ToolId (before Count), and add ONE row below, in the
@@ -39,6 +40,10 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Line, "Line", 'L', makeTool<LineTool>},
     {ToolId::Polygon, "Polygon", 'G', makeTool<PolygonTool>},
     {ToolId::Star, "Star", 'S', makeTool<StarTool>},
+    {ToolId::Rotate, "Rotate", 'Q', makeTool<RotateTool>},
+    {ToolId::Scale, "Scale", 'W', makeTool<ScaleTool>},
+    {ToolId::Reflect, "Reflect", 'O', makeTool<ReflectTool>},
+    {ToolId::Shear, "Shear", 'K', makeTool<ShearTool>},
     {ToolId::Hand, "Hand", 'H', makeTool<HandTool>},
 }};
 

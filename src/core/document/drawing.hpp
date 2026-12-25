@@ -3,17 +3,22 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 #include "core/color/rgba.hpp"
 #include "core/document/commands.hpp"
+#include "core/document/compound_ops.hpp"
+#include "core/document/document_build.hpp"
 #include "core/document/drawing_types.hpp"
 #include "core/document/edit_session.hpp"
 #include "core/document/history.hpp"
+#include "core/document/layer_ops.hpp"
+#include "core/document/shape_list.hpp"
+#include "core/document/structure_ops.hpp"
 
-// The picture: shapes in drawing order (the first is at the bottom), a page size
-// and the history of the edits made to them.
+// The picture: a document (layers, groups and shapes in a tree, and a page size)
+// and the history of the edits made to it. shapes() lists the shapes in drawing
+// order (the first is at the bottom); document() is the tree itself.
 //
 // Every change bumps revision(), so a view repaints by comparing revisions
 // instead of every handler remembering to set a dirty flag.
@@ -27,106 +32,98 @@
 class Drawing
 {
 public:
-    Drawing()
-    {
-        page_.width = static_cast<int>(kPageW);
-        page_.height = static_cast<int>(kPageH);
-    }
+    Drawing() : document_(makeDocument(static_cast<int>(kPageW), static_cast<int>(kPageH))) {}
 
-    const std::vector<Shape>& shapes() const { return page_.shapes; }
-    int width() const { return page_.width; }
-    int height() const { return page_.height; }
+    // The shapes in drawing order. Valid until the next edit.
+    const ShapeList& shapes() const
+    {
+        if (shapesRevision_ != revision_)
+        {
+            shapes_ = ShapeList(allShapes(document_));
+            shapesRevision_ = revision_;
+        }
+        return shapes_;
+    }
+    int width() const { return document_.width(); }
+    int height() const { return document_.height(); }
     unsigned revision() const { return revision_; }
     bool editOpen() const { return edit_.open(); }
     bool canUndo() const { return !edit_.open() && history_.canUndo(); }
     bool canRedo() const { return !edit_.open() && history_.canRedo(); }
-    const Page& page() const { return page_; }
-
+    const Document& document() const { return document_; }
     // The shape with this id, or null.
-    const Shape* find(ShapeId id) const { return findShape(page_, id); }
-
-    // The ids of every shape in `id`'s group, or just `id` for a shape on its own.
-    std::vector<ShapeId> groupOf(ShapeId id) const
-    {
-        const Shape* s = find(id);
-        if (!s || s->group == 0)
-            return {id};
-        std::vector<ShapeId> out;
-        for (const Shape& o : page_.shapes)
-            if (o.group == s->group)
-                out.push_back(o.id);
-        return out;
-    }
-
+    const Shape* find(NodeId id) const { return findShape(document_, id); }
     // A copy of the picture right now, for work on another thread (saving).
-    DrawingSnapshot snapshot() const { return DrawingSnapshot{page_, revision_}; }
-
-    // A group number no shape has yet.
-    std::uint32_t newGroupId() { return nextGroup_++; }
+    DrawingSnapshot snapshot() const { return DrawingSnapshot{document_, revision_}; }
 
     // ---- adding and removing ----
-
-    // Puts a shape on top, as one undo step, and returns its new id (the id in
-    // `shape` is ignored). A new edit discards the redo history.
-    ShapeId addShape(Shape shape) { return addShapes({std::move(shape)}).front(); }
-
-    // Puts several shapes on top as ONE undo step (paste, duplicate). Returns their
-    // new ids in order.
-    std::vector<ShapeId> addShapes(std::vector<Shape> shapes)
+    // Puts a shape on top inside `parent` (a layer or a group; by default, and when
+    // that is not one, the first layer), as one undo step, and returns its new id
+    // (the id in `shape` is ignored). A new edit discards the redo history.
+    NodeId addShape(Shape shape, NodeId parent = 0) { return addShapes({std::move(shape)}, parent).front(); }
+    // Puts several shapes on top as ONE undo step (duplicate). Returns their new
+    // ids in order.
+    std::vector<NodeId> addShapes(std::vector<Shape> shapes, NodeId parent = 0)
     {
-        commitEdit();
-        std::vector<ShapeId> ids;
+        std::vector<Subtree> trees;
         for (Shape& s : shapes)
-        {
-            s.id = nextId_++;
-            nextGroup_ = std::max(nextGroup_, s.group + 1);
-            ids.push_back(s.id);
-        }
-        if (!shapes.empty())
-            history_.execute(page_, std::make_unique<AddShapesCommand>(std::move(shapes)));
-        touch();
-        return ids;
+            trees.push_back(Subtree{0, {}, std::move(s), {}});
+        return addSubtrees(std::move(trees), parent);
     }
-
-    // Removes the shapes with these ids (those that exist), as one undo step.
-    void removeShapes(const std::vector<ShapeId>& ids)
+    // Puts whole subtrees (shapes and groups, as copied) on top inside `parent` as ONE
+    // undo step (paste). Returns the ids of the nodes put in, one per subtree: what
+    // the user would select. A parent that is not a layer or group, or too deep for
+    // the subtrees, means the first layer.
+    std::vector<NodeId> addSubtrees(std::vector<Subtree> trees, NodeId parent = 0)
     {
         commitEdit();
-        std::unordered_set<ShapeId> want(ids.begin(), ids.end());
-        std::vector<ShapeId> present;
-        for (const Shape& s : page_.shapes)
-            if (want.contains(s.id))
-                present.push_back(s.id);
-        if (present.empty())
-            return;
-        history_.execute(page_, std::make_unique<RemoveShapesCommand>(std::move(present)));
-        touch();
+        std::vector<NodeId> topIds;
+        int tallest = 0;
+        for (Subtree& t : trees)
+        {
+            assignIds(t, nextId_);
+            topIds.push_back(t.id);
+            tallest = std::max(tallest, subtreeHeight(t));
+        }
+        if (trees.empty())
+            return topIds;
+        const Node* target = findNode(document_, parent);
+        if (!target || !(isLayer(target->content) || isGroup(target->content)) || depthOf(document_, parent) + 1 + tallest > kMaxDepth)
+            target = findNode(document_, firstLayer(document_));
+        run(std::make_unique<InsertNodesCommand>(target->id, target->children.size(), std::move(trees)));
+        return topIds;
     }
-
-    // Removes every shape, as one undo step. Does nothing when the page is empty.
+    // Removes these shapes (those that exist and can be edited), or those of these
+    // groups, and the groups left with none, as one undo step.
+    void removeShapes(const std::vector<NodeId>& ids)
+    {
+        commitEdit();
+        if (auto cmd = structure::remove(document_, ids))
+            run(std::move(cmd));
+    }
+    // Removes every shape that can be edited, as one undo step. Does nothing when
+    // there are none.
     void clear()
     {
-        std::vector<ShapeId> all;
-        for (const Shape& s : page_.shapes)
+        std::vector<NodeId> all;
+        for (const Shape& s : shapes())
             all.push_back(s.id);
         removeShapes(all);
     }
 
     // ---- live edits: one drag is one undo step ----
-
     // Starts an edit of these shapes (those that exist). A previous open edit is
     // committed first.
-    void beginEdit(const std::vector<ShapeId>& ids)
+    void beginEdit(const std::vector<NodeId>& ids)
     {
         commitEdit();
-        edit_.begin(page_, ids);
+        edit_.begin(document_, ids);
     }
-
     // Replaces a shape that is part of the open edit (matched by its id). False,
     // and nothing changed, when there is no open edit or the shape is not in it.
     bool editShape(const Shape& changed)
     {
-        Shape* now = edit_.target(page_, changed.id);
+        Shape* now = edit_.target(document_, changed.id);
         if (!now)
             return false;
         if (!(*now == changed))
@@ -136,25 +133,21 @@ public:
         }
         return true;
     }
-
     // The shape as it was when the open edit began, or null.
-    const Shape* editStart(ShapeId id) const { return edit_.start(id); }
-
+    const Shape* editStart(NodeId id) const { return edit_.start(id); }
     // Ends the open edit and records it as one undo step, if anything changed.
     // Returns whether a step was recorded. Does nothing without an open edit.
-    bool commitEdit() { return edit_.commit(page_, history_); }
-
+    bool commitEdit() { return edit_.commit(document_, history_); }
     // Ends the open edit and puts every shape back as it was.
     void cancelEdit()
     {
-        if (edit_.cancel(page_))
+        if (edit_.cancel(document_))
             touch();
     }
-
     // One undo step that replaces these shapes (matched by id) by the given ones.
     void replaceShapes(const std::vector<Shape>& changed)
     {
-        std::vector<ShapeId> ids;
+        std::vector<NodeId> ids;
         for (const Shape& s : changed)
             ids.push_back(s.id);
         beginEdit(ids);
@@ -163,47 +156,93 @@ public:
         commitEdit();
     }
 
-    // Changes the drawing order of these shapes, as one undo step. Shapes keep
-    // their order among themselves. Does nothing when the order would not change.
-    void reorder(const std::vector<ShapeId>& ids, ZMove move)
+    // ---- structure ----
+    // Puts these nodes (shapes, or groups that stay whole) into one new group, as one
+    // undo step. Needs two or more. Returns the new group's id, or 0 when it did not.
+    NodeId group(const std::vector<NodeId>& ids)
     {
         commitEdit();
-        const std::unordered_set<ShapeId> chosen(ids.begin(), ids.end());
-        std::vector<ShapeId> before, after;
-        for (const Shape& s : page_.shapes)
-            before.push_back(s.id);
-        after = arrangedOrder(before, chosen, move);
-        if (after == before)
-            return;
-        history_.execute(page_, std::make_unique<ReorderCommand>(std::move(before), std::move(after)));
-        touch();
+        const NodeId id = nextId_;
+        auto cmd = structure::group(document_, ids, id);
+        if (!cmd)
+            return 0;
+        ++nextId_;
+        run(std::move(cmd));
+        return id;
+    }
+    // Dissolves the groups among these nodes, one level, as one undo step. Returns
+    // whether any group was dissolved.
+    bool ungroup(const std::vector<NodeId>& ids) { return runIfAny(structure::ungroup(document_, ids)); }
+    // Changes the drawing order of these nodes among their siblings, as one undo
+    // step. A group moves as one. Does nothing when the order would not change.
+    void reorder(const std::vector<NodeId>& ids, ZMove move) { runIfAny(structure::reorder(document_, ids, move)); }
+    // Joins these shapes into one compound shape (see compound_ops.hpp) as one undo
+    // step. Returns the shape that holds them all, or 0 when there were fewer than two.
+    NodeId makeCompound(const std::vector<NodeId>& ids)
+    {
+        commitEdit();
+        NodeId into = 0;
+        runIfAny(structure::makeCompound(document_, ids, into));
+        return into;
+    }
+    // Splits the compound shapes among these into one shape per path, as one undo
+    // step. Returns every shape that came out (empty when there was none to split).
+    std::vector<NodeId> releaseCompound(const std::vector<NodeId>& ids)
+    {
+        commitEdit();
+        std::vector<NodeId> made;
+        runIfAny(structure::releaseCompound(document_, ids, nextId_, made));
+        return made;
+    }
+
+    // ---- layers and names (see layer_ops.hpp); each is one undo step ----
+    // A new layer above `above`. Returns its id.
+    NodeId addLayer(NodeId above)
+    {
+        commitEdit();
+        const NodeId id = nextId_++;
+        run(structure::insertLayer(document_, above, id));
+        return id;
+    }
+    bool removeLayer(NodeId id) { return runIfAny(structure::removeLayer(document_, id)); }
+    bool moveLayer(NodeId id, ZMove move) { return runIfAny(structure::moveLayer(document_, id, move)); }
+    bool rename(NodeId id, const std::string& name) { return runIfAny(structure::rename(document_, id, name)); }
+    bool setGuides(const std::vector<Guide>& guides) { return runIfAny(structure::setGuides(document_, guides)); } // one step
+    bool setNodeFlags(NodeId id, std::optional<bool> visible, std::optional<bool> locked)
+    {
+        return runIfAny(structure::setFlags(document_, id, visible, locked));
+    }
+    // Replaces some shapes and removes others in one step.
+    bool modifyAndRemove(const std::vector<Shape>& changed, const std::vector<NodeId>& gone)
+    {
+        return runIfAny(structure::modifyAndRemove(document_, changed, gone));
     }
 
     // ---- whole document ----
-
-    // Replaces the whole document: shapes (their ids are ignored and given anew),
-    // and page size. Starts a fresh history.
+    // Replaces the whole document by one layer holding these shapes (their ids are
+    // ignored and given anew) and a page of this size. Starts a fresh history.
     void setDocument(std::vector<Shape> shapes, int width, int height)
     {
-        page_.shapes = std::move(shapes);
-        nextId_ = 1;
-        nextGroup_ = 1;
-        for (Shape& s : page_.shapes)
-        {
-            s.id = nextId_++;
-            nextGroup_ = std::max(nextGroup_, s.group + 1);
-        }
-        page_.width = clampSize(width);
-        page_.height = clampSize(height);
+        std::vector<Subtree> kids;
+        for (Shape& s : shapes)
+            kids.push_back(Subtree{0, {}, std::move(s), {}});
+        std::vector<Subtree> layers;
+        layers.push_back(Subtree{0, NodeInfo{"Layer 1"}, Layer{}, std::move(kids)});
+        setDocument(std::move(layers), {Artboard{"Artboard 1", 0, 0, width, height}});
+    }
+    // Replaces the whole document by these layers (ids ignored and given anew),
+    // artboards and guides. No layer: one empty layer; no artboard: one of the default
+    // size. Starts a fresh history.
+    void setDocument(std::vector<Subtree> layers, std::vector<Artboard> artboards, std::vector<Guide> guides = {})
+    {
+        document_ = buildDocument(std::move(layers), std::move(artboards), nextId_, std::move(guides));
         history_.reset();
         edit_.discard();
         touch();
     }
-
-    // A new empty page of this size: no shapes and no undo history. Sizes are
+    // A new empty document of this size: no shapes and no undo history. Sizes are
     // clamped to 1..8192.
-    void reset(int width, int height) { setDocument({}, width, height); }
-
+    void reset(int width, int height) { setDocument(std::vector<Shape>{}, width, height); }
     // Changes the page size and keeps every shape (shapes outside a smaller page
     // are kept), as one undo step. Does nothing when the size is already this.
     //
@@ -213,27 +252,24 @@ public:
     {
         width = clampSize(width);
         height = clampSize(height);
-        if (width == page_.width && height == page_.height)
+        if (width == this->width() && height == this->height())
             return;
         commitEdit();
-        history_.execute(page_, std::make_unique<ResizeCommand>(page_.width, page_.height, width, height));
-        touch();
+        run(std::make_unique<ResizeCommand>(this->width(), this->height(), width, height));
     }
-
     bool undo()
     {
         if (!canUndo())
             return false;
-        history_.undo(page_);
+        history_.undo(document_);
         touch();
         return true;
     }
-
     bool redo()
     {
         if (!canRedo())
             return false;
-        history_.redo(page_);
+        history_.redo(document_);
         touch();
         return true;
     }
@@ -241,11 +277,24 @@ public:
 private:
     static int clampSize(int v) { return std::clamp(v, kMinPageSize, kMaxPageSize); }
     void touch() { ++revision_; }
-
-    Page page_;
+    bool runIfAny(std::unique_ptr<Command> cmd)
+    {
+        commitEdit(); // an open drag touches shapes only, so `cmd` is still right
+        if (!cmd)
+            return false;
+        run(std::move(cmd));
+        return true;
+    }
+    void run(std::unique_ptr<Command> cmd)
+    {
+        history_.execute(document_, std::move(cmd));
+        touch();
+    }
+    Document document_;
     History history_;
     EditSession edit_;
     unsigned revision_ = 0;
-    ShapeId nextId_ = 1;
-    std::uint32_t nextGroup_ = 1;
+    NodeId nextId_ = 3; // 1 and 2 are the root and the first layer of a new document
+    mutable ShapeList shapes_{ShapeList::Pointers{}}; // shapes() as of shapesRevision_
+    mutable unsigned shapesRevision_ = ~0u;
 };
