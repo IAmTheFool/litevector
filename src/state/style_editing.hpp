@@ -76,6 +76,31 @@ inline void setJoin(DocumentSession& doc, ToolState& tools, StrokeJoin j)
     apply(doc, tools, [j](ShapeStyle& s) { s.join = j; });
 }
 
+inline void setMiterLimit(DocumentSession& doc, ToolState& tools, float m)
+{
+    apply(doc, tools, [m](ShapeStyle& s) { s.miterLimit = clampMiterLimit(m); });
+}
+inline void setDash(DocumentSession& doc, ToolState& tools, float d)
+{
+    apply(doc, tools, [d](ShapeStyle& s) { s.dash = clampDash(d); });
+}
+inline void setGap(DocumentSession& doc, ToolState& tools, float g)
+{
+    apply(doc, tools, [g](ShapeStyle& s) { s.gap = clampDash(g); });
+}
+// The alpha of the target color only: each shape keeps its own red, green and
+// blue, and one with no such color stays without.
+inline void setTargetAlpha(DocumentSession& doc, ToolState& tools, uint8_t alpha)
+{
+    const ColorTarget t = tools.target;
+    apply(doc, tools,
+          [t, alpha](ShapeStyle& s)
+          {
+              if (auto& c = t == ColorTarget::Fill ? s.fill : s.stroke)
+                  c->a = alpha;
+          });
+}
+
 // The [ and ] keys.
 inline void stepStrokeWidth(DocumentSession& doc, ToolState& tools, int direction)
 {

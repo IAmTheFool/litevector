@@ -127,6 +127,18 @@ inline void putShape(std::ostream& out, const Shape& s)
         out << "\" stroke-width=\"";
         putNumber(out, st.strokeWidth);
         out << "\" stroke-linecap=\"" << capName(st.cap) << "\" stroke-linejoin=\"" << joinName(st.join);
+        if (st.miterLimit != kDefaultMiterLimit)
+        {
+            out << "\" stroke-miterlimit=\"";
+            putNumber(out, st.miterLimit);
+        }
+        if (st.dash > 0.0f)
+        {
+            out << "\" stroke-dasharray=\"";
+            putNumber(out, st.dash);
+            out.put(' ');
+            putNumber(out, dashGapOf(st));
+        }
     }
     else
         out << "none";

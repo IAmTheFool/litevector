@@ -125,7 +125,7 @@ inline void arcTo(Path& path, Point centre, Point to)
 }
 
 // From the end of `a` to the start of `b`, which part at `a.corner`.
-inline void join(Path& path, const Piece& a, const Piece& b, double d, Join kind)
+inline void join(Path& path, const Piece& a, const Piece& b, double d, Join kind, double miterLimit)
 {
     const Point from = a.points.back(), to = b.points.front();
     if (distance(from, to) <= 1e-6)
@@ -139,7 +139,7 @@ inline void join(Path& path, const Piece& a, const Piece& b, double d, Join kind
     if (const double det = cross(a.out, b.in); outside && kind == Join::Miter && std::fabs(det) > 1e-9)
     {
         const Point tip = from + a.out * (cross(to - from, b.in) / det);
-        if (distance(tip, a.corner) <= kMiterLimit * std::fabs(d))
+        if (distance(tip, a.corner) <= miterLimit * std::fabs(d))
             lineTo(path, tip);
     }
     lineTo(path, to);
@@ -186,7 +186,7 @@ inline void mergeStraight(Path& path)
 // The path at distance `d` (not zero). A positive distance goes to the left of
 // the direction of travel. An open path gives an open one. An empty path when
 // there is nothing to offset.
-inline Path offset(const Path& source, double d, Join kind = Join::Miter)
+inline Path offset(const Path& source, double d, Join kind = Join::Miter, double miterLimit = kMiterLimit)
 {
     using namespace detail;
     const double tolerance = std::max(0.05, std::fabs(d) * 0.005);
@@ -206,12 +206,12 @@ inline Path offset(const Path& source, double d, Join kind = Join::Miter)
     for (std::size_t i = 0; i < pieces.size(); ++i)
     {
         if (i > 0)
-            join(path, pieces[i - 1], pieces[i], d, kind);
+            join(path, pieces[i - 1], pieces[i], d, kind, miterLimit);
         append(path, pieces[i], tolerance);
     }
     if (source.closed)
     {
-        join(path, pieces.back(), pieces.front(), d, kind);
+        join(path, pieces.back(), pieces.front(), d, kind, miterLimit);
         if (path.anchors.size() > 2 && distance(path.anchors.front().pos, path.anchors.back().pos) < 1e-6)
         {
             path.anchors.front().in = path.anchors.back().in;

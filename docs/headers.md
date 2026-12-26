@@ -161,10 +161,10 @@ One anchor of one path of one shape.
 
 Declares: `struct AnchorRef`, `class Selection`
 
-### `core/document/shape.hpp` (60 lines)
+### `core/document/shape.hpp` (71 lines)
 How the ends and the corners of a stroke look. The numbers are part of the .litevector format (version 1): never renumber.
 
-Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `struct ShapeStyle`, `struct Shape`
+Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `struct ShapeStyle`, `dashGapOf()`, `struct Shape`
 
 ### `core/document/shape_list.hpp` (66 lines)
 The shapes of a drawing in drawing order, bottom first, as a read-only list that looks like a vector of shapes: size(), [], front(), back(), begin(), end(). It holds pointers into the document, so it is valid until the next edit (as an iterator into a vector would be). Groups and layers are not in it; see Drawing::document().
@@ -304,10 +304,10 @@ Declares: `enum class Ref`, `enum class Field`, `refPoint()`, `struct Frame`, `f
 
 ## `src/core/style/`
 
-### `core/style/style_defaults.hpp` (72 lines)
+### `core/style/style_defaults.hpp` (93 lines)
 Which of the two colors the palette and the color picker change: the fill or the stroke (the front square of the fill/stroke widget).
 
-Declares: `enum class ColorTarget`, `clampStrokeWidth()`, `clampOpacity()`, `steppedStrokeWidth()`, `sliderToWidth()`, `widthToSlider()`, `sliderToOpacity()`, `opacityToSlider()`
+Declares: `enum class ColorTarget`, `clampStrokeWidth()`, `clampOpacity()`, `clampMiterLimit()`, `clampDash()`, `steppedStrokeWidth()`, `sliderToWidth()`, `widthToSlider()`, `sliderToOpacity()`, `opacityToSlider()`, `sliderToDash()`, `dashToSlider()`, `sliderToMiterLimit()`, `miterLimitToSlider()`, `sliderToAlpha()`, `alphaToSlider()`
 
 ## `src/core/tools/`
 
@@ -430,8 +430,8 @@ Declares: `class ZoomView`
 
 Declares: `baseName()`
 
-### `io/litevector_file.hpp` (232 lines)
-The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <pathCount>      a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
+### `io/litevector_file.hpp` (237 lines)
+The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
 
 Declares: `versionOf()`, `putColor()`, `putName()`, `putPath()`, `putLive()`, `putShapeBody()`, `putNode()`, `writeDocument()`, `write()`
 
@@ -440,12 +440,12 @@ Reading and saving .litevector files; the writer is in litevector_file.hpp.
 
 Declares: `struct Loaded`, `readName()`, `readNode()`, `readArtboard()`, `parse()`, `read()`, `saveAtomically()`, `save()`, `loadFile()`, `load()`
 
-### `io/litevector_read_shape.hpp` (105 lines)
+### `io/litevector_read_shape.hpp` (108 lines)
 Reading one shape of a .litevector file: its flags, colors, paths and (see litevector_file.hpp) what it was drawn as. Part of litevector_read.hpp.
 
 Declares: `readFlag()`, `readColor()`, `readAnchor()`, `readPath()`, `readLive()`, `readShape()`
 
-### `io/svg_export.hpp` (167 lines)
+### `io/svg_export.hpp` (179 lines)
 SVG export: the page as the viewBox, each shape as one <path>, in drawing order. Colors are written as #rrggbb with separate fill-opacity and stroke-opacity (the shape's opacity times each color's alpha), which is how the canvas paints them. Shapes outside the page are written too; the viewBox crops them. Groups are not written (SVG groups would change nothing about how it looks). Numbers go through io/text_numbers.hpp, so the output is the same on every machine.
 
 Declares: `putNumber()`, `putPoint()`, `putPathData()`, `hasLine()`, `putShapeData()`, `putHex()`, `capName()`, `joinName()`, `putShape()`, `writeSvg()`, `write()`, `toString()`, `save()`
@@ -522,10 +522,10 @@ What the status bar says about the state. Presentation, so it lives beside AppSt
 
 Declares: `zoomText()`, `cursorText()`, `statusText()`
 
-### `state/style_editing.hpp` (118 lines)
+### `state/style_editing.hpp` (143 lines)
 Changing the look: the fill/stroke widget, the palette, the color picker and the stroke controls all come here. A change goes to the style new shapes get AND, when something is selected, to every selected shape, as one undo step.  A drag (a slider, the color picker's square) makes many changes that must be one step: beginGesture() opens the drawing's edit session on the selected shapes, each change replaces them live, endGesture() records the whole drag. A change made outside a gesture is its own step.
 
-Declares: `beginGesture()`, `endGesture()`, `rememberTargetColor()`, `apply()`, `setTargetColor()`, `setStrokeWidth()`, `setOpacity()`, `setCap()`, `setJoin()`, `stepStrokeWidth()`, `swapFillAndStroke()`, `toggleTargetNone()`, `syncFromSelection()`
+Declares: `beginGesture()`, `endGesture()`, `rememberTargetColor()`, `apply()`, `setTargetColor()`, `setStrokeWidth()`, `setOpacity()`, `setCap()`, `setJoin()`, `setMiterLimit()`, `setDash()`, `setGap()`, `setTargetAlpha()`, `stepStrokeWidth()`, `swapFillAndStroke()`, `toggleTargetNone()`, `syncFromSelection()`
 
 ### `state/tool_state.hpp` (30 lines)
 What the user draws with: the look new shapes get, which of its two colors the palette changes, the tools and which one is active, the colors used recently, and the clipboard.
@@ -564,7 +564,7 @@ The file commands, shared by the buttons, the shortcuts and the "Save changes?" 
 
 Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`
 
-### `ui/root_view.hpp` (99 lines)
+### `ui/root_view.hpp` (102 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -621,8 +621,13 @@ Pointer and Space-key handling for the canvas: decides whether a press pans, dra
 
 Declares: `class CanvasPointer`
 
-### `ui/panels/color_popup.hpp` (265 lines)
-The color picker, shown as a popup over everything else: a full-window Position::Absolute layer (zIndex above the rest) that swallows pointer events and closes the popup when the click lands outside the panel, with the panel on top of it. Hidden through Style::display, so it costs nothing while closed.  zIndex in liteui is GLOBAL, not per parent: every absolute view in the tree is one layer in a single list, sorted by zIndex, for painting and for hit testing alike. So the panel (an absolute view inside the overlay) needs a HIGHER zIndex than the overlay, or the overlay would sit on top of it and swallow every press meant for the panel.  saturation/value square, hue bar, hex field, the colors drawn with recently  The picked color goes to the target square (fill or stroke) through styleedit::setTargetColor, so it changes the selection too; a drag in the square or the hue bar is one gesture, hence ONE undo step. The HSV the picker needs on top of that (a gray has no hue) lives in core's ColorPicker. Pinned in memory: the callbacks capture `this`.
+### `ui/panels/color_alpha_row.hpp` (53 lines)
+The color popup's alpha row: how see-through the target color is, as a slider and a percentage. A drag is one undo step; with no color there is nothing to set.
+
+Declares: `makeAlphaRow()`
+
+### `ui/panels/color_popup.hpp` (267 lines)
+The color picker, shown as a popup over everything else: a full-window Position::Absolute layer (zIndex above the rest) that swallows pointer events and closes the popup when the click lands outside the panel, with the panel on top of it. Hidden through Style::display, so it costs nothing while closed.  zIndex in liteui is GLOBAL, not per parent: every absolute view in the tree is one layer in a single list, sorted by zIndex, for painting and for hit testing alike. So the panel (an absolute view inside the overlay) needs a HIGHER zIndex than the overlay, or the overlay would sit on top of it and swallow every press meant for the panel.  saturation/value square, hue bar, hex field, alpha, the colors drawn with recently  The picked color goes to the target square (fill or stroke) through styleedit::setTargetColor, so it changes the selection too; a drag in the square or the hue bar is one gesture, hence ONE undo step. The HSV the picker needs on top of that (a gray has no hue) lives in core's ColorPicker. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class ColorPopup`
 
@@ -666,7 +671,7 @@ The modal "Rename" dialog (Overlay::RenameDialog, zIndex 170) for the node in st
 
 Declares: `class RenameDialog`
 
-### `ui/panels/shape_paint.hpp` (111 lines)
+### `ui/panels/shape_paint.hpp` (115 lines)
 Drawing one shape with the canvas path API: the one place that turns the document's paths and styles into liteui calls. The caller has already set up the translate/scale that maps document units onto the canvas.
 
 Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `drawable()`, `toCanvasFillRule()`, `addPath()`, `tracePath()`, `traceShape()`, `drawShape()`
@@ -675,6 +680,11 @@ Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `drawable()`, `toCa
 Second toolbar: the stroke width and the opacity (sliders with their values), the line cap and the line join. Like the palette, each control changes the style new shapes get and every selected shape; the sliders do it as ONE undo step per drag.
 
 Declares: `class StrokeBar`
+
+### `ui/panels/stroke_style_bar.hpp` (67 lines)
+Under the stroke bar (which is full at the default width): dash, gap and miter limit. As there, a change goes to new shapes and the selection, one undo step per drag.
+
+Declares: `class StrokeStyleBar`
 
 ### `ui/panels/tool_options_bar.hpp` (72 lines)
 Third toolbar: the options of the active tool, a slider and its value for each (corner radius, polygon sides, star points and inner radius). Built from kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all the time and shows only while its tool is the active one, so the bar keeps its height. The values apply to shapes drawn from now on and to the selected shapes that were drawn with them (option_editing.hpp); with the Selection tool the bar shows the options of the selected shape.
@@ -733,10 +743,10 @@ The "Recent" label and the row of the colors used lately, newest first. A slot i
 
 Declares: `makeRecentColorsRow()`
 
-### `ui/widgets/slider.hpp` (88 lines)
+### `ui/widgets/slider.hpp` (95 lines)
 A horizontal slider drawn on a canvas. The value is a position t in 0..1; what t means (a size, a percentage) is up to the caller, through `get` and `set`. `get` is polled every frame, so the thumb follows changes made elsewhere (a shortcut, a preset button) without a rebuild.  `begin` and `end` (optional) bracket one drag: begin() runs before the first set() of a press, end() when the press is over. A caller whose set() changes the document uses them to make the whole drag ONE undo step (see state/style_editing.hpp).
 
-Declares: `makeSlider()`, `void()`
+Declares: `makeSlider()`, `void()`, `bool()`
 
 ### `ui/widgets/swatch.hpp` (24 lines)
 A palette square. `current` says which color is held by the target square (the outline marks the matching swatch, read live), `pick` is what a click does.

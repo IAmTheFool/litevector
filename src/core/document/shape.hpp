@@ -25,10 +25,15 @@ enum class StrokeJoin : std::uint8_t
 inline constexpr float kMinStrokeWidth = 0.5f; // document units
 inline constexpr float kMaxStrokeWidth = 100.0f;
 inline constexpr float kMinOpacity = 0.05f; // the maximum is 1
+inline constexpr float kDefaultMiterLimit = 4.0f; // SVG's default
+inline constexpr float kMinMiterLimit = 1.0f;
+inline constexpr float kMaxMiterLimit = 20.0f;
+inline constexpr float kMaxDash = 100.0f; // a dash or a gap, in document units
 
 // The look of a shape: an optional fill, an optional stroke, and how the stroke
-// is drawn. `opacity` scales the alpha of both. The colors themselves stay
-// opaque in practice (the picker makes them so); the alpha is there for files.
+// is drawn. Each color has its own alpha (see-through colors), and `opacity`
+// scales the alpha of both. A miter corner longer than `miterLimit` times the
+// width is bevelled. The stroke is dashed when `dash` is above 0.
 struct ShapeStyle
 {
     std::optional<Rgba8> fill = Rgba8{255, 255, 255, 255};
@@ -36,10 +41,16 @@ struct ShapeStyle
     float strokeWidth = 2.0f;
     StrokeCap cap = StrokeCap::Butt;
     StrokeJoin join = StrokeJoin::Miter;
+    float miterLimit = kDefaultMiterLimit;
+    float dash = 0.0f; // length of a dash, document units; 0 is a solid line
+    float gap = 0.0f;  // space between dashes; 0 means the same as `dash`
     float opacity = 1.0f;
 
     friend constexpr bool operator==(const ShapeStyle&, const ShapeStyle&) = default;
 };
+
+// The gap a dashed stroke is drawn with.
+constexpr float dashGapOf(const ShapeStyle& s) { return s.gap > 0.0f ? s.gap : s.dash; }
 
 // One drawn object: one or more paths (a compound path: a donut is two) and its
 // look. The paths are filled together by `fillRule`; each is stroked on its own.

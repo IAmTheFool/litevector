@@ -16,6 +16,7 @@
 #include "ui/panels/tool_options_bar.hpp"
 #include "ui/panels/transform_panel.hpp"
 #include "ui/panels/stroke_bar.hpp"
+#include "ui/panels/stroke_style_bar.hpp"
 #include "ui/panels/tool_strip.hpp"
 #include "ui/app_menus.hpp"
 #include "ui/widgets/menu_model.hpp"
@@ -29,16 +30,17 @@ public:
     RootView(AppState& state, DamagePoller& damage)
         : menus_(makeAppMenus(state))
         , menuState_(std::make_shared<MenuState>(menus_.size()))
-        , appearance_(state, damage), strokeBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), rename_(state, damage), pathDialog_(state, damage)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), rename_(state, damage), pathDialog_(state, damage)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
         root_.style.height = Size::full();
-        // The top bar (title, menu headers, window buttons), then the three toolbars.
+        // The top bar (title, menu headers, window buttons), then the four toolbars.
         // Pressing the empty drag area closes an open menu.
         root_.addChild(makeTopBar("LiteVector", makeMenuHeaders(menus_, menuState_), [st = menuState_] { st->close(); }));
         root_.addChild(appearance_.view());
         root_.addChild(strokeBar_.view());
+        root_.addChild(styleBar_.view());
         root_.addChild(optionsBar_.view());
 
         // Under the bars: the tool strip on the left, the layers on the right, the canvas between.
@@ -82,6 +84,7 @@ private:
     std::shared_ptr<MenuState> menuState_;
     AppearanceBar appearance_;
     StrokeBar strokeBar_;
+    StrokeStyleBar styleBar_;
     ToolOptionsBar optionsBar_;
     InfoBar info_;
     ToolStrip toolStrip_;

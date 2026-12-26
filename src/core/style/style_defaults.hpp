@@ -16,6 +16,9 @@ enum class ColorTarget
 inline float clampStrokeWidth(float w) { return std::clamp(w, kMinStrokeWidth, kMaxStrokeWidth); }
 inline float clampOpacity(float o) { return std::clamp(o, kMinOpacity, 1.0f); }
 
+inline float clampMiterLimit(float m) { return std::clamp(m, kMinMiterLimit, kMaxMiterLimit); }
+inline float clampDash(float d) { return std::clamp(d, 0.0f, kMaxDash); }
+
 // The [ and ] keys. Steps are 0.5 below 2, 1 below 10, 5 from 10 to 50, 10 above,
 // and land on multiples of the step (12 -> 15 going up, 12 -> 10 going down).
 // direction > 0 grows, < 0 shrinks; the ends hold.
@@ -59,6 +62,24 @@ inline float opacityToSlider(float opacity)
 {
     return (clampOpacity(opacity) - kMinOpacity) / (1.0f - kMinOpacity);
 }
+
+// Dash and gap: quadratic like the width, in halves. Miter limit: linear, in halves.
+inline float sliderToDash(float t)
+{
+    t = std::clamp(t, 0.0f, 1.0f);
+    return clampDash(std::round(kMaxDash * t * t * 2.0f) / 2.0f);
+}
+inline float dashToSlider(float dash) { return std::sqrt(clampDash(dash) / kMaxDash); }
+inline float sliderToMiterLimit(float t)
+{
+    t = std::clamp(t, 0.0f, 1.0f);
+    return clampMiterLimit(std::round((kMinMiterLimit + (kMaxMiterLimit - kMinMiterLimit) * t) * 2.0f) / 2.0f);
+}
+inline float miterLimitToSlider(float m) { return (clampMiterLimit(m) - kMinMiterLimit) / (kMaxMiterLimit - kMinMiterLimit); }
+
+// A color's alpha, from and to a slider position.
+inline uint8_t sliderToAlpha(float t) { return static_cast<uint8_t>(std::lround(std::clamp(t, 0.0f, 1.0f) * 255.0f)); }
+inline float alphaToSlider(uint8_t a) { return static_cast<float>(a) / 255.0f; }
 
 inline constexpr std::array<Rgba8, 10> kPalette{{
     Rgba8{20, 20, 20, 255},   Rgba8{255, 255, 255, 255}, Rgba8{220, 50, 50, 255},

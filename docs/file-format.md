@@ -14,7 +14,7 @@ LITEVECTOR1
 <layerCount>
 L <visible> <locked> <name> <childCount>
 G <visible> <locked> <name> <childCount>
-S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
+S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
 <closed> <anchorCount>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
@@ -49,10 +49,13 @@ for older files); see rule 16 of `architecture.md`.
 The path itself is always stored in full. `live` is only read when the path still is exactly what the numbers produce; a shape edited anchor by anchor is stored without it, and a record that no longer matches is ignored.
 | `closed` | `1` if the path has a closing segment from its last anchor back to its first | `0` or `1` |
 | `hasFill`, `hasStroke` | `0` means "none": the following `r g b a` are written as `0 0 0 255` and ignored | `0` or `1` |
-| `r g b a` | color; `a` is the alpha of the color itself (the picker keeps it 255) | 0 to 255 (values outside are clamped on read) |
+| `r g b a` | color; `a` is the alpha of the color itself (the picker's Alpha slider) | 0 to 255 (values outside are clamped on read) |
 | `strokeWidth` | stroke width in document units | finite number, 0 or more |
 | `cap` | line cap: `0` butt, `1` round, `2` square | `0`, `1` or `2`; anything else rejects the file |
 | `join` | line join: `0` miter, `1` round, `2` bevel | `0`, `1` or `2`; anything else rejects the file |
+| `miterLimit` | a miter corner longer than this many stroke widths is bevelled | finite number, 1 or more |
+| `dash` | length of a dash in document units; `0` is a solid line | finite number, 0 or more |
+| `gap` | space between dashes; `0` means the same as `dash` | finite number, 0 or more |
 | `opacity` | multiplies the alpha of the fill and the stroke | 0 to 1 (clamped on read) |
 | `anchorCount` | anchors in this path | whole number |
 | `x y` | the anchor's position in document units (not scaled by zoom) | finite numbers |
@@ -79,7 +82,7 @@ LITEVECTOR1
 0 0 640 480 10 Artboard 1
 1
 L 1 0 7 Layer 1 1
-S 1 0 0  0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1
+S 1 0 0  0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 4 0 0 0.5 1 0
 1 4
 0 0 0 0 0 0 0
 10 0 0 0 0 0 0
@@ -89,7 +92,7 @@ S 1 0 0  0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 0.5 1
 
 (The layer is named "Layer 1", 7 bytes. The shape has no name, so its name is `0 `
 followed by a second space. It has one path, closed, with four anchors. The stroke is
-"none", so its color is written as `0 0 0 255` and the width, cap and join are kept only
+"none", so its color is written as `0 0 0 255` and the width, cap, join, miter limit and dashes are kept only
 so a stroke added later starts from them.)
 
 ## Reading
@@ -102,7 +105,7 @@ or read into a drawing that writes and reads back unchanged.
 * The file must be exactly what its counts say: it may not stop inside a number,
   and nothing but whitespace may follow the last node.
 * A value this version does not know (a flag other than 0 or 1, a cap or join
-  other than 0 to 2, a fill rule other than 0 or 1, a negative width, a node kind that is not `L`, `G` or `S`) rejects the file rather than being
+  other than 0 to 2, a fill rule other than 0 or 1, a negative width, dash or gap, a miter limit below 1, a node kind that is not `L`, `G` or `S`) rejects the file rather than being
   guessed at. Out-of-range colors and opacities are clamped.
 * Numbers are read with `std::from_chars`, never the stream's locale, so a file
   reads the same on every machine; `nan` and `inf` are refused.

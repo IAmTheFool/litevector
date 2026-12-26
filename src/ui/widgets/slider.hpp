@@ -15,7 +15,8 @@
 // set() of a press, end() when the press is over. A caller whose set() changes the
 // document uses them to make the whole drag ONE undo step (see state/style_editing.hpp).
 inline View makeSlider(DamagePoller& damage, float width, std::function<float()> get, std::function<void(float)> set,
-                       std::function<void()> begin = {}, std::function<void()> end = {})
+                       std::function<void()> begin = {}, std::function<void()> end = {},
+                       std::function<bool()> stale = {})
 {
     struct State
     {
@@ -52,7 +53,13 @@ inline View makeSlider(DamagePoller& damage, float width, std::function<float()>
         ctx.fill();
         st->lastPainted = t;
     };
-    v.canvasDamage = damage.watch([get, st] { return std::clamp(get(), 0.0f, 1.0f) != st->lastPainted; });
+    // `stale` asks for a repaint the value cannot tell of (a popup reopened).
+    v.canvasDamage = damage.watch(
+        [get, st, stale]
+        {
+            const bool reopened = stale && stale();
+            return std::clamp(get(), 0.0f, 1.0f) != st->lastPainted || reopened;
+        });
 
     auto pick = [set, width](const PointerEvent& e)
     {

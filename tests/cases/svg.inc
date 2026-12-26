@@ -115,3 +115,21 @@ TEST_CASE("SVG: save writes the file atomically and reports failure", "[svg][fil
     std::filesystem::remove(path);
     REQUIRE_FALSE(svg::save(d.snapshot(), (std::filesystem::temp_directory_path() / "vector_no_dir_zz" / "x.svg").string()));
 }
+
+TEST_CASE("SVG writes dashes, a changed miter limit and see-through colors", "[io][svg]")
+{
+    Drawing d;
+    Shape s = testRect(0, 0, 10, 10);
+    s.style.fill = Rgba8{255, 0, 0, 0};
+    s.style.miterLimit = 8;
+    s.style.dash = 5;
+    d.setDocument({s}, 100, 100);
+    const std::string out = svg::toString(d);
+    REQUIRE(out.find("fill-opacity=\"0\"") != std::string::npos);
+    REQUIRE(out.find("stroke-miterlimit=\"8\"") != std::string::npos);
+    REQUIRE(out.find("stroke-dasharray=\"5 5\"") != std::string::npos);
+
+    d.setDocument({testRect(0, 0, 10, 10)}, 100, 100);
+    REQUIRE(svg::toString(d).find("dasharray") == std::string::npos);
+    REQUIRE(svg::toString(d).find("miterlimit") == std::string::npos); // SVG's default
+}

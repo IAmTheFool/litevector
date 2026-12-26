@@ -222,3 +222,38 @@ TEST_CASE("syncFromSelection follows an undo", "[styleedit][sync]")
     styleedit::syncFromSelection(r.doc, r.tools);
     REQUIRE(r.tools.style.strokeWidth == 2.0f);
 }
+
+TEST_CASE("Dash, gap and miter limit are clamped and change the selection", "[style]")
+{
+    const ShapeStyle plain;
+    REQUIRE(plain.dash == 0.0f);
+    REQUIRE(plain.miterLimit == 4.0f);
+    ShapeStyle dashed;
+    dashed.dash = 6;
+    REQUIRE(dashGapOf(dashed) == 6.0f); // no gap given: the same as the dash
+    dashed.gap = 2;
+    REQUIRE(dashGapOf(dashed) == 2.0f);
+
+    REQUIRE(sliderToDash(0) == 0.0f);
+    REQUIRE(sliderToDash(1) == kMaxDash);
+    REQUIRE(sliderToDash(dashToSlider(12.5f)) == 12.5f);
+    REQUIRE(sliderToMiterLimit(0) == kMinMiterLimit);
+    REQUIRE(sliderToMiterLimit(1) == kMaxMiterLimit);
+    REQUIRE(sliderToMiterLimit(miterLimitToSlider(4)) == 4.0f);
+}
+
+TEST_CASE("Alpha changes only the alpha, each shape keeping its color", "[style]")
+{
+    DocumentSession doc;
+    ToolState tools;
+    Shape red = testRect(0, 0, 1, 1), none = testRect(2, 2, 3, 3);
+    red.style.fill = Rgba8{255, 0, 0, 255};
+    none.style.fill.reset();
+    const auto ids = doc.drawing.addShapes({red, none});
+    doc.selection.set(ids);
+    styleedit::setTargetAlpha(doc, tools, 128);
+    REQUIRE(doc.drawing.find(ids[0])->style.fill == Rgba8{255, 0, 0, 128});
+    REQUIRE_FALSE(doc.drawing.find(ids[1])->style.fill.has_value());
+    styleedit::setDash(doc, tools, 500);
+    REQUIRE(doc.drawing.find(ids[1])->style.dash == kMaxDash);
+}

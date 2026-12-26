@@ -25,7 +25,7 @@
 //   L <visible> <locked> <name> <childCount>     a layer, then its children
 //   G <visible> <locked> <name> <childCount>     a group, then its children
 //   S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a>
-//     <strokeWidth> <cap> <join> <opacity> <pathCount>      a shape
+//     <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape
 //   <closed> <anchorCount>                       one line per path of a shape,
 //   <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor
 // A name is written as "<length in bytes> <the bytes>". Coordinates are in document
@@ -145,6 +145,11 @@ inline void putShapeBody(std::ostream& out, const Shape& s)
     out.put(' ');
     textnum::putInt(out, static_cast<int>(s.style.join));
     out.put(' ');
+    for (const float v : {s.style.miterLimit, s.style.dash, s.style.gap})
+    {
+        textnum::putReal(out, v);
+        out.put(' ');
+    }
     textnum::putReal(out, s.style.opacity);
     out.put(' ');
     textnum::putSize(out, s.subpaths.size());

@@ -6,6 +6,7 @@
 #include "state/app_state.hpp"
 #include "core/color/color_picker.hpp"
 #include "state/style_editing.hpp"
+#include "ui/panels/color_alpha_row.hpp"
 #include "ui/color_convert.hpp"
 #include "ui/widgets/color_picker_paint.hpp"
 #include "ui/widgets/recent_colors_row.hpp"
@@ -21,7 +22,7 @@
 // HIGHER zIndex than the overlay, or the overlay would sit on top of it and
 // swallow every press meant for the panel.
 //
-//   saturation/value square, hue bar, hex field, the colors drawn with recently
+//   saturation/value square, hue bar, hex field, alpha, the colors drawn with recently
 //
 // The picked color goes to the target square (fill or stroke) through
 // styleedit::setTargetColor, so it changes the selection too; a drag in the square
@@ -72,6 +73,7 @@ public:
         panel.addChild(makeSquare());
         panel.addChild(makeHueBar());
         panel.addChild(makeHexRow());
+        panel.addChild(makeAlphaRow(state_, damage_, kSquareW));
         panel.addChild(makeRecentColorsRow(
             state_.recentColors,
             [this](const Rgba8& picked)

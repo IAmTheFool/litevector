@@ -91,6 +91,7 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
         ctx.setLineWidth(px);
         ctx.setLineCap(LineCap::Butt);
         ctx.setLineJoin(LineJoin::Miter);
+        ctx.setLineDash({});
         ctx.stroke();
         return;
     }
@@ -105,7 +106,10 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
         ctx.setLineWidth(s.style.strokeWidth);
         ctx.setLineCap(toCanvasCap(s.style.cap));
         ctx.setLineJoin(toCanvasJoin(s.style.join));
-        ctx.setMiterLimit(4.0f); // SVG's default, so the export looks the same
+        ctx.setMiterLimit(s.style.miterLimit);
+        if (s.style.dash > 0.0f)
+            ctx.setLineDash({s.style.dash, dashGapOf(s.style)});
         ctx.stroke();
+        ctx.setLineDash({}); // whatever is drawn next is solid
     }
 }

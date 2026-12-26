@@ -10936,7 +10936,9 @@ private:
                                                        : D2D1_CAP_STYLE_FLAT;
     D2D1_LINE_JOIN join = lineJoin_ == LineJoin::Round   ? D2D1_LINE_JOIN_ROUND
                           : lineJoin_ == LineJoin::Bevel ? D2D1_LINE_JOIN_BEVEL
-                                                         : D2D1_LINE_JOIN_MITER;
+                                                         // LOCAL PATCH: bevel past the miter limit, as canvas,
+                          // SVG and the GL backend do (plain MITER clips it).
+                          : D2D1_LINE_JOIN_MITER_OR_BEVEL;
     // D2D interprets dash array/offset values as multiples of stroke
     // width, whereas canvas's setLineDash/lineDashOffset are absolute
     // pixels — rescale to match.

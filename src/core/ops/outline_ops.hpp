@@ -116,7 +116,7 @@ inline std::vector<Path> offsetPaths(const Shape& s, double amount)
             if ((winding(own) < 0) != (around % 2 == 1))
                 d = -d;
         }
-        Path next = pathoffset::offset(path, d, kind);
+        Path next = pathoffset::offset(path, d, kind, static_cast<double>(s.style.miterLimit));
         const bool shrinking = path.closed && d * winding(sampled(path)) < 0;
         if (!next.anchors.empty() && !(shrinking && collapsed(next, path, std::fabs(d))))
             out.push_back(std::move(next));

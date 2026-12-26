@@ -81,10 +81,13 @@ inline bool readShape(textnum::TokenReader& t, Shape& s)
     float opacity = 1.0f;
     if (!t.readInt(rule) || !readColor(t, s.style.fill) ||
         !readColor(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
-        !t.readInt(cap) || !t.readInt(join) || !t.readReal(opacity) || !t.readSize(pathCount))
+        !t.readInt(cap) || !t.readInt(join) || !t.readReal(s.style.miterLimit) || !t.readReal(s.style.dash) ||
+        !t.readReal(s.style.gap) || !t.readReal(opacity) || !t.readSize(pathCount))
         return false;
     if (rule < 0 || rule > 1 || cap < 0 || cap > 2 || join < 0 || join > 2)
         return false; // a value this version does not know: refuse, never guess
+    if (s.style.miterLimit < kMinMiterLimit || s.style.dash < 0.0f || s.style.gap < 0.0f)
+        return false;
     s.fillRule = static_cast<ShapeFillRule>(rule);
     s.style.cap = static_cast<StrokeCap>(cap);
     s.style.join = static_cast<StrokeJoin>(join);
