@@ -10,7 +10,7 @@
 #include "ui/panels/shape_paint.hpp"
 
 // What is drawn over the picture: selection outlines, the Select tool's box and
-// handles, the Direct Selection tool's anchors and handles, and whatever the
+// handles, the anchors and handles (Direct Selection, Anchor Point, Scissors), and whatever the
 // active tool shows (a live shape, the Pen's path, a marquee). Editing aids only:
 // none of it is part of the document or of an export.
 namespace overlay_paint
@@ -77,7 +77,7 @@ inline void selectionBox(CanvasContext& ctx, const Drawing& d, const Selection& 
         square(ctx, boxhandle::position(*box, h), 7.0f, px, kWhite);
 }
 
-// The Direct Selection tool: every anchor of the selected shapes (hollow, filled
+// The tools that show anchors (toolShowsAnchors): every anchor of the selected shapes (hollow, filled
 // when selected) and the handles of the selected anchors.
 inline void anchorsAndHandles(CanvasContext& ctx, const Drawing& d, const Selection& sel, float px)
 {
@@ -184,7 +184,7 @@ inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Draw
     overlay_paint::selectionOutlines(ctx, d, sel, px);
     if (tool == ToolId::Select)
         overlay_paint::selectionBox(ctx, d, sel, px);
-    else if (tool == ToolId::DirectSelect)
+    else if (toolShowsAnchors(tool))
         overlay_paint::anchorsAndHandles(ctx, d, sel, px);
     overlay_paint::toolOverlay(ctx, toolOv, outlineMode, px);
     ctx.restore();

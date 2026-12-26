@@ -5,6 +5,7 @@
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
 #include "state/guide_commands.hpp"
+#include "state/path_commands.hpp"
 #include "ui/file_commands.hpp"
 #include "ui/widgets/menu_model.hpp"
 
@@ -123,7 +124,11 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     object.items.emplace_back("Release Compound Path", Key::N8, ctrlAlt, [&state] { editcmd::releaseCompound(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canReleaseCompound(state); });
     object.items.push_back(MenuItem::sep());
-    object.items.emplace_back("Close Path", Key::J, ctrl, [&state] { editcmd::closePaths(state); }, onSelection);
+    object.items.emplace_back("Join", Key::J, ctrl, [&state] { editcmd::join(state); }, onSelection);
+    object.items.emplace_back("Simplify...", Key::Unknown, KeyModifiers{},
+                              [&state] { pathcmd::open(state, pathcmd::Command::Simplify); }, onSelection);
+    object.items.emplace_back("Offset Path...", Key::Unknown, KeyModifiers{},
+                              [&state] { pathcmd::open(state, pathcmd::Command::Offset); }, onSelection);
 
     Menu align{"Align", {}};
     const struct

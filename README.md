@@ -8,8 +8,12 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Shape tools:** rectangle, ellipse, line, polygon and star. Shapes are real paths (an ellipse is four Bézier anchors), so everything you can do to a pen path you can do to them. `Shift` constrains, `Alt` draws from the center.
 - **Selection tool:** click, `Shift`-click, marquee, move, scale from eight handles (`Shift` proportional, `Alt` from the center) and rotate by dragging outside a corner (`Shift` for 15° steps).
 - **Direct Selection tool:** select and drag single anchors, pull Bézier handles (a smooth anchor keeps its handles in line, `Alt` breaks them), `Alt`-click an anchor to turn a corner smooth and back, `Delete` removes anchors.
+- **Anchor Point tool:** click a segment to add an anchor (the curve keeps its shape), click an anchor to delete it, drag from it to pull new handles, `Alt`-click to switch corner and smooth.
+- **Continue, join and cut:** start the Pen on the end of an open path to extend it, `Ctrl+J` joins two paths, and the Scissors tool cuts a path anywhere.
+- **Pencil tool:** draw freehand; the stroke becomes a few smooth curves, with a Smoothness setting.
+- **Simplify and Offset Path:** reduce the anchors of heavy art, or make a parallel outline at a distance (Object menu).
 - **Appearance:** fill and stroke (with an Illustrator-style fill/stroke widget and "none"), stroke width, line cap, line join and opacity. The controls show, and change, the selected shapes.
-- **Object commands:** group and ungroup, four arrange commands (bring to front/forward, send backward/to back), six align commands, flip, rotate 90°, close path, copy, cut, paste, paste in place, duplicate, arrow-key nudging.
+- **Object commands:** group and ungroup, four arrange commands (bring to front/forward, send backward/to back), six align commands, flip, rotate 90°, join, copy, cut, paste, paste in place, duplicate, arrow-key nudging.
 - **Outline view** (`Ctrl+Shift+Y`), zoom about the pointer, pan, scrollbars.
 - **Undo and redo**, one step per gesture: a whole drag or color-picker drag is one step.
 - **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) and **export SVG**. Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.
@@ -21,6 +25,7 @@ LiteVector is young: there are no layers, gradients, text, boolean operations or
 | | |
 |---|---|
 | `V` `A` `P` `R` `E` `L` `G` `S` `H` | selection, direct selection, pen, rectangle, ellipse, line, polygon, star, hand |
+| `Q` `W` `O` `K` / `N` `D` `C` | rotate, scale, reflect, shear / pencil, anchor point, scissors |
 | `Enter` | finish the path the Pen is drawing |
 | `[` / `]` | thinner / thicker stroke |
 | `X` / `Shift+X` | bring the fill or the stroke to the front / swap their colors |
@@ -32,7 +37,7 @@ LiteVector is young: there are no layers, gradients, text, boolean operations or
 | `Ctrl+D` | duplicate |
 | `Ctrl+G` / `Ctrl+Shift+G` | group / ungroup |
 | `Ctrl+]` `Ctrl+[` (add `Shift` for all the way) | bring forward / send backward |
-| `Ctrl+J` | close the selected open paths |
+| `Ctrl+J` | join two open paths, or close them |
 | `Ctrl+N` `Ctrl+O` | new document, open |
 | `Ctrl+S` / `Ctrl+Shift+S` / `Ctrl+Shift+E` | save (asks only the first time) / save as / export SVG |
 | `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) | undo / redo |

@@ -19,7 +19,9 @@ struct OptionDef
     void (*set)(ToolOptions&, double); // `v` is already rounded and within [min, max]
 };
 
-inline constexpr std::array<OptionDef, 4> kOptionDefs{{
+inline constexpr std::array<OptionDef, 5> kOptionDefs{{
+    {ToolId::Pencil, "Smoothness", " px", 1, 20, [](const ToolOptions& o) { return static_cast<double>(o.pencilSmoothness); },
+     [](ToolOptions& o, double v) { o.pencilSmoothness = static_cast<int>(v); }},
     {ToolId::Rect, "Corner radius", " px", 0, 200, [](const ToolOptions& o) { return o.cornerRadius; },
      [](ToolOptions& o, double v) { o.cornerRadius = v; }},
     {ToolId::Polygon, "Sides", "", 3, 24, [](const ToolOptions& o) { return static_cast<double>(o.polygonSides); },

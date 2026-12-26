@@ -15,7 +15,8 @@ TEST_CASE("Overlay order is the priority: later is shown over earlier", "[overla
 {
     REQUIRE(Overlay::ColorPicker < Overlay::NewDialog);
     REQUIRE(Overlay::NewDialog < Overlay::ConfirmSave);
-    REQUIRE(kOverlayCount == 4);
+    REQUIRE(Overlay::PathDialog < Overlay::ConfirmSave);
+    REQUIRE(kOverlayCount == 5);
 }
 
 TEST_CASE("Overlays start with nothing open", "[overlays]")

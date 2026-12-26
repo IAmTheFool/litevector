@@ -66,6 +66,25 @@ inline void penIcon(CanvasContext& c, float w, float h)
     c.stroke();
 }
 
+// A pencil, point down to the left, over the line it drew.
+inline void pencilIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.7f);
+    c.beginPath();
+    c.moveTo(w * 0.16f, h * 0.76f);
+    c.lineTo(w * 0.24f, h * 0.56f);
+    c.lineTo(w * 0.66f, h * 0.14f);
+    c.lineTo(w * 0.80f, h * 0.28f);
+    c.lineTo(w * 0.38f, h * 0.70f);
+    c.closePath();
+    c.stroke();
+    begin(c, kAccent, 1.7f);
+    c.beginPath();
+    c.moveTo(w * 0.34f, h * 0.88f);
+    c.bezierCurveTo(w * 0.50f, h * 0.70f, w * 0.64f, h * 1.00f, w * 0.86f, h * 0.80f);
+    c.stroke();
+}
+
 inline void rectIcon(CanvasContext& c, float w, float h)
 {
     begin(c, kInk, 2.0f);
@@ -180,6 +199,35 @@ inline void shearIcon(CanvasContext& c, float w, float h)
     c.lineTo(w * 0.14f, h * 0.74f);
     c.closePath();
     c.stroke();
+}
+
+// A curve through a square anchor, with a plus beside it.
+inline void anchorPointIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.7f);
+    c.beginPath();
+    c.moveTo(w * 0.12f, h * 0.86f);
+    c.bezierCurveTo(w * 0.14f, h * 0.56f, w * 0.30f, h * 0.44f, w * 0.44f, h * 0.44f);
+    c.bezierCurveTo(w * 0.60f, h * 0.44f, w * 0.80f, h * 0.56f, w * 0.86f, h * 0.86f);
+    c.stroke();
+    c.fillRect(w * 0.34f, h * 0.34f, w * 0.20f, h * 0.20f);
+    begin(c, kAccent, 1.7f);
+    line(c, w * 0.62f, h * 0.22f, w * 0.88f, h * 0.22f);
+    line(c, w * 0.75f, h * 0.09f, w * 0.75f, h * 0.35f);
+}
+
+// Two crossed blades with a ring under each.
+inline void scissorsIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.7f);
+    line(c, w * 0.30f, h * 0.12f, w * 0.66f, h * 0.68f);
+    line(c, w * 0.70f, h * 0.12f, w * 0.34f, h * 0.68f);
+    for (float x : {0.27f, 0.73f})
+    {
+        c.beginPath();
+        c.arc(w * x, h * 0.77f, w * 0.11f, 0, 6.2831853f);
+        c.stroke();
+    }
 }
 
 inline void handIcon(CanvasContext& c, float w, float h)

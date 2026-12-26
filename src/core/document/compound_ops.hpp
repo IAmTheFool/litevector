@@ -48,6 +48,40 @@ inline std::unique_ptr<Command> makeCompound(const Document& doc, const std::vec
     return std::make_unique<CompositeCommand>(std::move(parts));
 }
 
+// Changes shapes and puts each new one just above or below an existing shape,
+// under the same parent. New ids are taken from `next` and listed in `made`, in
+// the order of `added` (which is drawing order). Nothing when there is nothing to do.
+inline std::unique_ptr<Command> insertBeside(const Document& doc, const std::vector<Shape>& changed, std::vector<Placed> added,
+                                             NodeId& next, std::vector<NodeId>& made)
+{
+    std::vector<ModifyShapesCommand::Change> changes;
+    for (const Shape& after : changed)
+        if (const Shape* before = findShape(doc, after.id))
+            changes.push_back({*before, after});
+    std::vector<std::unique_ptr<Command>> parts;
+    if (!changes.empty())
+        parts.push_back(std::make_unique<ModifyShapesCommand>(std::move(changes)));
+    made.assign(added.size(), 0);
+    for (std::size_t i = 0; i < added.size(); ++i)
+        if (findShape(doc, added[i].beside))
+            made[i] = next++;
+    // Top first: putting a shape in does not move the ones below it.
+    for (std::size_t i = added.size(); i-- > 0;)
+    {
+        if (made[i] == 0)
+            continue;
+        const NodeId beside = added[i].beside;
+        added[i].shape.id = made[i];
+        parts.push_back(std::make_unique<InsertNodesCommand>(
+            findNode(doc, beside)->parent, indexInParent(doc, beside) + (added[i].above ? 1 : 0),
+            std::vector<Subtree>{Subtree{made[i], {}, std::move(added[i].shape), {}}}));
+    }
+    std::erase(made, 0);
+    if (parts.empty())
+        return nullptr;
+    return std::make_unique<CompositeCommand>(std::move(parts));
+}
+
 // Splits every shape with more than one path into one shape per path, each with the
 // look of the original. The first path stays in the original (its id and its place),
 // the others follow just above it, with new ids taken from `next`. The fill rule

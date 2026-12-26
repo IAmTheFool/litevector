@@ -92,6 +92,38 @@ inline Bounds bounds(const Cubic& c)
     return b;
 }
 
+// The parameter of the point on the curve closest to `p`, and how far that is.
+struct Nearest
+{
+    double t = 0;
+    double distance = 0;
+};
+
+// Coarse samples find the right stretch of the curve (there can be several near
+// misses), then it is narrowed down.
+inline Nearest nearest(const Cubic& c, Point p)
+{
+    constexpr int kSamples = 100;
+    Nearest best{0, distance(c.p0, p)};
+    for (int i = 1; i <= kSamples; ++i)
+    {
+        const double t = static_cast<double>(i) / kSamples;
+        if (const double d = distance(c.at(t), p); d < best.distance)
+            best = {t, d};
+    }
+    double lo = std::max(0.0, best.t - 1.0 / kSamples), hi = std::min(1.0, best.t + 1.0 / kSamples);
+    for (int i = 0; i < 40; ++i)
+    {
+        const double a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3;
+        if (distance(c.at(a), p) < distance(c.at(b), p))
+            hi = b;
+        else
+            lo = a;
+    }
+    const double t = (lo + hi) / 2;
+    return {t, distance(c.at(t), p)};
+}
+
 // The shortest distance from `p` to the segment a-b.
 inline double distanceToSegment(Point p, Point a, Point b)
 {

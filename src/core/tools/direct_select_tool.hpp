@@ -46,7 +46,7 @@ public:
             ctx.drawing.beginEdit({h->anchor.shape});
             return;
         }
-        if (const auto ref = anchorAt(ctx, p, tol))
+        if (const auto ref = hitSelectedAnchor(ctx.drawing, ctx.selection, p, tol))
         {
             if (info.mods.alt)
             {
@@ -132,19 +132,6 @@ public:
 
 private:
     enum class Mode { None, Anchors, Shapes, Handle, Marquee };
-
-    // The selected anchor under `p`, on a selected shape (anchors of shapes that
-    // are not selected are not shown, so they cannot be grabbed).
-    static std::optional<AnchorRef> anchorAt(ToolContext& ctx, Point p, double tol)
-    {
-        const auto& shapes = ctx.drawing.shapes();
-        for (std::size_t i = shapes.size(); i-- > 0;)
-            if (ctx.selection.has(shapes[i].id))
-                for (std::size_t sp = shapes[i].subpaths.size(); sp-- > 0;)
-                    if (const auto idx = hitAnchor(shapes[i].subpaths[sp], p, tol))
-                        return AnchorRef{shapes[i].id, sp, *idx};
-        return std::nullopt;
-    }
 
     static std::vector<NodeId> anchorShapes(ToolContext& ctx)
     {

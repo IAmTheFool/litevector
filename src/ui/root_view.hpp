@@ -9,6 +9,7 @@
 #include "ui/panels/color_popup.hpp"
 #include "ui/panels/confirm_dialog.hpp"
 #include "ui/panels/new_document_dialog.hpp"
+#include "ui/panels/path_dialog.hpp"
 #include "ui/panels/info_bar.hpp"
 #include "ui/panels/layers_panel.hpp"
 #include "ui/panels/rename_dialog.hpp"
@@ -28,7 +29,7 @@ public:
     RootView(AppState& state, DamagePoller& damage)
         : menus_(makeAppMenus(state))
         , menuState_(std::make_shared<MenuState>(menus_.size()))
-        , appearance_(state, damage), strokeBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), rename_(state, damage)
+        , appearance_(state, damage), strokeBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), rename_(state, damage), pathDialog_(state, damage)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
@@ -66,6 +67,7 @@ public:
         root_.addChild(colorPopup_.view());
         root_.addChild(newDialog_.view()); // zIndex 150
         root_.addChild(rename_.view());    // zIndex 170
+        root_.addChild(pathDialog_.view()); // zIndex 180
         root_.addChild(confirm_.view()); // above the popup (zIndex 200)
     }
     RootView(const RootView&) = delete;
@@ -91,6 +93,7 @@ private:
     LayersPanel layers_;
     View side_;
     RenameDialog rename_;
+    PathDialog pathDialog_;
     View body_;
     View root_;
 };

@@ -78,6 +78,32 @@ inline Path toggleSmooth(const Path& before, std::size_t index)
     return out;
 }
 
+// The path with one more anchor on segment `segment` at parameter `t` (0 to 1,
+// ends excluded), drawn exactly as before: the cubic is split (de Casteljau), so
+// the neighbours' handles get shorter and the new anchor gets its own. On a
+// straight segment (no handles) it is a plain corner. Anything out of range
+// leaves the path as it is.
+inline Path insertAnchor(const Path& before, std::size_t segment, double t)
+{
+    Path out = before;
+    if (segment >= before.segmentCount() || !(t > 0.0 && t < 1.0))
+        return out;
+    const std::size_t next = (segment + 1) % out.anchors.size();
+    const Cubic c = before.segment(segment);
+    Anchor added{c.at(t), {}, {}, false};
+    if (!isZero(out.anchors[segment].out) || !isZero(out.anchors[next].in))
+    {
+        const Point p01 = lerp(c.p0, c.p1, t), p12 = lerp(c.p1, c.p2, t), p23 = lerp(c.p2, c.p3, t);
+        added.in = lerp(p01, p12, t) - added.pos;
+        added.out = lerp(p12, p23, t) - added.pos;
+        added.smooth = true; // the two halves leave it on one line
+        out.anchors[segment].out = out.anchors[segment].out * t;
+        out.anchors[next].in = out.anchors[next].in * (1.0 - t);
+    }
+    out.anchors.insert(out.anchors.begin() + static_cast<std::ptrdiff_t>(segment + 1), added);
+    return out;
+}
+
 // The path without the anchors at `indices`. The closed flag stays.
 inline Path deleteAnchors(const Path& before, const std::set<std::size_t>& indices)
 {

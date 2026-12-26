@@ -21,6 +21,7 @@ enum class ToolId
     Select,
     DirectSelect,
     Pen,
+    Pencil,
     Rect,
     Ellipse,
     Line,
@@ -30,6 +31,8 @@ enum class ToolId
     Scale,
     Reflect,
     Shear,
+    AnchorPoint,
+    Scissors,
     Hand,
     Count, // not a tool: how many there are
 };
@@ -49,6 +52,13 @@ constexpr std::array<ToolId, kToolCount> allTools()
 
 // Every tool, in toolbox order (the order of the tool strip): the order of ToolId.
 inline constexpr std::array<ToolId, kToolCount> kAllTools = tool_detail::allTools();
+
+// The tools that show the anchors of the selected shapes, so that selected
+// anchors are what Delete and Join work on.
+constexpr bool toolShowsAnchors(ToolId id)
+{
+    return id == ToolId::DirectSelect || id == ToolId::AnchorPoint || id == ToolId::Scissors;
+}
 
 // Distances the tools measure on the SCREEN, so they feel the same at any zoom.
 inline constexpr double kHitTolerance = 6.0;  // how near counts as "on" a line or a point
@@ -131,6 +141,17 @@ struct ToolOverlay
     std::optional<Point> origin; // the point a Rotate/Scale/Reflect/Shear tool works around
     std::vector<SnapMark> snapMarks; // temporary alignment lines: what the pointer snapped to
 };
+
+// A path under construction is drawn as an outline: no fill until it is a shape.
+inline ShapeStyle previewStyleFor(const ShapeStyle& current)
+{
+    ShapeStyle s = current;
+    s.fill.reset();
+    if (!s.stroke)
+        s.stroke = Rgba8{60, 160, 255, 255};
+    s.opacity = 1.0;
+    return s;
+}
 
 // A tool turns pointer events into changes of the document, through the
 // document's own operations (drawing.addShape(), drawing.beginEdit(), ...), never

@@ -85,6 +85,42 @@ struct HandleHit
     HandleSide side = HandleSide::Out;
 };
 
+// A place along one of a shape's segments.
+struct SegmentHit
+{
+    std::size_t subpath = 0;
+    std::size_t segment = 0;
+    double t = 0;
+};
+
+// The place on the shape's paths nearest to the point, within `tolerance`.
+inline std::optional<SegmentHit> nearestSegment(const Shape& s, Point p, double tolerance)
+{
+    std::optional<SegmentHit> hit;
+    double best = tolerance;
+    for (std::size_t sp = 0; sp < s.subpaths.size(); ++sp)
+        for (std::size_t i = 0; i < s.subpaths[sp].segmentCount(); ++i)
+        {
+            const auto near = bezier::nearest(s.subpaths[sp].segment(i), p);
+            if (near.distance <= best)
+                best = near.distance, hit = SegmentHit{sp, i, near.t};
+        }
+    return hit;
+}
+
+// The anchor of a SELECTED shape under the point (anchors of shapes that are not
+// selected are not shown, so they cannot be grabbed); the topmost shape first.
+inline std::optional<AnchorRef> hitSelectedAnchor(const Drawing& drawing, const Selection& sel, Point p, double tolerance)
+{
+    const auto& shapes = drawing.shapes();
+    for (std::size_t i = shapes.size(); i-- > 0;)
+        if (sel.has(shapes[i].id))
+            for (std::size_t sp = shapes[i].subpaths.size(); sp-- > 0;)
+                if (const auto idx = hitAnchor(shapes[i].subpaths[sp], p, tolerance))
+                    return AnchorRef{shapes[i].id, sp, *idx};
+    return std::nullopt;
+}
+
 // The Bézier handle of a SELECTED anchor under the point. Only handles that have
 // a length can be hit (a corner's zero handle sits on the anchor itself).
 inline std::optional<HandleHit> hitHandle(const Drawing& drawing, const Selection& sel, Point p, double tolerance)

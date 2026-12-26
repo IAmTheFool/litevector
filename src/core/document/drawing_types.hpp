@@ -27,6 +27,14 @@ struct DrawingSnapshot
     unsigned revision = 0;
 };
 
+// A new shape to put just above or below an existing one (Drawing::insertBeside).
+struct Placed
+{
+    NodeId beside = 0;
+    bool above = true;
+    Shape shape;
+};
+
 // How a shape moves in the drawing order (the Arrange commands).
 enum class ZMove
 {

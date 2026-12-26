@@ -9,6 +9,7 @@ struct ToolOptions
     int starPoints = 5;        // Star tool: tips
     int starInnerPercent = 50; // Star tool: inner radius as a percentage of the outer
     double cornerRadius = 0;   // Rectangle tool: document units, 0 for square corners
+    int pencilSmoothness = 4;  // Pencil tool: how far the curves may pass from the stroke, screen units
 
     friend constexpr bool operator==(const ToolOptions&, const ToolOptions&) = default;
 };

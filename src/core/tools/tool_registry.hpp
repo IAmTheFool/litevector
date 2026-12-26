@@ -2,10 +2,13 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include "core/tools/anchor_point_tool.hpp"
 #include "core/tools/box_tools.hpp"
 #include "core/tools/direct_select_tool.hpp"
 #include "core/tools/hand_tool.hpp"
 #include "core/tools/pen_tool.hpp"
+#include "core/tools/pencil_tool.hpp"
+#include "core/tools/scissors_tool.hpp"
 #include "core/tools/select_tool.hpp"
 #include "core/tools/tool.hpp"
 #include "core/tools/transform_tools.hpp"
@@ -35,6 +38,7 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Select, "Selection", 'V', makeTool<SelectTool>},
     {ToolId::DirectSelect, "Direct Selection", 'A', makeTool<DirectSelectTool>},
     {ToolId::Pen, "Pen", 'P', makeTool<PenTool>},
+    {ToolId::Pencil, "Pencil", 'N', makeTool<PencilTool>},
     {ToolId::Rect, "Rectangle", 'R', makeTool<RectTool>},
     {ToolId::Ellipse, "Ellipse", 'E', makeTool<EllipseTool>},
     {ToolId::Line, "Line", 'L', makeTool<LineTool>},
@@ -44,6 +48,8 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Scale, "Scale", 'W', makeTool<ScaleTool>},
     {ToolId::Reflect, "Reflect", 'O', makeTool<ReflectTool>},
     {ToolId::Shear, "Shear", 'K', makeTool<ShearTool>},
+    {ToolId::AnchorPoint, "Anchor Point", 'D', makeTool<AnchorPointTool>},
+    {ToolId::Scissors, "Scissors", 'C', makeTool<ScissorsTool>},
     {ToolId::Hand, "Hand", 'H', makeTool<HandTool>},
 }};
 

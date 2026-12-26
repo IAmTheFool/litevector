@@ -20,6 +20,10 @@ The tests are Catch2 cases, one `.inc` file per domain in `tests/cases/`, all in
 | `ops.inc` | `ops` `anchors` `clipboard` `align` | anchor editing, smooth/corner conversion, flip, rotate, group, close, delete anchors, arrange, copy/paste with groups, align |
 | `tools.inc` | `tools` `shape` | the registry, the shape tools and their modifiers, previews, cancel, style at press time |
 | `select_tools.inc` | `select` `direct` | click, Shift, marquee, move, scale, rotate, handle drags, one undo step per drag |
+| `anchor_point_tool.inc` | `anchorpoint` | the nearest point on a curve, adding an anchor without changing the shape, deleting, converting, cancel |
+| `path_editing.inc` | `pathops` `join` `scissors` `continue` | reversing, joining and cutting paths, the Scissors tool, continuing and joining with the Pen |
+| `pencil_tool.inc` | `curvefit` `pencil` | fitting curves to a stroke, the Pencil tool |
+| `outline.inc` | `simplify` `offset` | Simplify and Offset Path: geometry within a tolerance, the commands and their dialog state |
 | `pen_tool.inc` | `pen` | corner and smooth anchors, closing, finishing, the preview |
 | `style.inc` | `style` `styleedit` | defaults, slider maths, applying a style to the selection, gestures, syncing from the selection |
 | `litevector_file.inc` | `io` `litevector` | the exact bytes, round trips, strict reading (versions, counts, flags, truncation at every length), atomic saving |

@@ -120,7 +120,7 @@ TEST_CASE("Arrange, align, flip, rotate and close through the commands", "[edit]
     Shape open;
     open.subpaths = {shape::linePath({0, 0}, {5, 5})};
     r.s.selection.only(r.s.drawing.addShape(open));
-    editcmd::closePaths(r.s);
+    editcmd::join(r.s);
     REQUIRE(r.s.drawing.shapes().back().subpaths.front().closed);
 }
 

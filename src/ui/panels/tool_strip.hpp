@@ -18,6 +18,7 @@ inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::Select, tool_icons::selectIcon},
     {ToolId::DirectSelect, tool_icons::directIcon},
     {ToolId::Pen, tool_icons::penIcon},
+    {ToolId::Pencil, tool_icons::pencilIcon},
     {ToolId::Rect, tool_icons::rectIcon},
     {ToolId::Ellipse, tool_icons::ellipseIcon},
     {ToolId::Line, tool_icons::lineIcon},
@@ -27,6 +28,8 @@ inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::Scale, tool_icons::scaleIcon},
     {ToolId::Reflect, tool_icons::reflectIcon},
     {ToolId::Shear, tool_icons::shearIcon},
+    {ToolId::AnchorPoint, tool_icons::anchorPointIcon},
+    {ToolId::Scissors, tool_icons::scissorsIcon},
     {ToolId::Hand, tool_icons::handIcon},
 }};
 
@@ -43,7 +46,7 @@ constexpr bool iconsComplete()
 static_assert(tool_strip_detail::iconsComplete(),
               "kToolIcons needs exactly one icon row per ToolId, in the same order as the enum");
 
-// The vertical strip left of the canvas: one button per tool. The selected tool is
+// The strip left of the canvas: one button per tool, two to a row. The selected tool is
 // read live from AppState::activeTool; choosing goes through selectTool(), which
 // finishes whatever the old tool had half done.
 class ToolStrip
@@ -53,13 +56,22 @@ public:
     {
         strip_.style.direction = FlexDirection::Column;
         strip_.style.alignItems = Align::Center;
-        strip_.style.gap = 6;
+        strip_.style.gap = 2;
         strip_.style.width = Size::pixel(kWidth);
         strip_.style.flexShrink = 0;
-        strip_.style.padding = EdgeInsets{8, 6, 8, 6};
+        strip_.style.padding = EdgeInsets{6, 6, 6, 6};
         strip_.style.backgroundColor = Color{45, 45, 48};
-        for (ToolId id : kAllTools)
-            add(state, id);
+        for (std::size_t i = 0; i < kToolCount; i += 2)
+        {
+            View row;
+            row.style.direction = FlexDirection::Row;
+            row.style.gap = 2;
+            row.style.flexShrink = 0;
+            add(row, state, kAllTools[i]);
+            if (i + 1 < kToolCount)
+                add(row, state, kAllTools[i + 1]);
+            strip_.addChild(std::move(row));
+        }
     }
     ToolStrip(const ToolStrip&) = delete;
     ToolStrip& operator=(const ToolStrip&) = delete;
@@ -67,12 +79,12 @@ public:
     View& view() { return strip_; }
 
 private:
-    static constexpr float kWidth = 48;
-    static constexpr float kButton = 36;
+    static constexpr float kWidth = 78; // two buttons, the gap and the padding
+    static constexpr float kButton = 32;
 
-    void add(AppState& state, ToolId id)
+    static void add(View& row, AppState& state, ToolId id)
     {
-        strip_.addChild(makeIconButton(
+        row.addChild(makeIconButton(
             kButton, kToolIcons[static_cast<std::size_t>(id)].paint, [&state, id] { return state.activeTool == id; },
             [&state, id] { state.selectTool(id); }, std::string(toolName(id)) + " (" + toolKey(id) + ")"));
     }

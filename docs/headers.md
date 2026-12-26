@@ -48,20 +48,20 @@ The edits a Drawing can make, one class each. Every one keeps what it needs to u
 
 Declares: `class InsertNodesCommand`, `class RemoveNodesCommand`, `class ModifyShapesCommand`, `class ResizeCommand`
 
-### `core/document/compound_ops.hpp` (95 lines)
+### `core/document/compound_ops.hpp` (129 lines)
 Compound paths: one shape that holds several paths and is filled as a whole, so that a path inside another is a hole. Make joins shapes into one, Release splits one up again. Like structure_ops.hpp these give the command that does it, or nothing when there is nothing to do.
 
-Declares: `editableShapes()`, `makeCompound()`, `releaseCompound()`
+Declares: `editableShapes()`, `makeCompound()`, `insertBeside()`, `releaseCompound()`
 
 ### `core/document/document.hpp` (252 lines)
 The part of a document that edits change: the tree of layers, groups and shapes, and the artboards. A plain value, so a copy is a snapshot (undo needs none, but saving on another thread does). Rules for the tree are in docs/document-model.md; validateDocument() (document_check.hpp) checks them.  The table has no order: never loop over `nodes` for anything that depends on order, walk the tree.
 
 Declares: `struct Document`, `findNode()`, `findShape()`, `firstLayer()`, `indexInParent()`, `depthOf()`, `heightOf()`, `walkNodes()`, `shapesUnder()`, `allShapes()`, `toSubtree()`, `attachSubtree()`, `detachSubtree()`, `moveNode()`, `coverRoots()`, `makeDocument()`
 
-### `core/document/document_build.hpp` (50 lines)
+### `core/document/document_build.hpp` (61 lines)
 Making a whole document from plain values (New, Open), and giving subtrees their ids. The Drawing owns the id counter and passes it in.
 
-Declares: `assignIds()`, `buildDocument()`
+Declares: `assignIds()`, `oneLayer()`, `buildDocument()`
 
 ### `core/document/document_check.hpp` (73 lines)
 Whether a document keeps the rules of docs/document-model.md, as the first problem found (a short sentence) or nothing when it is sound. The tests call it after every edit and every undo, and the file reader uses the same rules.
@@ -73,10 +73,10 @@ The picture: a document (layers, groups and shapes in a tree, and a page size) a
 
 Declares: `class Drawing`
 
-### `core/document/drawing_types.hpp` (60 lines)
+### `core/document/drawing_types.hpp` (68 lines)
 The default page (US Letter at 96 dpi), in document units. Shapes are stored in document units, so a saved file is independent of zoom and display scale. The actual size belongs to each Drawing (width(), height()).
 
-Declares: `struct DrawingSnapshot`, `enum class ZMove`, `arrangedOrder()`
+Declares: `struct DrawingSnapshot`, `struct Placed`, `enum class ZMove`, `arrangedOrder()`
 
 ### `core/document/edit_scope.hpp` (92 lines)
 Where the user is working: the group being edited from inside (the isolation root) and the layer new shapes go to. Session state like the selection (rule 20 of docs/architecture.md): not part of the document, not undone. It lives in DocumentSession and reaches tools through ToolContext.  Every question takes the document and checks the ids against it, so a group or layer that has been deleted, or locked or hidden, simply stops counting; prune() then forgets it. Nothing here needs to be kept in step with an edit by hand.
@@ -98,10 +98,10 @@ One undoable edit. apply() does it, revert() takes it back; both must leave the 
 
 Declares: `class Command`, `class History`
 
-### `core/document/hit_test.hpp` (117 lines)
+### `core/document/hit_test.hpp` (153 lines)
 What is under a point. All distances are in document units; a tool turns its screen tolerance (a few pixels) into these with the current zoom.
 
-Declares: `enum class HitMode`, `onPathLine()`, `hitShape()`, `hitAnchor()`, `enum class HandleSide`, `struct HandleHit`, `hitHandle()`, `shapeTouchesBounds()`
+Declares: `enum class HitMode`, `onPathLine()`, `hitShape()`, `hitAnchor()`, `enum class HandleSide`, `struct HandleHit`, `struct SegmentHit`, `nearestSegment()`, `hitSelectedAnchor()`, `hitHandle()`, `shapeTouchesBounds()`
 
 ### `core/document/layer_ops.hpp` (121 lines)
 The edits the Layers panel needs beyond structure_ops.hpp, in the same form: the command that does it, or nothing when there is nothing to do.
@@ -198,15 +198,30 @@ A 2D affine transform, in the layout SVG and canvas use: x' = a*x + c*y + e     
 
 Declares: `struct Affine`
 
-### `core/geometry/bezier.hpp` (103 lines)
+### `core/geometry/bezier.hpp` (135 lines)
 One cubic Bézier segment: p0 and p3 are the ends, p1 and p2 the control points.
 
-Declares: `struct Cubic`, `flattenInto()`, `bounds()`, `distanceToSegment()`
+Declares: `struct Cubic`, `flattenInto()`, `bounds()`, `struct Nearest`, `nearest()`, `distanceToSegment()`
 
 ### `core/geometry/bounds.hpp` (51 lines)
 An axis-aligned box in document units, x0 <= x1 and y0 <= y1.
 
 Declares: `struct Bounds`, `pointsBounds()`, `unitedBounds()`
+
+### `core/geometry/curve_fit.hpp` (267 lines)
+Turns a freehand stroke (many points) into a path of few cubics, after P. J. Schneider, "An Algorithm for Automatically Fitting Digitized Curves" (Graphics Gems, 1990). Sharp turns are found first and stay corners; each run between them is fitted by one cubic, split where it is furthest off until every piece is within the tolerance.  `tolerance` is how far the curve may pass from a point; `span` is the length over which a direction is measured, so that the jitter of a hand or the pixel steps of a mouse do not count. Both in document units.
+
+Declares: `unit()`, `walk()`, `turnAt()`, `corners()`, `chordParameters()`, `solve()`, `refine()`, `struct Worst`, `worst()`, `isStraight()`, `addSegment()`, `fitRun()`, `fit()`
+
+### `core/geometry/path_offset.hpp` (227 lines)
+A path drawn alongside another at a fixed distance. Each segment is offset on its own (sampled along its normal and fitted again); where two of them part at a corner a join is added, and where they cross they are cut back to the crossing. Loops made by curves tighter than the distance are NOT removed (that needs the path boolean work).
+
+Declares: `enum class Join`, `normal()`, `cross()`, `struct Piece`, `offsetSegment()`, `struct Crossing`, `crossing()`, `trim()`, `lineTo()`, `arcTo()`, `join()`, `append()`, `mergeStraight()`, `offset()`
+
+### `core/geometry/path_simplify.hpp` (88 lines)
+Redraws a path with fewer anchors. Anchors where the path turns sharply stay where they are; each run between them is sampled and fitted again (curve_fit.hpp), never further than the tolerance from the samples.
+
+Declares: `startDirection()`, `endDirection()`, `simplify()`
 
 ### `core/geometry/point.hpp` (21 lines)
 A position or an offset in document units. Plain data with the few operators the geometry code needs; nothing here knows about shapes or the UI.
@@ -242,10 +257,10 @@ Moves every selected thing so its box lines up on one side or centre. A group is
 
 Declares: `enum class Alignment`, `align()`
 
-### `core/ops/anchor_ops.hpp` (91 lines)
+### `core/ops/anchor_ops.hpp` (117 lines)
 Editing the anchors of one path. Each function returns the changed path and leaves its argument alone, so a tool can recompute from the path as it was when the drag began instead of piling up rounding errors. Pure, no document.
 
-Declares: `moveAnchors()`, `withHandle()`, `toggleSmooth()`, `deleteAnchors()`
+Declares: `moveAnchors()`, `withHandle()`, `toggleSmooth()`, `insertAnchor()`, `deleteAnchors()`
 
 ### `core/ops/clipboard_ops.hpp` (66 lines)
 What Copy and Cut keep: the selected shapes and groups, as they were drawn (without ids), apart from shapes that are hidden or locked. It is the app's own clipboard (shapes, not text), so it works across New and Open, and it is not the system clipboard.
@@ -257,10 +272,25 @@ Make and Release Compound Path on the selection (see compound_ops.hpp). The resu
 
 Declares: `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`
 
+### `core/ops/join_ops.hpp` (110 lines)
+Joining open paths (Object > Join). Each call is one undo step.  two end anchors selected       those two ends are joined (the ends of one path: it closes) two shapes with one open path  their nearest ends are joined otherwise                      every selected open path is closed  The joined path stays in the upper of the two shapes, which keeps its place and look; the other loses that path, and goes if it was its only one.
+
+Declares: `joinEnds()`, `endAt()`, `join()`
+
 ### `core/ops/live_option_ops.hpp` (89 lines)
 Connects the tool options to shapes that were drawn with them (LiveShape): reading a shape's values into the options, and writing the options into a shape.
 
 Declares: `toolFor()`, `unitScale()`, `toolOf()`, `read()`, `write()`
+
+### `core/ops/outline_ops.hpp` (151 lines)
+Object > Simplify and Offset Path, on the selected shapes. Each is one undo step.
+
+Declares: `struct SimplifyResult`, `simplify()`, `sampled()`, `winding()`, `inside()`, `collapsed()`, `offsetPaths()`, `offsetShapes()`
+
+### `core/ops/path_ops.hpp` (122 lines)
+One end of one open path of a shape.
+
+Declares: `struct PathEnd`, `openPath()`, `endPoint()`, `reversed()`, `append()`, `join()`, `close()`, `cutAtAnchor()`
 
 ### `core/ops/selection_ops.hpp` (186 lines)
 Operations on the selection. Each one is a single undo step (or does nothing and records none), and leaves the selection pointing at what it should. A selected group is one thing for group, arrange, copy and delete, and its shapes are the shapes for move, style and align (Selection::shapeIds).
@@ -281,12 +311,17 @@ Declares: `enum class ColorTarget`, `clampStrokeWidth()`, `clampOpacity()`, `ste
 
 ## `src/core/tools/`
 
+### `core/tools/anchor_point_tool.hpp` (166 lines)
+Adds, removes and converts anchors.  click a segment          adds an anchor there; the curve keeps its shape click an anchor          removes it Alt-click an anchor      turns a corner smooth and a smooth point back to a corner drag from an anchor      pulls new handles out of it (Shift: 45 degree steps) drag a handle            moves that handle alone, making the anchor a corner click inside a shape     selects it, showing its anchors  Anchors and handles are those of SELECTED shapes (only they are drawn). A segment can be clicked on a selected shape or on the shape under the pointer. Each use is one undo step.
+
+Declares: `class AnchorPointTool`
+
 ### `core/tools/box_tools.hpp` (112 lines)
 Puts the unit circle at `center`, with radius `r`, turned by `angle`.
 
 Declares: `aroundCenter()`, `class RectTool`, `class EllipseTool`, `class LineTool`, `class PolygonTool`, `class StarTool`
 
-### `core/tools/direct_select_tool.hpp` (234 lines)
+### `core/tools/direct_select_tool.hpp` (221 lines)
 Edits the anchors and handles of paths (the white arrow).  click a shape            selects that shape alone, showing its anchors click an anchor          selects it (Shift toggles); Alt turns a corner smooth and a smooth point back to a corner drag a selected anchor   moves every selected anchor (Shift: along one axis) drag a handle            reshapes the curve; a smooth anchor keeps its handles in line, Alt breaks them apart drag a shape             moves the whole selected shape drag empty space         marquee: selects the anchors inside the box  It works on shapes, not on groups: a press first replaces a selected group by its shapes (selops::expandToShapes). Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  Like the Select tool, a drag is one undo step through the edit session.
 
 Declares: `class DirectSelectTool`
@@ -296,15 +331,25 @@ Moves the view. The canvas does the panning itself (view changes are not documen
 
 Declares: `class HandTool`
 
-### `core/tools/option_defs.hpp` (50 lines)
+### `core/tools/option_defs.hpp` (52 lines)
 The options each tool has, as a table: the options bar is built from it, and setOption() keeps a value inside the limits. To add an option: add the field to ToolOptions and one row here.
 
 Declares: `struct OptionDef`, `hasOptions()`, `setOption()`, `optionFraction()`
 
-### `core/tools/pen_tool.hpp` (140 lines)
-Draws a path one anchor at a time (the pen).  click              adds a corner anchor click and drag     adds a smooth anchor; the drag pulls its handles out (Shift: in 45 degree steps) click the first anchor   closes the path and finishes it Enter, or another tool   finishes an open path  The path under construction lives in the tool, not in the document, and shows as a preview with a line to the pointer; when it is finished it becomes ONE shape (one undo step) and is selected. A path of a single anchor is dropped.
+### `core/tools/pen_tool.hpp` (283 lines)
+Draws a path one anchor at a time (the pen).  click              adds a corner anchor click and drag     adds a smooth anchor; the drag pulls its handles out (Shift: in 45 degree steps) click the first anchor   closes the path and finishes it start on an end of an open path   continues that path click an end of another open path   joins the two and finishes Enter, or another tool   finishes an open path  The path under construction lives in the tool, not in the document, and shows as a preview with a line to the pointer; when it is finished it becomes ONE shape (one undo step) and is selected. A path of a single anchor is dropped. A continued or joined path goes back into the shape it came from, which keeps its look; if that shape was changed meanwhile the work becomes a new shape, and if it was deleted the work is dropped.
 
 Declares: `class PenTool`
+
+### `core/tools/pencil_tool.hpp` (100 lines)
+Freehand drawing. While the button is down the stroke is shown as it was drawn; on release it becomes one shape of few smooth curves (curve_fit.hpp), as one undo step, and is selected. Ending near where it began closes it. The Smoothness option is how far (on screen) the curves may pass from the stroke: higher gives fewer anchors. A stroke too short to see makes nothing.
+
+Declares: `class PencilTool`
+
+### `core/tools/scissors_tool.hpp` (87 lines)
+Cuts a path where it is clicked, on an anchor or anywhere along a segment. A closed path opens there. An open one becomes two: the second piece is a new shape just above, with the same look (other paths of a compound shape stay with the first). A click on an end does nothing but select; a click inside a shape selects it. Each cut is one undo step.
+
+Declares: `class ScissorsTool`
 
 ### `core/tools/select_handles.hpp` (115 lines)
 The eight scale handles around the selection's box, and the rotate zone just outside its corners. Pure geometry for the Select tool.
@@ -326,17 +371,17 @@ How near (screen units) counts as "on" something to snap to.
 
 Declares: `class SnapSession`
 
-### `core/tools/tool.hpp` (173 lines)
+### `core/tools/tool.hpp` (194 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
-Declares: `enum class ToolId`, `allTools()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `class Tool`
+Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
 
-### `core/tools/tool_options.hpp` (14 lines)
+### `core/tools/tool_options.hpp` (15 lines)
 The settings of the shape tools, kept in ToolState and handed to a tool in the ToolContext. They apply to the shapes drawn from now on, not to ones already drawn. option_defs.hpp says which tool has which, and the limits.
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (102 lines)
+### `core/tools/tool_registry.hpp` (108 lines)
 Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a letter.
 
 Declares: `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolKey()`
@@ -427,10 +472,10 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (80 lines)
+### `state/edit_commands.hpp` (85 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
-Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `align()`, `flip()`, `rotate90()`, `closePaths()`
+Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `align()`, `flip()`, `rotate90()`, `join()`
 
 ### `state/file_jobs.hpp` (172 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
@@ -457,10 +502,15 @@ Changing the tool options (the options bar) also changes the selected shapes tha
 
 Declares: `beginGesture()`, `endGesture()`, `set()`, `barTool()`, `syncFromSelection()`
 
-### `state/overlays.hpp` (69 lines)
+### `state/overlays.hpp` (70 lines)
 The popups and dialogs that can cover the window. The order IS the priority: a later one is shown over an earlier one (it matches their zIndex in the UI), takes the Escape key first, and counts as "on top".
 
 Declares: `enum class Overlay`, `class Overlays`
+
+### `state/path_commands.hpp` (59 lines)
+Object > Simplify and Offset Path. The menu opens a dialog for one number; confirming it runs the command and says what happened.
+
+Declares: `open()`, `lastValue()`, `confirm()`
 
 ### `state/pending_action.hpp` (41 lines)
 An action that waits for the user's answer to "Save changes?".  request() runs the action now when there is nothing to lose. Otherwise it holds it, and the answer calls proceed() (Save that worked, or Don't save) or cancel() (Cancel). A newer request replaces one that is still waiting: the last request wins, so closing the window is never swallowed by an earlier question.
@@ -487,14 +537,14 @@ What the Transform panel does, as functions of the state (see core/ops/transform
 
 Declares: `frame()`, `apply()`, `applyText()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (108 lines)
+### `state/ui_state.hpp` (117 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
 
 Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (168 lines)
+### `ui/app_menus.hpp` (173 lines)
 The menus of LiteVector: File, Edit, Object, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `keyForLetter()`, `makeAppMenus()`
@@ -514,7 +564,7 @@ The file commands, shared by the buttons, the shortcuts and the "Save changes?" 
 
 Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`
 
-### `ui/root_view.hpp` (96 lines)
+### `ui/root_view.hpp` (99 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -552,7 +602,7 @@ The strip across the top of the canvas while a group is being edited from inside
 Declares: `struct Crumb`, `paintBreadcrumb()`, `crumbAt()`
 
 ### `ui/panels/canvas_overlay.hpp` (191 lines)
-What is drawn over the picture: selection outlines, the Select tool's box and handles, the Direct Selection tool's anchors and handles, and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
+What is drawn over the picture: selection outlines, the Select tool's box and handles, the anchors and handles (Direct Selection, Anchor Point, Scissors), and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `paintOverlays()`
 
@@ -586,7 +636,7 @@ The canvas pointer for guides: a press on a ruler pulls a guide out of it, a pre
 
 Declares: `class GuidePointer`
 
-### `ui/panels/info_bar.hpp` (69 lines)
+### `ui/panels/info_bar.hpp` (72 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.
 
 Declares: `class InfoBar`
@@ -605,6 +655,11 @@ Declares: `class NewDocumentDialog`
 Where the page sits on the canvas, in logical units: its top-left corner, the document-to-canvas scale and its size. One definition for the code that paints the page and the code that says which part of it changed, so the two cannot disagree by a pixel.
 
 Declares: `struct PageGeometry`, `pageGeometry()`
+
+### `ui/panels/path_dialog.hpp` (127 lines)
+The modal dialog of Object > Simplify and Offset Path (Overlay::PathDialog, zIndex 180): one number. Enter or OK runs the command, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
+
+Declares: `class PathDialog`
 
 ### `ui/panels/rename_dialog.hpp` (112 lines)
 The modal "Rename" dialog (Overlay::RenameDialog, zIndex 170) for the node in state.renameTarget. Enter or OK renames, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
@@ -626,7 +681,7 @@ Third toolbar: the options of the active tool, a slider and its value for each (
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (80 lines)
+### `ui/panels/tool_strip.hpp` (92 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
@@ -693,10 +748,10 @@ A small text button that shows whether it is "on". `selected` is polled every fr
 
 Declares: `makeToggleButton()`
 
-### `ui/widgets/tool_icons.hpp` (195 lines)
+### `ui/widgets/tool_icons.hpp` (243 lines)
 The icon of each tool, drawn with the canvas path API in a w x h box (no image files). The table that pairs them with the tools is in ui/panels/tool_strip.hpp.
 
-Declares: `line()`, `begin()`, `arrow()`, `selectIcon()`, `directIcon()`, `penIcon()`, `rectIcon()`, `ellipseIcon()`, `lineIcon()`, `polygonIcon()`, `starIcon()`, `rotateIcon()`, `scaleIcon()`, `reflectIcon()`, `shearIcon()`, `handIcon()`
+Declares: `line()`, `begin()`, `arrow()`, `selectIcon()`, `directIcon()`, `penIcon()`, `pencilIcon()`, `rectIcon()`, `ellipseIcon()`, `lineIcon()`, `polygonIcon()`, `starIcon()`, `rotateIcon()`, `scaleIcon()`, `reflectIcon()`, `shearIcon()`, `anchorPointIcon()`, `scissorsIcon()`, `handIcon()`
 
 ### `ui/widgets/topbar.hpp` (142 lines)
 The window's top bar. The window has no native title bar (App passes hideTitlebar = true), so LiteVector draws its own:  [ File Edit View   title ........ drag area ........ ][-][□][x]  makeTopBar(title, leading, onDragPress) leading      a View placed before the title: the menu headers onDragPress  runs when the empty drag area is pressed, e.g. to close an open menu  Add it as the FIRST child of the column root. Dragging the empty part moves the window; a quick second press toggles maximize. The top and right 6px of the bar are left free: they are the window's resize handles.

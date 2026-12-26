@@ -32,6 +32,15 @@ struct UiState
         ++layersRevision;
     }
 
+    // Which command the number dialog is for, and what was last entered for each.
+    enum class PathCommand
+    {
+        Simplify,
+        Offset,
+    } pathCommand = PathCommand::Simplify;
+    double simplifyTolerance = 2.5; // document units
+    double offsetDistance = 10;
+
     // Takes keyboard focus off the text field that has it, so that Backspace, Enter
     // and the arrows reach the shortcuts again. The window sets it; until then it
     // does nothing.

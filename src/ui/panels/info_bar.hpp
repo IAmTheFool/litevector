@@ -40,7 +40,8 @@ public:
         {
         case ToolId::Select: return "drag: move   handles: scale   outside a corner: rotate   Shift/Alt: constrain";
         case ToolId::DirectSelect: return "click an anchor, drag it or its handles   Alt+click: smooth / corner";
-        case ToolId::Pen: return "click: corner   drag: curve   click the first point to close   Enter: finish";
+        case ToolId::Pen: return "click: corner   drag: curve   click the first point to close   click a path's end: continue / join   Enter: finish";
+        case ToolId::Pencil: return "drag: draw freehand   end near the start to close   Smoothness above: fewer anchors";
         case ToolId::Rect:
         case ToolId::Ellipse: return "drag   Shift: square / circle   Alt: from the center";
         case ToolId::Line: return "drag   Shift: 45 degrees   Alt: from the middle";
@@ -50,6 +51,8 @@ public:
         case ToolId::Scale: return "click: set the origin   drag: scale from it   Shift: each way on its own";
         case ToolId::Reflect: return "click: set a point on the axis   drag: turn the mirror   Shift: 45 degree steps";
         case ToolId::Shear: return "click: set the origin   drag: slant sideways   Shift: slant up and down";
+        case ToolId::AnchorPoint: return "click a segment: add   click an anchor: delete   drag it: curve   Alt+click: smooth / corner";
+        case ToolId::Scissors: return "click a path or an anchor to cut it there";
         case ToolId::Hand: return "drag to move the view";
         case ToolId::Count: break;
         }

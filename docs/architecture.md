@@ -31,10 +31,10 @@ src/
 │   │                 Drawing (shapes, page size, edit sessions, revision), History and its commands
 │   │                 (commands, structure_commands, structure_ops), Selection, scope (what can be picked, selection units),
 │   │                 EditScope (isolation root, active layer), hit testing, page presets
-│   ├── ops/          operations on the selection: anchors, arrange/group/flip/rotate, clipboard, align
+│   ├── ops/          operations on the selection: anchors, join and cut, arrange/group/flip/rotate, clipboard, align
 │   ├── style/        defaults, palette, slider maths, ColorTarget
 │   ├── tools/        the Tool interface, Select, Direct Select, Pen, Rect, Ellipse, Line, Polygon,
-│   │                 Star, Hand, the tool registry (one table row per tool), ToolSet
+│   │                 Star, Rotate/Scale/Reflect/Shear, Anchor Point, Scissors, Pencil, Hand, the tool registry (one table row per tool), ToolSet
 │   ├── viewport/     Viewport (zoom, scroll, pan) and the scrollbar geometry it uses
 │   └── notice/       short-lived messages
 ├── io/               .litevector format, SVG export, file names, number text (core only)

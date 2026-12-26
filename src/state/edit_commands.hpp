@@ -2,6 +2,7 @@
 #include "core/ops/align_ops.hpp"
 #include "core/ops/clipboard_ops.hpp"
 #include "core/ops/compound_selection_ops.hpp"
+#include "core/ops/join_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "state/app_state.hpp"
 #include "state/style_editing.hpp"
@@ -21,12 +22,12 @@ inline bool canDelete(const AppState& s) { return hasSelection(s); }
 inline void selectAll(AppState& s) { selops::selectAll(s.drawing, s.selection, s.scope.isolation(s.drawing.document())); }
 inline void deselect(AppState& s) { s.selection.clear(); }
 
-// Delete: the selected anchors when the Direct Selection tool has some selected,
+// Delete: the selected anchors when a tool that shows anchors has some selected,
 // otherwise the selected shapes (and groups). A group that loses its last shape can
 // be the isolation root, so the scope is pruned too.
 inline void deleteSelection(AppState& s)
 {
-    if (s.activeTool == ToolId::DirectSelect && !s.selection.anchors().empty())
+    if (toolShowsAnchors(s.activeTool) && !s.selection.anchors().empty())
         selops::deleteAnchors(s.drawing, s.selection);
     else
         selops::deleteShapes(s.drawing, s.selection);
@@ -76,5 +77,9 @@ inline void releaseCompound(AppState& s) { selops::releaseCompound(s.drawing, s.
 inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a); }
 inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }
 inline void rotate90(AppState& s, bool clockwise) { selops::rotate90(s.drawing, s.selection, clockwise); }
-inline void closePaths(AppState& s) { selops::closePaths(s.drawing, s.selection); }
+inline void join(AppState& s)
+{
+    selops::join(s.drawing, s.selection, toolShowsAnchors(s.activeTool));
+    s.pruneToDocument();
+}
 } // namespace editcmd

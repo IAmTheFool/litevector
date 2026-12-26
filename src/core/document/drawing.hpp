@@ -57,9 +57,8 @@ public:
     DrawingSnapshot snapshot() const { return DrawingSnapshot{document_, revision_}; }
 
     // ---- adding and removing ----
-    // Puts a shape on top inside `parent` (a layer or a group; by default, and when
-    // that is not one, the first layer), as one undo step, and returns its new id
-    // (the id in `shape` is ignored). A new edit discards the redo history.
+    // Puts a shape on top inside `parent` (a layer or a group, else the first layer)
+    // as one undo step and returns its new id (the id in `shape` is ignored).
     NodeId addShape(Shape shape, NodeId parent = 0) { return addShapes({std::move(shape)}, parent).front(); }
     // Puts several shapes on top as ONE undo step (duplicate). Returns their new
     // ids in order.
@@ -101,8 +100,7 @@ public:
         if (auto cmd = structure::remove(document_, ids))
             run(std::move(cmd));
     }
-    // Removes every shape that can be edited, as one undo step. Does nothing when
-    // there are none.
+    // Removes every shape that can be edited, as one undo step (none: no step).
     void clear()
     {
         std::vector<NodeId> all;
@@ -157,8 +155,8 @@ public:
     }
 
     // ---- structure ----
-    // Puts these nodes (shapes, or groups that stay whole) into one new group, as one
-    // undo step. Needs two or more. Returns the new group's id, or 0 when it did not.
+    // Puts two or more nodes (groups stay whole) into one new group, as one undo
+    // step. Returns the new group's id, or 0 when it did not.
     NodeId group(const std::vector<NodeId>& ids)
     {
         commitEdit();
@@ -185,14 +183,22 @@ public:
         runIfAny(structure::makeCompound(document_, ids, into));
         return into;
     }
-    // Splits the compound shapes among these into one shape per path, as one undo
-    // step. Returns every shape that came out (empty when there was none to split).
+    // One shape per path, as one undo step. Returns all that came out (or none).
     std::vector<NodeId> releaseCompound(const std::vector<NodeId>& ids)
     {
         commitEdit();
         std::vector<NodeId> made;
         runIfAny(structure::releaseCompound(document_, ids, nextId_, made));
         return made;
+    }
+
+    // Changes shapes and adds others beside existing ones, in one step. New ids, in order.
+    std::vector<NodeId> insertBeside(const std::vector<Shape>& changed, std::vector<Placed> added)
+    {
+        commitEdit();
+        std::vector<NodeId> ids;
+        runIfAny(structure::insertBeside(document_, changed, std::move(added), nextId_, ids));
+        return ids;
     }
 
     // ---- layers and names (see layer_ops.hpp); each is one undo step ----
@@ -223,12 +229,7 @@ public:
     // ignored and given anew) and a page of this size. Starts a fresh history.
     void setDocument(std::vector<Shape> shapes, int width, int height)
     {
-        std::vector<Subtree> kids;
-        for (Shape& s : shapes)
-            kids.push_back(Subtree{0, {}, std::move(s), {}});
-        std::vector<Subtree> layers;
-        layers.push_back(Subtree{0, NodeInfo{"Layer 1"}, Layer{}, std::move(kids)});
-        setDocument(std::move(layers), {Artboard{"Artboard 1", 0, 0, width, height}});
+        setDocument(oneLayer(std::move(shapes)), {Artboard{"Artboard 1", 0, 0, width, height}});
     }
     // Replaces the whole document by these layers (ids ignored and given anew),
     // artboards and guides. No layer: one empty layer; no artboard: one of the default
@@ -240,8 +241,7 @@ public:
         edit_.discard();
         touch();
     }
-    // A new empty document of this size: no shapes and no undo history. Sizes are
-    // clamped to 1..8192.
+    // A new empty document of this size (clamped to 1..8192), with no undo history.
     void reset(int width, int height) { setDocument(std::vector<Shape>{}, width, height); }
     // Changes the page size and keeps every shape (shapes outside a smaller page
     // are kept), as one undo step. Does nothing when the size is already this.

@@ -1,5 +1,7 @@
 // Tests cover core/, workers/, io/ and state/ only: none of them include
 // liteui.hpp, so no window is needed. One .inc file per domain in cases/.
+#include <numbers>
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -49,7 +51,14 @@
 #include "core/geometry/shape_geometry.hpp"
 #include "core/ops/align_ops.hpp"
 #include "core/ops/anchor_ops.hpp"
+#include "core/tools/anchor_point_tool.hpp"
+#include "core/geometry/curve_fit.hpp"
+#include "core/ops/outline_ops.hpp"
+#include "core/tools/pencil_tool.hpp"
+#include "state/path_commands.hpp"
+#include "core/tools/scissors_tool.hpp"
 #include "core/ops/clipboard_ops.hpp"
+#include "core/ops/join_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "core/style/style_defaults.hpp"
 #include "core/tools/box_tools.hpp"
@@ -244,6 +253,10 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/guides.inc"
 #include "cases/snapping.inc"
 #include "cases/transform_tools.inc"
+#include "cases/anchor_point_tool.inc"
+#include "cases/path_editing.inc"
+#include "cases/pencil_tool.inc"
+#include "cases/outline.inc"
 #include "cases/layering.inc"
 #include "cases/workers.inc"
 #include "cases/file_jobs.inc"

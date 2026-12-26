@@ -17,6 +17,17 @@ inline void assignIds(Subtree& t, NodeId& next)
         assignIds(c, next);
 }
 
+// One layer holding these shapes, bottom first.
+inline std::vector<Subtree> oneLayer(std::vector<Shape> shapes)
+{
+    std::vector<Subtree> kids;
+    for (Shape& s : shapes)
+        kids.push_back(Subtree{0, {}, std::move(s), {}});
+    std::vector<Subtree> layers;
+    layers.push_back(Subtree{0, NodeInfo{"Layer 1"}, Layer{}, std::move(kids)});
+    return layers;
+}
+
 // A document of these layers and artboards. The ids in `layers` are ignored and
 // given anew from 1. Without a layer one empty layer is made, and without an
 // artboard one of the default size. Artboard sizes are clamped to the limits.
