@@ -268,12 +268,17 @@ Declares: `angleOf()`, `snapAngle()`, `rotate()`, `scale()`, `reflect()`, `shear
 
 ## `src/core/geometry/boolean/`
 
+### `core/geometry/boolean/classify.hpp` (47 lines)
+Which edges of a graph bound the result of an operation.
+
+Declares: `struct BoundaryEdge`, `boundary()`, `closes()`
+
 ### `core/geometry/boolean/curve_point.hpp` (158 lines)
 The point arithmetic of the intersection search.
 
 Declares: `derivative()`, `evenSpeed()`, `unevenT()`, `struct Pair`, `closestPair()`, `evaluate()`, `signChanges()`, `closestOnCurve()`
 
-### `core/geometry/boolean/graph.hpp` (61 lines)
+### `core/geometry/boolean/graph.hpp` (64 lines)
 The inputs of a boolean operation as edges between shared vertices. Once built, no two edges cross or run along each other: they meet only at vertices.
 
 Declares: `struct Edge`, `struct Graph`, `class VertexPool`
@@ -288,10 +293,15 @@ What a boolean operation works on: two operands, each a set of paths read with i
 
 Declares: `enum class BooleanOp`, `struct BooleanOperand`, `filled()`, `combine()`
 
-### `core/geometry/boolean/split.hpp` (251 lines)
+### `core/geometry/boolean/split.hpp` (293 lines)
 Cuts two operands into the edges of a Graph.
 
-Declares: `addOperand()`, `shrunk()`, `coincide()`, `snap()`, `worthCutting()`, `findCuts()`, `cutEdges()`, `struct Frame`, `workingFrame()`, `buildGraph()`
+Declares: `addOperand()`, `shrunk()`, `coincide()`, `snap()`, `awayFromEnds()`, `worthCutting()`, `findCuts()`, `cutEdges()`, `struct Frame`, `workingFrame()`, `sound()`, `buildAt()`, `buildGraph()`
+
+### `core/geometry/boolean/winding.hpp` (125 lines)
+The winding number on both sides of every edge of a graph, found by casting a ray from a point of the edge and counting what it crosses. Edges are monotone and end at shared vertices, so an edge is crossed exactly when the ray passes between the heights of its two ends: there are no special cases at vertices.
+
+Declares: `struct RayEdge`, `rayEdges()`, `xAtHeight()`, `struct Cast`, `cast()`, `computeSides()`
 
 ## `src/core/notice/`
 

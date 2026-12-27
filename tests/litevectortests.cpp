@@ -228,6 +228,7 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/boolean_foundations.inc"
 #include "cases/boolean_intersect.inc"
 #include "cases/boolean_graph.inc"
+#include "cases/boolean_classify.inc"
 #include "cases/path.inc"
 #include "cases/shapes.inc"
 #include "cases/drawing.inc"

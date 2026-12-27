@@ -4,8 +4,10 @@
 #include <optional>
 #include <utility>
 #include <vector>
+#include "core/geometry/boolean/classify.hpp"
 #include "core/geometry/boolean/graph.hpp"
 #include "core/geometry/boolean/operand.hpp"
+#include "core/geometry/boolean/winding.hpp"
 
 // Cuts two operands into the edges of a Graph.
 namespace boolean
@@ -31,7 +33,7 @@ inline void addOperand(const BooleanOperand& operand, bool first, std::vector<Ed
             ts.insert(ts.begin(), 0.0);
             ts.push_back(1.0);
             for (std::size_t k = 0; k < parts.size(); ++k)
-                edges.push_back({parts[k], 0, 0, first ? 1 : 0, first ? 0 : 1, source, ts[k], ts[k + 1]});
+                edges.push_back({parts[k], 0, 0, first ? 1 : 0, first ? 0 : 1, 0, 0, source, ts[k], ts[k + 1]});
             ++source;
         }
     }
@@ -92,14 +94,19 @@ inline void snap(Graph& graph)
     graph.edges = std::move(kept);
 }
 
-// Whether cutting `e` at t, where it meets `other`, would make anything new. It
-// would not at its own ends, nor where the two merely leave a vertex they share
+inline bool awayFromEnds(const Edge& e, double t)
+{
+    const Point at = e.c.at(t);
+    return distance(at, e.c.p0) > kSnap && distance(at, e.c.p3) > kSnap;
+}
+
+// Whether cutting `e` at t, where it meets `other` in a point, would make
+// anything new. It would not at its own ends, nor where the two merely leave a vertex they share
 // and are still together: curves that are tangent there stay within tolerance
 // for far longer than the snap distance.
 inline bool worthCutting(const Edge& e, const Edge& other, double t)
 {
-    const Point at = e.c.at(t);
-    if (distance(at, e.c.p0) <= kSnap || distance(at, e.c.p3) <= kSnap)
+    if (!awayFromEnds(e, t))
         return false;
     const Cubic target = evenSpeed(other.c);
     for (const auto& [end, v] : {std::pair{0.0, e.v0}, std::pair{1.0, e.v1}})
@@ -149,11 +156,15 @@ inline std::optional<std::vector<std::vector<double>>> findCuts(const Graph& gra
                 cut(i, j, h.t);
                 cut(j, i, h.s);
             }
+            // The ends of a shared stretch are cut even next to a shared vertex:
+            // running together from there is exactly what has to be cut apart.
             if (const std::optional<Overlap>& o = found->overlap)
                 for (const auto& [t, s] : {std::pair{o->a0, o->b0}, std::pair{o->a1, o->b1}})
                 {
-                    cut(i, j, t);
-                    cut(j, i, s);
+                    if (awayFromEnds(edges[i], t))
+                        cuts[i].push_back(t);
+                    if (awayFromEnds(edges[j], s))
+                        cuts[j].push_back(s);
                 }
         }
     return cuts;
@@ -186,7 +197,7 @@ inline std::vector<Edge> cutEdges(const std::vector<Edge>& edges, std::vector<st
 
 namespace detail
 {
-// The frame the graph is built in: moved near the origin and about 1000 units
+// The frame the graph is built in: moved near the origin and `size` units
 // across. The tolerances are fixed distances, so without it a huge or far-off
 // drawing would ask for more digits than a double has, and a tiny one would be
 // all one point. The scale is a power of two and the shift a whole multiple of
@@ -200,7 +211,7 @@ struct Frame
     Point out(Point p) const { return p * (1.0 / scale) + shift; }
 };
 
-inline Frame workingFrame(const std::vector<Edge>& edges)
+inline Frame workingFrame(const std::vector<Edge>& edges, double size)
 {
     std::optional<Bounds> box;
     for (const Edge& e : edges)
@@ -213,38 +224,69 @@ inline Frame workingFrame(const std::vector<Edge>& edges)
     const double step = std::exp2(std::ceil(std::log2(extent)));
     const Point middle{(box->x0 + box->x1) / 2, (box->y0 + box->y1) / 2};
     return {{std::round(middle.x / step) * step, std::round(middle.y / step) * step},
-            std::exp2(std::round(std::log2(1024.0 / extent)))};
+            std::exp2(std::round(std::log2(size / extent)))};
 }
 } // namespace detail
 
-// Cutting moves ends a little, which can make new crossings, so it repeats until
-// there is nothing left to cut. Nothing is returned if that never happens or an
-// intersection search gives up: the operation has then failed.
-inline std::optional<Graph> buildGraph(const BooleanOperand& a, const BooleanOperand& b)
+namespace detail
 {
-    Graph graph;
-    std::size_t source = 0;
-    detail::addOperand(a, true, graph.edges, source);
-    detail::addOperand(b, false, graph.edges, source);
-    const detail::Frame frame = detail::workingFrame(graph.edges);
-    for (Edge& e : graph.edges)
+// Whether the boundary of every operation closes on itself. It does when the
+// windings beside the edges agree with each other all over the graph.
+inline bool sound(const Graph& g, ShapeFillRule ruleA, ShapeFillRule ruleB)
+{
+    for (const BooleanOp op : {BooleanOp::Unite, BooleanOp::Subtract, BooleanOp::Intersect, BooleanOp::Exclude})
+        if (!closes(g, boundary(g, op, ruleA, ruleB)))
+            return false;
+    return true;
+}
+
+// One attempt, with the drawing brought to `size` units across. Cutting moves
+// ends a little, which can make new crossings, so it repeats until there is
+// nothing left to cut.
+inline std::optional<Graph> buildAt(std::vector<Edge> edges, double size)
+{
+    const Frame frame = workingFrame(edges, size);
+    for (Edge& e : edges)
         e.c = {frame.in(e.c.p0), frame.in(e.c.p1), frame.in(e.c.p2), frame.in(e.c.p3)};
+    Graph graph;
+    graph.edges = std::move(edges);
     constexpr int kRounds = 8;
     for (int round = 0; round < kRounds; ++round)
     {
-        detail::snap(graph);
-        std::optional<std::vector<std::vector<double>>> cuts = detail::findCuts(graph);
+        snap(graph);
+        std::optional<std::vector<std::vector<double>>> cuts = findCuts(graph);
         if (!cuts)
             return std::nullopt;
         if (std::all_of(cuts->begin(), cuts->end(), [](const std::vector<double>& c) { return c.empty(); }))
         {
+            computeSides(graph);
             for (Edge& e : graph.edges)
                 e.c = {frame.out(e.c.p0), frame.out(e.c.p1), frame.out(e.c.p2), frame.out(e.c.p3)};
             for (Point& v : graph.vertices)
                 v = frame.out(v);
             return graph;
         }
-        graph.edges = detail::cutEdges(graph.edges, *cuts);
+        graph.edges = cutEdges(graph.edges, *cuts);
+    }
+    return std::nullopt;
+}
+} // namespace detail
+
+// The tolerances are fixed, so curves that are apart by about as much as one of
+// them can leave a graph that contradicts itself. That is detected, and another
+// size is tried, which moves the tolerances against the drawing. Nothing is
+// returned when no size gives a sound graph: the operation has then failed.
+inline std::optional<Graph> buildGraph(const BooleanOperand& a, const BooleanOperand& b)
+{
+    std::vector<Edge> edges;
+    std::size_t source = 0;
+    detail::addOperand(a, true, edges, source);
+    detail::addOperand(b, false, edges, source);
+    for (const double size : {1024.0, 64.0, 16384.0, 8.0})
+    {
+        std::optional<Graph> graph = detail::buildAt(edges, size);
+        if (graph && detail::sound(*graph, a.fillRule, b.fillRule))
+            return graph;
     }
     return std::nullopt;
 }

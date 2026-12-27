@@ -21,6 +21,9 @@ struct Edge
     // How many times the operands' outlines run along this edge, counted with
     // direction: +1 for v0 to v1, -1 for the other way.
     int windA = 0, windB = 0;
+    // Each operand's winding number beside the edge, on its positive side: where
+    // cross(direction, point - edge) > 0. The other side has sideA - windA.
+    int sideA = 0, sideB = 0;
     // The input segment it was cut from, and the part of it, for putting curves
     // back together. `from` and `to` mean nothing for a straight segment.
     std::size_t source = 0;
