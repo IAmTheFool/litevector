@@ -213,10 +213,10 @@ A 2D affine transform, in the layout SVG and canvas use: x' = a*x + c*y + e     
 
 Declares: `struct Affine`
 
-### `core/geometry/bezier.hpp` (135 lines)
+### `core/geometry/bezier.hpp` (187 lines)
 One cubic Bézier segment: p0 and p3 are the ends, p1 and p2 the control points.
 
-Declares: `struct Cubic`, `flattenInto()`, `bounds()`, `struct Nearest`, `nearest()`, `distanceToSegment()`
+Declares: `struct Cubic`, `flattenInto()`, `piece()`, `splitAt()`, `monotoneParams()`, `bounds()`, `struct Nearest`, `nearest()`, `distanceToSegment()`
 
 ### `core/geometry/bounds.hpp` (51 lines)
 An axis-aligned box in document units, x0 <= x1 and y0 <= y1.
@@ -243,6 +243,11 @@ A position or an offset in document units. Plain data with the few operators the
 
 Declares: `struct Point`, `dot()`, `length()`, `distance()`, `lerp()`, `isZero()`
 
+### `core/geometry/roots.hpp` (95 lines)
+Real roots in [0, 1] of the low-degree polynomials behind a cubic Bézier. Coefficients are Bernstein ones (the control values), as a curve has them.
+
+Declares: `tidy()`, `quadratic()`, `cubic()`
+
 ### `core/geometry/shape_geometry.hpp` (136 lines)
 The paths the shape tools make, from a drag. Pure geometry in document units.
 
@@ -253,10 +258,20 @@ Snapping: pulling a point (or the edges of a box being moved) to the nearest thi
 
 Declares: `struct SnapSettings`, `struct SnapTargets`, `sortTargets()`, `struct SnapMark`, `struct SnapResult`, `nearest()`, `onAxis()`, `snapPoint()`, `struct BoxSnap`, `snapBox()`
 
+### `core/geometry/tolerance.hpp` (10 lines)
+The tolerances of the curve arithmetic under the boolean engine, in one place.
+
 ### `core/geometry/transform_gestures.hpp` (85 lines)
 The transform each of the Rotate, Scale, Reflect and Shear tools makes from a drag: the pointer went from `start` to `cur`, around (or along an axis through) `origin`. Pure maths; core/tools/transform_tools.hpp does the gesture. `minDist` is how close to the origin counts as "on it" (a direction cannot be read from there): nothing is returned then, and the tool leaves the shapes as they were.
 
 Declares: `angleOf()`, `snapAngle()`, `rotate()`, `scale()`, `reflect()`, `shear()`
+
+## `src/core/geometry/boolean/`
+
+### `core/geometry/boolean/operand.hpp` (42 lines)
+What a boolean operation works on: two operands, each a set of paths read with its own fill rule.
+
+Declares: `enum class BooleanOp`, `struct BooleanOperand`, `filled()`, `combine()`
 
 ## `src/core/notice/`
 

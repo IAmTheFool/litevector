@@ -45,7 +45,10 @@
 #include "core/document/selection.hpp"
 #include "core/document/shape.hpp"
 #include "core/geometry/affine.hpp"
+#include "boolean_oracle.hpp"
 #include "core/geometry/bezier.hpp"
+#include "core/geometry/boolean/operand.hpp"
+#include "core/geometry/roots.hpp"
 #include "core/geometry/bounds.hpp"
 #include "core/geometry/point.hpp"
 #include "core/geometry/shape_geometry.hpp"
@@ -220,6 +223,7 @@ bool sameShapes(const A& a, const B& b)
 } // namespace
 
 #include "cases/geometry.inc"
+#include "cases/boolean_foundations.inc"
 #include "cases/path.inc"
 #include "cases/shapes.inc"
 #include "cases/drawing.inc"

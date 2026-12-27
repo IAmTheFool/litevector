@@ -19,12 +19,13 @@ What is done and what comes next. Each phase ends with a working, tested app; a 
 | 1 | Document model (new tree): layers, nested groups, compound paths, artboard list, file format rewritten in place (no v2 until a first release) | Done |
 | 2 | Layers panel, show/hide and lock, isolation mode, compound path commands | Done |
 | 3 | Precision: tool options, transform panel, rulers and guides, snapping, rotate/scale/reflect/shear | Done |
-| 4 | Path editing: add/delete/convert anchors, join, scissors, pencil, simplify, offset | In progress (4.1 to 4.3 done; 4.4 delivered, waiting for checks) |
-| 5 | Appearance: dashes, alpha, gradients, eyedropper, swatches, blend modes, clipping masks | In progress (5.1 and 5.3 done; 5.2 and 5.4 delivered, waiting for checks) |
-| 6 | Boolean operations: Pathfinder, outline stroke, Shape Builder | Not started |
-| 7 | Text: glyph outlines, point and area text, text on a path, Create Outlines | Not started |
-| 8 | Import and export: SVG import, PNG, multiple artboards, PDF | Not started |
-| 9 | Speed and polish: culling, autosave, system clipboard, installers | Not started |
+| 4 | Path editing: add/delete/convert anchors, join, scissors, pencil, simplify, offset | Done |
+| 5 | Appearance: dashes, alpha, gradients, eyedropper, swatches, blend modes, clipping masks | Done |
+| 6 | Boolean engine: our own, on cubic paths | In progress (6.1 done; 6.2 delivered, waiting for checks) |
+| 7 | Boolean features: unite, subtract, intersect, exclude, Pathfinder, outline stroke, Shape Builder | Not started |
+| 8 | Text: glyph outlines, point and area text, text on a path, Create Outlines | Not started |
+| 9 | Import and export: SVG import, PNG, multiple artboards, PDF | Not started |
+| 10 | Speed and polish: culling, autosave, system clipboard, installers | Not started |
 
 Phase 1 comes before the features on purpose: layers, holes, text and boolean results all need the new document model, and it is cheapest to change while the code is small.
 

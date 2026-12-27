@@ -134,6 +134,16 @@ The document is a tree of layers, groups and shapes (rule 24); the design and th
 24. **The document is a tree, held as a table.** `Document` (`core/document/document.hpp`) is `unordered_map<NodeId, Node>`: each `Node` lists its children by id, bottom first, and holds a `Root`, `Layer`, `Group` or `Shape` (`node.hpp`). The rules, which `validateDocument()` (`document_check.hpp`) checks and `document_tree.inc` runs after every step: the root holds only layers, a layer or a group holds groups and shapes, a shape holds nothing (`canContain` is the one place that is written); a group is never empty (taking its last shape takes it too); the tree is at most `kMaxDepth` (64) levels deep; there is always one layer and one artboard; a shape's own `id` equals its node's; no node has a transform (moving a shape changes its anchors, rule 12). Names are at most `kMaxNameBytes` with no control characters. Ids are handed out by `Drawing` and never reused while a document is open.
 25. **Walk the tree, never the table.** The table has no order. The drawing order is the depth-first walk (`walkNodes`, `allShapes`), bottom to top: `Drawing::shapes()` is that list, and painting and hit testing use it. A `Subtree` is a plain copy of part of the tree (without ids, or with them for undo), and is what the clipboard, the file reader and `RemoveNodesCommand` hold. Structural edits (group, ungroup, arrange, delete) are planned in `structure_ops.hpp` as a command and run by `Drawing`; they take node ids (a group in the list is one thing that moves whole), skip what is hidden or locked, and remove the groups they leave empty (`emptiedGroups`; delete uses `coverRoots` for the same).
 
+## Boolean engine
+
+**Decision (2026-12-27):** write our own. flbool was rejected as too new and too little used (version 0.1). Clipper2 works on polygons only, so curves would be lost. Skia PathOps is mature, but we prefer no dependency.
+
+- Lives in `core/geometry/boolean/`, using `Path` and `double`. Callers see one header: paths, fill rules and an operation in; paths or a failure out.
+- Steps: intersect, split into edges that meet only at shared vertices, compute winding, keep the boundary edges, rebuild paths.
+- Result curves are pieces of the input curves; nothing is flattened into the output.
+- It must never hang or silently drop a shape: loops are bounded, and a failure leaves the document unchanged.
+- Trust comes from tests: every result is checked against its inputs by winding number at sample points (plan 6.2 and 6.7).
+
 ## Adding things
 
 | To add | Where | Also |

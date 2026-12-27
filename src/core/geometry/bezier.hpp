@@ -4,6 +4,8 @@
 #include <vector>
 #include "core/geometry/bounds.hpp"
 #include "core/geometry/point.hpp"
+#include "core/geometry/roots.hpp"
+#include "core/geometry/tolerance.hpp"
 
 // One cubic Bézier segment: p0 and p3 are the ends, p1 and p2 the control points.
 struct Cubic
@@ -52,6 +54,56 @@ inline void flattenInto(const Cubic& c, double tolerance, std::vector<Point>& ou
     const Point mid = lerp(p012, p123, 0.5);
     flattenInto(Cubic{c.p0, p01, p012, mid}, tolerance, out, depth + 1);
     flattenInto(Cubic{mid, p123, p23, c.p3}, tolerance, out, depth + 1);
+}
+
+// The part of the curve from t0 to t1 (0 <= t0 < t1 <= 1), traced the same way.
+// A straight segment (no handles) gives a straight piece: splitting it as a
+// curve would leave handles along the line.
+inline Cubic piece(const Cubic& c, double t0, double t1)
+{
+    const Point a = t0 <= 0.0 ? c.p0 : c.at(t0), b = t1 >= 1.0 ? c.p3 : c.at(t1);
+    if (c.isStraight())
+        return {a, a, b, b};
+    // The handles of a piece are a third of the derivative at its ends.
+    auto slope = [&](double t)
+    {
+        const double u = 1 - t;
+        return (c.p1 - c.p0) * (3 * u * u) + (c.p2 - c.p1) * (6 * u * t) + (c.p3 - c.p2) * (3 * t * t);
+    };
+    const double third = (t1 - t0) / 3;
+    return {a, a + slope(t0) * third, b - slope(t1) * third, b};
+}
+
+// The curve cut at every parameter in `ts`, in order along it. Values outside
+// (0, 1) and repeats are ignored. Neighbouring pieces share their end points
+// exactly, and the outer ends are the curve's own.
+inline std::vector<Cubic> splitAt(const Cubic& c, std::vector<double> ts)
+{
+    std::erase_if(ts, [](double t) { return !(t > geom::kSameParam && t < 1.0 - geom::kSameParam); });
+    roots::tidy(ts);
+    ts.push_back(1.0);
+    std::vector<Cubic> out;
+    double from = 0.0;
+    for (const double to : ts)
+    {
+        out.push_back(piece(c, from, to));
+        from = to;
+    }
+    return out;
+}
+
+// The parameters inside (0, 1) where the curve turns back in x or in y. Cut
+// there, every piece is monotone on both axes, so its box is that of its ends.
+// A straight segment has none.
+inline std::vector<double> monotoneParams(const Cubic& c)
+{
+    if (c.isStraight())
+        return {};
+    std::vector<double> out = roots::quadratic(c.p1.x - c.p0.x, c.p2.x - c.p1.x, c.p3.x - c.p2.x);
+    for (const double t : roots::quadratic(c.p1.y - c.p0.y, c.p2.y - c.p1.y, c.p3.y - c.p2.y))
+        out.push_back(t);
+    roots::tidy(out);
+    return out;
 }
 
 // The exact box of the curve: the end points plus the extremes, which are where

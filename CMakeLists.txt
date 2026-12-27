@@ -302,6 +302,11 @@ if(LITEVECTOR_TESTS)
     set_source_files_properties(${LITEVECTOR_CASES} PROPERTIES HEADER_FILE_ONLY TRUE)
 
     add_executable(litevector_test tests/litevectortests.cpp ${LITEVECTOR_CASES})
+    if(MSVC)
+        # One object file holds every test case: more sections than MSVC allows
+        # by default (C1128).
+        target_compile_options(litevector_test PRIVATE /bigobj)
+    endif()
     target_include_directories(litevector_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(litevector_test PRIVATE
