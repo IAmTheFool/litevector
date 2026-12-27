@@ -8,6 +8,7 @@
 #include "state/document_session.hpp"
 #include "state/overlays.hpp"
 #include "state/pending_action.hpp"
+#include "state/style_editing.hpp"
 #include "core/viewport/ruler.hpp"
 #include "state/tool_state.hpp"
 #include "state/ui_state.hpp"
@@ -66,7 +67,8 @@ struct AppState : DocumentSession, ToolState, UiState
 
     // ---- tools ----
     // What a tool may touch, as it is right now.
-    ToolContext toolContext() { return ToolContext{drawing, selection, style, scope, viewport.pxScale(), outlineMode, options, snapSettings()}; }
+    ToolContext toolContext() { return ToolContext{drawing, selection, style, scope, viewport.pxScale(), outlineMode, options, snapSettings(), target == ColorTarget::Stroke,
+                                                 [this](const ShapeStyle& s, bool frontOnly) { styleedit::adoptStyle(*this, *this, s, frontOnly); }}; }
 
     // What the pointer snaps to: guides if shown, and the grid if shown (as drawn at this zoom).
     SnapSettings snapSettings() const

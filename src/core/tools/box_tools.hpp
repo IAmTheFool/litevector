@@ -67,7 +67,7 @@ protected:
         ShapeStyle s = current;
         s.fill.reset();
         if (!s.stroke)
-            s.stroke = kDefaultLineColor;
+            s.stroke = Paint{kDefaultLineColor};
         return s;
     }
 };

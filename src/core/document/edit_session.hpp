@@ -5,6 +5,7 @@
 #include <vector>
 #include "core/document/commands.hpp"
 #include "core/document/history.hpp"
+#include "core/document/structure_commands.hpp"
 
 // One live edit, so that a drag shows as it goes and is still one undo step:
 // begin() keeps the shapes as they were, replace() changes them as often as the
@@ -15,15 +16,32 @@ class EditSession
 public:
     bool open() const { return open_; }
 
-    // Starts an edit of these shapes (those that exist). Commit or cancel any
+    // Starts an edit of these shapes and groups (those that exist; of a group only
+    // its opacity can change). Commit or cancel any
     // open edit first.
     void begin(const Document& doc, const std::vector<NodeId>& ids)
     {
         before_.clear();
+        groups_.clear();
         for (NodeId id : ids)
             if (const Shape* s = findShape(doc, id))
                 before_.push_back(*s);
-        open_ = !before_.empty();
+            else if (const Node* n = findNode(doc, id); n && isGroup(n->content))
+                groups_.push_back({id, std::get<Group>(n->content), {}});
+        open_ = !before_.empty() || !groups_.empty();
+    }
+
+    // Sets the opacity of the groups of this edit that are among `ids`. Returns
+    // whether anything changed.
+    bool fade(Document& doc, const std::vector<NodeId>& ids, float opacity) const
+    {
+        bool changed = false;
+        for (const GroupLookCommand::Change& c : groups_)
+            if (std::find(ids.begin(), ids.end(), c.id) != ids.end())
+                if (Node* n = findNode(doc, c.id))
+                    if (Group* g = std::get_if<Group>(&n->content); g && g->opacity != opacity)
+                        g->opacity = opacity, changed = true;
+        return changed;
     }
 
     // The shape as it was when the edit began, or null.
@@ -47,10 +65,23 @@ public:
         for (Shape& before : before_)
             if (const Shape* now = findShape(doc, before.id); now && !(*now == before))
                 changes.push_back({std::move(before), *now});
-        before_.clear();
-        if (changes.empty())
+        std::vector<GroupLookCommand::Change> fades;
+        for (GroupLookCommand::Change c : groups_)
+            if (const Node* n = findNode(doc, c.id))
+                if (const Group* g = std::get_if<Group>(&n->content); g && !(*g == c.before))
+                {
+                    c.after = *g;
+                    fades.push_back(c);
+                }
+        discard();
+        std::vector<std::unique_ptr<Command>> parts;
+        if (!changes.empty())
+            parts.push_back(std::make_unique<ModifyShapesCommand>(std::move(changes)));
+        if (!fades.empty())
+            parts.push_back(std::make_unique<GroupLookCommand>(std::move(fades)));
+        if (parts.empty())
             return false;
-        history.record(std::make_unique<ModifyShapesCommand>(std::move(changes)));
+        history.record(std::make_unique<CompositeCommand>(std::move(parts)));
         return true;
     }
 
@@ -63,7 +94,11 @@ public:
         for (const Shape& before : before_)
             if (Shape* now = findShape(doc, before.id))
                 *now = before;
-        before_.clear();
+        for (const GroupLookCommand::Change& c : groups_)
+            if (Node* n = findNode(doc, c.id))
+                if (Group* g = std::get_if<Group>(&n->content))
+                    *g = c.before;
+        discard();
         return true;
     }
 
@@ -72,9 +107,11 @@ public:
     {
         open_ = false;
         before_.clear();
+        groups_.clear();
     }
 
 private:
     bool open_ = false;
     std::vector<Shape> before_; // the shapes as they were at begin()
+    std::vector<GroupLookCommand::Change> groups_; // `after` is filled in at commit()
 };

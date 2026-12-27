@@ -5,6 +5,7 @@
 #include "core/color/rgba.hpp"
 #include "core/document/live_shape.hpp"
 #include "core/document/node_id.hpp"
+#include "core/document/paint.hpp"
 #include "core/document/path.hpp"
 
 // How the ends and the corners of a stroke look. The numbers are part of the
@@ -34,10 +35,42 @@ inline constexpr float kMaxDash = 100.0f; // a dash or a gap, in document units
 // is drawn. Each color has its own alpha (see-through colors), and `opacity`
 // scales the alpha of both. A miter corner longer than `miterLimit` times the
 // width is bevelled. The stroke is dashed when `dash` is above 0.
+// How a shape or group mixes with what is under it: the separable modes of CSS
+// and SVG. The order is that of liteui's LayerBlend and of the file format.
+enum class BlendMode : std::uint8_t
+{
+    Normal,
+    Multiply,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    ColorDodge,
+    ColorBurn,
+    HardLight,
+    SoftLight,
+    Difference,
+    Exclusion,
+};
+struct BlendModeInfo
+{
+    const char* label; // in the Blend menu
+    const char* css;   // in SVG
+};
+inline constexpr BlendModeInfo kBlendModes[] = {
+    {"Normal", "normal"},           {"Multiply", "multiply"},     {"Screen", "screen"},
+    {"Overlay", "overlay"},         {"Darken", "darken"},         {"Lighten", "lighten"},
+    {"Color Dodge", "color-dodge"}, {"Color Burn", "color-burn"}, {"Hard Light", "hard-light"},
+    {"Soft Light", "soft-light"},   {"Difference", "difference"}, {"Exclusion", "exclusion"},
+};
+inline constexpr int kBlendModeCount = 12;
+static_assert(std::size(kBlendModes) == kBlendModeCount);
+inline const BlendModeInfo& blendInfo(BlendMode b) { return kBlendModes[static_cast<int>(b)]; }
+
 struct ShapeStyle
 {
-    std::optional<Rgba8> fill = Rgba8{255, 255, 255, 255};
-    std::optional<Rgba8> stroke = Rgba8{20, 20, 20, 255};
+    std::optional<Paint> fill = Paint{Rgba8{255, 255, 255, 255}};
+    std::optional<Paint> stroke = Paint{Rgba8{20, 20, 20, 255}};
     float strokeWidth = 2.0f;
     StrokeCap cap = StrokeCap::Butt;
     StrokeJoin join = StrokeJoin::Miter;
@@ -45,12 +78,13 @@ struct ShapeStyle
     float dash = 0.0f; // length of a dash, document units; 0 is a solid line
     float gap = 0.0f;  // space between dashes; 0 means the same as `dash`
     float opacity = 1.0f;
+    BlendMode blend = BlendMode::Normal;
 
-    friend constexpr bool operator==(const ShapeStyle&, const ShapeStyle&) = default;
+    friend bool operator==(const ShapeStyle&, const ShapeStyle&) = default;
 };
 
 // The gap a dashed stroke is drawn with.
-constexpr float dashGapOf(const ShapeStyle& s) { return s.gap > 0.0f ? s.gap : s.dash; }
+inline float dashGapOf(const ShapeStyle& s) { return s.gap > 0.0f ? s.gap : s.dash; }
 
 // One drawn object: one or more paths (a compound path: a donut is two) and its
 // look. The paths are filled together by `fillRule`; each is stroked on its own.
@@ -66,6 +100,7 @@ struct Shape
     // What the shape was drawn as, so its tool options can still change (see
     // live_shape.hpp). Only meaningful while isLive(shape) (shape_transform.hpp).
     std::optional<LiveShape> live;
+    bool clipping = false; // the mask of its group (clip.hpp)
 
-    friend constexpr bool operator==(const Shape&, const Shape&) = default;
+    friend bool operator==(const Shape&, const Shape&) = default;
 };

@@ -105,6 +105,42 @@ private:
     std::vector<Guide> before_, after_;
 };
 
+// Replaces the document's swatches.
+class SetSwatchesCommand final : public Command
+{
+public:
+    SetSwatchesCommand(std::vector<Paint> before, std::vector<Paint> after) : before_(std::move(before)), after_(std::move(after)) {}
+    void apply(Document& doc) override { doc.swatches = after_; }
+    void revert(Document& doc) override { doc.swatches = before_; }
+
+private:
+    std::vector<Paint> before_, after_;
+};
+
+// New looks (opacity, blend mode) for groups.
+class GroupLookCommand final : public Command
+{
+public:
+    struct Change
+    {
+        NodeId id = 0;
+        Group before, after;
+    };
+    explicit GroupLookCommand(std::vector<Change> changes) : changes_(std::move(changes)) {}
+    void apply(Document& doc) override { set(doc, true); }
+    void revert(Document& doc) override { set(doc, false); }
+
+private:
+    void set(Document& doc, bool after)
+    {
+        for (const Change& c : changes_)
+            if (Node* n = findNode(doc, c.id))
+                if (Group* g = std::get_if<Group>(&n->content))
+                    *g = after ? c.after : c.before;
+    }
+    std::vector<Change> changes_;
+};
+
 // Several commands that are one step: applied in order, reverted in the reverse
 // order. (Between its parts the document may break a rule, an empty group for
 // one; it must be whole again when the last part is done.)

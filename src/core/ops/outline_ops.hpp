@@ -138,6 +138,7 @@ inline std::size_t offsetShapes(Drawing& d, Selection& sel, double amount)
         Shape s = *d.find(id);
         s.subpaths = detail::offsetPaths(s, amount);
         s.live.reset();
+        s.clipping = false; // the new outline is never a mask
         if (!s.subpaths.empty())
             added.push_back(Placed{id, amount < 0, std::move(s)});
     }

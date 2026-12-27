@@ -7,6 +7,7 @@
 #include <vector>
 #include "core/document/guide.hpp"
 #include "core/document/node.hpp"
+#include "core/document/swatches.hpp"
 
 // The part of a document that edits change: the tree of layers, groups and shapes,
 // and the artboards. A plain value, so a copy is a snapshot (undo needs none, but
@@ -21,6 +22,7 @@ struct Document
     NodeId root = 0;
     std::vector<Artboard> artboards; // at least one
     std::vector<Guide> guides;       // see guide.hpp
+    std::vector<Paint> swatches;     // see swatches.hpp
 
     // The first artboard: the only one the app shows for now.
     int width() const { return artboards.empty() ? 0 : artboards.front().width; }

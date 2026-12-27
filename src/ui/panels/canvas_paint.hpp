@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include "liteui.hpp"
+#include "core/document/clip.hpp"
 #include "core/document/drawing.hpp"
 #include "core/viewport/viewport.hpp"
 #include "ui/color_convert.hpp"
@@ -13,6 +14,12 @@
 // Drawing code for the canvas panel: everything that calls CanvasContext.
 static_assert(static_cast<float>(kScrollbarSize) == kScrollbarThickness,
               "core/viewport/viewport.hpp must use liteui's scrollbar thickness");
+
+inline LayerBlend toLayerBlend(BlendMode b)
+{
+    static_assert(static_cast<int>(LayerBlend::Exclusion) == kBlendModeCount - 1);
+    return static_cast<LayerBlend>(b);
+}
 
 // Drawn over everything while a file is dragged over the canvas.
 inline void drawDropOverlay(CanvasContext& ctx)
@@ -73,7 +80,46 @@ struct CanvasExtras
     NodeId isolation = 0;           // the group being edited from inside, 0 for none
     std::vector<Crumb>* crumbs = nullptr; // where paintBreadcrumb leaves the crumbs
     const UiState* aids = nullptr;        // rulers, guides and grid settings
+    bool strokeTarget = false;            // the Gradient tool shows the stroke's line
 };
+
+// The picture, in document units, with its clip groups, see-through groups and
+// blend modes. Outline view shows every path, the masks too, and none of those. What is outside the group
+// being edited is faded.
+inline void paintPicture(CanvasContext& ctx, const Document& doc, bool outline, float px, NodeId isolation)
+{
+    auto draw = [&](const Shape& s)
+    {
+        // A blend mode mixes the shape as a whole, fill and stroke together.
+        const bool blended = !outline && s.style.blend != BlendMode::Normal && drawable(s);
+        if (blended)
+            ctx.beginLayer(1.0f, toLayerBlend(s.style.blend));
+        drawShape(ctx, s, outline, px, isolation == 0 || isBelow(doc, s.id, isolation) ? 1.0f : 0.3f);
+        if (blended)
+            ctx.endLayer();
+    };
+    if (outline)
+    {
+        for (const Shape* s : shownShapes(doc))
+            draw(*s);
+        return;
+    }
+    for (const PaintStep& step : paintSteps(doc))
+        if (step.kind == PaintStep::Kind::ClipBegin)
+        {
+            ctx.save();
+            traceShape(ctx, *step.shape);
+            ctx.clip(toCanvasFillRule(step.shape->fillRule));
+        }
+        else if (step.kind == PaintStep::Kind::ClipEnd)
+            ctx.restore();
+        else if (step.kind == PaintStep::Kind::LayerBegin)
+            ctx.beginLayer(step.opacity, toLayerBlend(step.blend));
+        else if (step.kind == PaintStep::Kind::LayerEnd)
+            ctx.endLayer();
+        else
+            draw(*step.shape);
+}
 
 // Backdrop, page, shapes (bottom first, also outside the page: it is a pasteboard),
 // the selection and tool overlays, scrollbars.
@@ -108,13 +154,12 @@ inline void paintCanvas(CanvasContext& ctx, const Viewport& vp, const Drawing& d
     ctx.translate(ox, oy);
     ctx.scale(k, k);
     const Document& doc = drawing.document();
-    for (const Shape* s : shownShapes(doc)) // what is outside the group being edited is faded
-        drawShape(ctx, *s, x.outlineMode, 1.0f / k, x.isolation == 0 || isBelow(doc, s->id, x.isolation) ? 1.0f : 0.3f);
+    paintPicture(ctx, doc, x.outlineMode, 1.0f / k, x.isolation);
     ctx.restore();
 
     if (x.aids && x.aids->showGuides)
         paintGuides(ctx, pg, doc, x.aids->guideDrag, toF(g.availW), toF(g.availH));
-    paintOverlays(ctx, pg, drawing, x.selection, x.tool, x.toolOverlay, x.outlineMode);
+    paintOverlays(ctx, pg, drawing, x.selection, x.tool, x.toolOverlay, x.outlineMode, x.strokeTarget);
     ctx.restore();
 
     drawScrollbars(ctx, vp, g);

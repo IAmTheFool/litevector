@@ -3,6 +3,7 @@
 #include <cmath>
 #include "liteui.hpp"
 #include "core/document/shape.hpp"
+#include "core/document/shape_transform.hpp"
 #include "ui/color_convert.hpp"
 #include "ui/to_float.hpp"
 
@@ -26,6 +27,39 @@ inline Color shapeColor(const Rgba8& c, float opacity)
 {
     const float a = static_cast<float>(c.a) * std::clamp(opacity, 0.0f, 1.0f);
     return Color{c.r, c.g, c.b, static_cast<uint8_t>(std::lround(a))};
+}
+
+// A placed gradient as liteui's, its stops faded like a solid color.
+inline CanvasGradient toCanvasGradient(const Gradient& g, float opacity)
+{
+    const float x0 = toF(g.start.x), y0 = toF(g.start.y), x1 = toF(g.end.x), y1 = toF(g.end.y);
+    CanvasGradient out = g.kind == GradientKind::Radial
+                             ? CanvasGradient::radial(x0, y0, 0, x0, y0, std::hypot(x1 - x0, y1 - y0))
+                             : CanvasGradient::linear(x0, y0, x1, y1);
+    for (const GradientStop& s : g.stops)
+        out.addColorStop(s.offset, shapeColor(s.color, opacity));
+    return out;
+}
+
+// Sets the fill or stroke of the canvas to the paint. A gradient with no place
+// (a shape still being made) takes it from the shape's bounds.
+inline void setPaint(CanvasContext& ctx, const Shape& s, const Paint& paint, float opacity, bool stroke)
+{
+    if (const Rgba8* c = paint.solid())
+    {
+        if (stroke)
+            ctx.setStrokeColor(shapeColor(*c, opacity));
+        else
+            ctx.setFillColor(shapeColor(*c, opacity));
+        return;
+    }
+    Gradient g = *paint.gradient();
+    if (const auto bounds = pathsBounds(s.subpaths))
+        fitGradient(g, *bounds);
+    if (stroke)
+        ctx.setStrokeGradient(toCanvasGradient(g, opacity));
+    else
+        ctx.setFillGradient(toCanvasGradient(g, opacity));
 }
 
 // Whether any path of the shape has two anchors, so that something can be drawn.
@@ -97,12 +131,12 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
     }
     if (s.style.fill)
     {
-        ctx.setFillColor(shapeColor(*s.style.fill, s.style.opacity * dim));
+        setPaint(ctx, s, *s.style.fill, s.style.opacity * dim, false);
         ctx.fill(toCanvasFillRule(s.fillRule));
     }
     if (s.style.stroke)
     {
-        ctx.setStrokeColor(shapeColor(*s.style.stroke, s.style.opacity * dim));
+        setPaint(ctx, s, *s.style.stroke, s.style.opacity * dim, true);
         ctx.setLineWidth(s.style.strokeWidth);
         ctx.setLineCap(toCanvasCap(s.style.cap));
         ctx.setLineJoin(toCanvasJoin(s.style.join));

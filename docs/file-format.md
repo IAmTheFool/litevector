@@ -14,7 +14,7 @@ LITEVECTOR1
 <layerCount>
 L <visible> <locked> <name> <childCount>
 G <visible> <locked> <name> <childCount>
-S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a> <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
+S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint> <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
 <closed> <anchorCount>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
 <x> <y> <inX> <inY> <outX> <outY> <smooth>
@@ -35,7 +35,7 @@ for older files); see rule 16 of `architecture.md`.
 | `artboardCount` | artboards (pages); the app shows the first | 1 to 1024 |
 | `x y width height` | an artboard's position and size in document units | `x`, `y` within 10,000,000 of 0; size whole numbers, 1 to 8192 |
 | `layerCount` | layers at the top level | 1 or more; the file must hold exactly this many |
-| `L`, `G`, `S` | the kind of node: layer, group, shape | anything else rejects the file |
+| `L`, `G`, `H`, `S`, `M` | the kind of node: layer, group, shape, or a shape that is its group's clipping mask (written like `S`); `H` is a see-through group: like `G`, with its opacity (0 up to, not including, 1) before the child count | anything else rejects the file |
 | `visible`, `locked` | the node's flags (not acted on by the canvas yet) | `0` or `1` |
 | `name` | written as `<length> <bytes>`: the length in bytes, one space, then exactly that many bytes (so it may hold spaces); `0 ` for none | length 0 to 256; no control characters |
 | `childCount` | nodes inside this layer or group | whole number; a group needs at least 1; a layer may have 0 |
@@ -48,8 +48,7 @@ for older files); see rule 16 of `architecture.md`.
 
 The path itself is always stored in full. `live` is only read when the path still is exactly what the numbers produce; a shape edited anchor by anchor is stored without it, and a record that no longer matches is ignored.
 | `closed` | `1` if the path has a closing segment from its last anchor back to its first | `0` or `1` |
-| `hasFill`, `hasStroke` | `0` means "none": the following `r g b a` are written as `0 0 0 255` and ignored | `0` or `1` |
-| `r g b a` | color; `a` is the alpha of the color itself (the picker's Alpha slider) | 0 to 255 (values outside are clamped on read) |
+| `fill paint`, `stroke paint` | `0 r g b a` (none; written `0 0 0 0 255`, ignored), `1 r g b a` (a color), or `2` (linear) / `3` (radial) followed by `x1 y1 x2 y2 <stopCount>` and `<offset> r g b a` for each stop | kind 0 to 3; channels 0 to 255 (clamped); 2 to 32 stops with offsets 0 to 1 in order |
 | `strokeWidth` | stroke width in document units | finite number, 0 or more |
 | `cap` | line cap: `0` butt, `1` round, `2` square | `0`, `1` or `2`; anything else rejects the file |
 | `join` | line join: `0` miter, `1` round, `2` bevel | `0`, `1` or `2`; anything else rejects the file |
@@ -153,3 +152,20 @@ H <y>
 ```
 
 `count` is 1 to 1000; positions are finite document units, at most 1e7 in size. Anything else after the last node, or a section that does not match its count, makes the file invalid.
+
+### Blend modes
+
+A shape or group that does not use Normal has `B <mode>` in front of its line (`B 1 S 1 0 …`). `mode` is 1 multiply, 2 screen, 3 overlay, 4 darken, 5 lighten, 6 color-dodge, 7 color-burn, 8 hard-light, 9 soft-light, 10 difference, 11 exclusion.
+
+### Swatches (optional trailing section)
+
+After the guides (or the last layer) a file may end with its swatches. Left out when there are none.
+
+```
+W <count>
+<paint>        (one line per swatch, written like a shape's fill paint)
+```
+
+`count` is 1 to 40. A swatch is a color or a gradient, never "none"; a gradient swatch has no place (`x1 y1 x2 y2` are all 0). No paint appears twice. Guides, when present, come first.
+
+A gradient is placed in document units: a linear one runs from `x1 y1` to `x2 y2`, a radial one is a circle around `x1 y1` through `x2 y2`. In SVG it is a `<linearGradient>` or `<radialGradient>` with `gradientUnits="userSpaceOnUse"` in `<defs>`.

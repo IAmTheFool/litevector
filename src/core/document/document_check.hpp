@@ -30,6 +30,8 @@ inline std::optional<std::string> validateDocument(const Document& doc)
     if (doc.guides.size() > kMaxGuides ||
         !std::all_of(doc.guides.begin(), doc.guides.end(), [](const Guide& g) { return guideSane(g); }))
         return "bad guides";
+    if (!swatchesSane(doc.swatches))
+        return "bad swatches";
 
     std::unordered_set<NodeId> seen;
     std::optional<std::string> problem;

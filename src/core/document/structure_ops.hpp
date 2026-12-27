@@ -40,12 +40,49 @@ inline std::unique_ptr<Command> remove(const Document& doc, const std::vector<No
 // Puts the nodes into one new group, `groupId`, placed just above the topmost of
 // them, in its parent. Needs two or more, and a depth that stays within kMaxDepth.
 // Groups that this empties (the members came out of them) go too.
-inline std::unique_ptr<Command> group(const Document& doc, const std::vector<NodeId>& ids, NodeId groupId)
+// Among these nodes, marks the shape `mask` (0: none) as a mask and unmarks every
+// other shape. Nothing when that is how they are.
+inline std::unique_ptr<Command> setClipping(const Document& doc, const std::vector<NodeId>& ids, NodeId mask)
+{
+    std::vector<ModifyShapesCommand::Change> changes;
+    for (NodeId id : ids)
+        if (const Shape* s = findShape(doc, id); s && s->clipping != (id == mask))
+        {
+            Shape after = *s;
+            after.clipping = id == mask;
+            changes.push_back({*s, std::move(after)});
+        }
+    if (changes.empty())
+        return nullptr;
+    return std::make_unique<ModifyShapesCommand>(std::move(changes));
+}
+
+// Releases the clipping masks of the groups among the nodes, and of any node
+// that is itself a mask. The groups stay.
+inline std::unique_ptr<Command> releaseClip(const Document& doc, const std::vector<NodeId>& ids)
+{
+    std::vector<NodeId> shapes;
+    for (NodeId id : editableItems(doc, ids))
+    {
+        const Node& n = *findNode(doc, id);
+        if (isShape(n.content))
+            shapes.push_back(id);
+        else
+            shapes.insert(shapes.end(), n.children.begin(), n.children.end());
+    }
+    return setClipping(doc, shapes, 0);
+}
+
+// With `clip` the topmost item, which must then be a shape, becomes the group's
+// mask; without it no shape put in the group stays one.
+inline std::unique_ptr<Command> group(const Document& doc, const std::vector<NodeId>& ids, NodeId groupId, bool clip = false)
 {
     const std::vector<NodeId> items = editableItems(doc, ids);
     if (items.size() < 2)
         return nullptr;
     const Node& top = *findNode(doc, items.back());
+    if (clip && !isShape(top.content))
+        return nullptr;
     int tallest = 0;
     for (NodeId r : items)
         tallest = std::max(tallest, heightOf(doc, r));
@@ -58,6 +95,8 @@ inline std::unique_ptr<Command> group(const Document& doc, const std::vector<Nod
     for (std::size_t i = 0; i < items.size(); ++i)
         moves.push_back({items[i], groupId, i});
     parts.push_back(std::make_unique<MoveNodesCommand>(std::move(moves)));
+    if (auto marks = setClipping(doc, items, clip ? top.id : 0))
+        parts.push_back(std::move(marks));
     if (std::vector<NodeId> empty = emptiedGroups(doc, items, top.parent); !empty.empty())
         parts.push_back(std::make_unique<RemoveNodesCommand>(std::move(empty)));
     return std::make_unique<CompositeCommand>(std::move(parts));
@@ -85,7 +124,53 @@ inline std::unique_ptr<Command> ungroup(const Document& doc, const std::vector<N
     std::vector<std::unique_ptr<Command>> parts;
     parts.push_back(std::make_unique<MoveNodesCommand>(std::move(moves)));
     parts.push_back(std::make_unique<RemoveNodesCommand>(groups));
+    std::vector<NodeId> freed;
+    for (NodeId g : groups)
+        freed.insert(freed.end(), findNode(doc, g)->children.begin(), findNode(doc, g)->children.end());
+    if (auto marks = setClipping(doc, freed, 0))
+        parts.push_back(std::move(marks));
     return std::make_unique<CompositeCommand>(std::move(parts));
+}
+
+// Applies `change(Group&)` to the groups among the nodes. Nothing when none changes.
+template <class Change>
+std::unique_ptr<Command> changeGroups(const Document& doc, const std::vector<NodeId>& ids, Change change)
+{
+    std::vector<GroupLookCommand::Change> changes;
+    for (NodeId id : editableItems(doc, ids))
+        if (const Group* g = std::get_if<Group>(&findNode(doc, id)->content))
+        {
+            Group after = *g;
+            change(after);
+            if (!(after == *g))
+                changes.push_back({id, *g, after});
+        }
+    if (changes.empty())
+        return nullptr;
+    return std::make_unique<GroupLookCommand>(std::move(changes));
+}
+
+// Puts whole subtrees on top inside `parent` (a layer or group with room for
+// them, else the first layer). Gives them ids and lists the top ones in
+// `topIds`. Nothing when there are none.
+inline std::unique_ptr<Command> insertOnTop(const Document& doc, std::vector<Subtree> trees, NodeId parent, NodeId& nextId,
+                                            std::vector<NodeId>& topIds)
+{
+    int tallest = 0;
+    for (Subtree& t : trees)
+    {
+        if (Shape* s = std::get_if<Shape>(&t.content))
+            s->clipping = false; // a mask on its own is an ordinary shape again
+        assignIds(t, nextId);
+        topIds.push_back(t.id);
+        tallest = std::max(tallest, subtreeHeight(t));
+    }
+    if (trees.empty())
+        return nullptr;
+    const Node* target = findNode(doc, parent);
+    if (!target || !(isLayer(target->content) || isGroup(target->content)) || depthOf(doc, parent) + 1 + tallest > kMaxDepth)
+        target = findNode(doc, firstLayer(doc));
+    return std::make_unique<InsertNodesCommand>(target->id, target->children.size(), std::move(trees));
 }
 
 // Moves the nodes in the drawing order, among their siblings.

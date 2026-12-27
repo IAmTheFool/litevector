@@ -70,6 +70,13 @@ inline void ungroup(AppState& s)
     selops::ungroup(s.drawing, s.selection);
     s.pruneToDocument();
 }
+inline void makeClip(AppState& s)
+{
+    if (selops::makeClip(s.drawing, s.selection) == 0 && canGroup(s))
+        s.notice.set("The top object must be a path to clip with");
+}
+inline bool canReleaseClip(const AppState& s) { return selops::canReleaseClip(s.drawing, s.selection); }
+inline void releaseClip(AppState& s) { s.drawing.releaseClip(s.selection.ids()); }
 inline bool canMakeCompound(const AppState& s) { return selops::canMakeCompound(s.drawing, s.selection); }
 inline bool canReleaseCompound(const AppState& s) { return selops::canReleaseCompound(s.drawing, s.selection); }
 inline void makeCompound(AppState& s) { selops::makeCompound(s.drawing, s.selection); }

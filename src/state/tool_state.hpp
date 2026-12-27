@@ -13,6 +13,7 @@ struct ToolState
     ShapeStyle style;                              // new shapes get this; with a selection it shows the selection's
     ColorTarget target = ColorTarget::Fill;   // the front square of the fill/stroke widget
     ToolId activeTool = ToolId::Select;
+    std::size_t gradientStop = 0;                  // the stop the color picker changes
     ToolOptions options;                           // sides, points, corner radius: see core/tools/option_defs.hpp
     ToolSet tools;
     RecentColors recentColors; // colors applied, newest first
@@ -25,6 +26,18 @@ struct ToolState
 
     Tool& currentTool() { return tools.get(activeTool); }
 
-    // The color the target square holds, or nothing when it is "none".
-    std::optional<Rgba8> targetColor() const { return target == ColorTarget::Fill ? style.fill : style.stroke; }
+    // What the target square holds, or nothing when it is "none".
+    const std::optional<Paint>& targetPaint() const { return target == ColorTarget::Fill ? style.fill : style.stroke; }
+
+    // The color the picker shows: the target's color, or that of the chosen stop
+    // of its gradient. Nothing when it is "none".
+    std::optional<Rgba8> targetColor() const
+    {
+        const std::optional<Paint>& p = targetPaint();
+        if (!p)
+            return std::nullopt;
+        if (const Gradient* g = p->gradient())
+            return g->stops[std::min(gradientStop, g->stops.size() - 1)].color;
+        return *p->solid();
+    }
 };

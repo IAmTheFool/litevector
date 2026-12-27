@@ -171,11 +171,28 @@ inline void toolOverlay(CanvasContext& ctx, const ToolOverlay& o, bool outlineMo
         }
     }
 }
+// The Gradient tool's line: where the gradient of the first selected shape that
+// has one starts (a ring) and ends (a square).
+inline void gradientLine(CanvasContext& ctx, const Drawing& d, const Selection& sel, bool stroke, float px)
+{
+    for (NodeId id : sel.shapeIds(d.document()))
+    {
+        const Shape* s = d.find(id);
+        const auto* paint = s ? &(stroke ? s->style.stroke : s->style.fill) : nullptr;
+        const Gradient* g = paint && *paint ? (*paint)->gradient() : nullptr;
+        if (!g)
+            continue;
+        handleLine(ctx, g->start, g->end, px);
+        square(ctx, g->start, 9.0f, px, kWhite);
+        square(ctx, g->end, 7.0f, px, kBlue);
+        return;
+    }
+}
 } // namespace overlay_paint
 
 // Paints all the overlays, in document units (the transform is set up here).
 inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Drawing& d, const Selection& sel, ToolId tool,
-                          const ToolOverlay& toolOv, bool outlineMode)
+                          const ToolOverlay& toolOv, bool outlineMode, bool strokeTarget)
 {
     const float px = 1.0f / pg.k;
     ctx.save();
@@ -186,6 +203,8 @@ inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Draw
         overlay_paint::selectionBox(ctx, d, sel, px);
     else if (toolShowsAnchors(tool))
         overlay_paint::anchorsAndHandles(ctx, d, sel, px);
+    else if (tool == ToolId::Gradient)
+        overlay_paint::gradientLine(ctx, d, sel, strokeTarget, px);
     overlay_paint::toolOverlay(ctx, toolOv, outlineMode, px);
     ctx.restore();
 }

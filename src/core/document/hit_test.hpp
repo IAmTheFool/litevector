@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <optional>
 #include <set>
+#include "core/document/clip.hpp"
 #include "core/document/drawing.hpp"
 #include "core/document/path_geometry.hpp"
 #include "core/document/scope.hpp"
@@ -47,8 +48,14 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
     for (std::size_t i = shapes.size(); i-- > 0;)
     {
         const Shape& s = shapes[i];
-        if (!pickable(s))
+        if (!pickable(s) || !insideClips(doc, s.id, p))
             continue;
+        if (isClipMask(doc, s.id)) // its paint is not drawn: only its line is there
+        {
+            if (onPathLine(s, p, tolerance))
+                return s.id;
+            continue;
+        }
         const bool onFill = s.style.fill && pathsContain(s.subpaths, s.fillRule, p);
         const bool onStroke =
             s.style.stroke && distanceToPaths(s.subpaths, p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;

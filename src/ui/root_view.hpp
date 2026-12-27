@@ -17,6 +17,7 @@
 #include "ui/panels/transform_panel.hpp"
 #include "ui/panels/stroke_bar.hpp"
 #include "ui/panels/stroke_style_bar.hpp"
+#include "ui/panels/swatches_panel.hpp"
 #include "ui/panels/tool_strip.hpp"
 #include "ui/app_menus.hpp"
 #include "ui/widgets/menu_model.hpp"
@@ -30,7 +31,7 @@ public:
     RootView(AppState& state, DamagePoller& damage)
         : menus_(makeAppMenus(state))
         , menuState_(std::make_shared<MenuState>(menus_.size()))
-        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), rename_(state, damage), pathDialog_(state, damage)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), rename_(state, damage), pathDialog_(state, damage)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
@@ -49,12 +50,13 @@ public:
         body_.style.flexGrow = 1;
         body_.addChild(toolStrip_.view());
         body_.addChild(canvas_.view());
-        // The right-hand column: the Transform panel over the Layers panel.
+        // The right-hand column: the Transform panel, the swatches, then the layers.
         side_.style.direction = FlexDirection::Column;
         side_.style.width = Size::pixel(220);
         side_.style.flexShrink = 0;
         layers_.view().style.flexGrow = 1;
         side_.addChild(transform_.view());
+        side_.addChild(swatches_.view());
         side_.addChild(layers_.view());
         body_.addChild(side_);
         root_.addChild(body_);
@@ -94,6 +96,7 @@ private:
     ConfirmDialog confirm_;
     TransformPanel transform_;
     LayersPanel layers_;
+    SwatchesPanel swatches_;
     View side_;
     RenameDialog rename_;
     PathDialog pathDialog_;

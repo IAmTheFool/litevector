@@ -34,11 +34,25 @@ inline void paintNone(CanvasContext& ctx, float x, float y, float s)
     ctx.stroke();
 }
 
-inline void paintFill(CanvasContext& ctx, float x, float y, const std::optional<Rgba8>& c)
+// A square's look: the color, or the gradient from left to right, opaque.
+inline void setSquarePaint(CanvasContext& ctx, float x, const Paint& p)
+{
+    if (const Rgba8* c = p.solid())
+    {
+        ctx.setFillColor(toColor(Rgba8{c->r, c->g, c->b, 255}));
+        return;
+    }
+    CanvasGradient g = CanvasGradient::linear(x, 0, x + kBox, 0);
+    for (const GradientStop& s : p.gradient()->stops)
+        g.addColorStop(s.offset, toColor(Rgba8{s.color.r, s.color.g, s.color.b, 255}));
+    ctx.setFillGradient(g);
+}
+
+inline void paintFill(CanvasContext& ctx, float x, float y, const std::optional<Paint>& c)
 {
     if (c)
     {
-        ctx.setFillColor(toColor(Rgba8{c->r, c->g, c->b, 255}));
+        setSquarePaint(ctx, x, *c);
         ctx.fillRect(x, y, kBox, kBox);
     }
     else
@@ -49,14 +63,14 @@ inline void paintFill(CanvasContext& ctx, float x, float y, const std::optional<
 }
 
 // The stroke square: a thick colored frame with a hole, so the fill shows through.
-inline void paintStroke(CanvasContext& ctx, float x, float y, const std::optional<Rgba8>& c)
+inline void paintStroke(CanvasContext& ctx, float x, float y, const std::optional<Paint>& c)
 {
     const float t = 7;
     ctx.setFillColor(Color{45, 45, 48});
     ctx.fillRect(x, y, kBox, kBox); // hides what is behind the hole's frame
     if (c)
     {
-        ctx.setFillColor(toColor(Rgba8{c->r, c->g, c->b, 255}));
+        setSquarePaint(ctx, x, *c);
         ctx.fillRect(x, y, kBox, kBox);
         ctx.setFillColor(Color{45, 45, 48});
         ctx.fillRect(x + t, y + t, kBox - 2 * t, kBox - 2 * t);
@@ -77,7 +91,7 @@ inline void paintStroke(CanvasContext& ctx, float x, float y, const std::optiona
 inline View makeFillStrokeWidget(AppState& state, DamagePoller& damage)
 {
     using namespace fillstroke_detail;
-    using Seen = std::tuple<std::optional<Rgba8>, std::optional<Rgba8>, ColorTarget>;
+    using Seen = std::tuple<std::optional<Paint>, std::optional<Paint>, ColorTarget>;
     auto seen = std::make_shared<std::optional<Seen>>();
     auto current = [&state] { return Seen{state.style.fill, state.style.stroke, state.target}; };
 

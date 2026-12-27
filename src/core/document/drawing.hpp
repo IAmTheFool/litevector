@@ -14,6 +14,7 @@
 #include "core/document/history.hpp"
 #include "core/document/layer_ops.hpp"
 #include "core/document/shape_list.hpp"
+#include "core/document/shape_transform.hpp"
 #include "core/document/structure_ops.hpp"
 
 // The picture: a document (layers, groups and shapes in a tree, and a page size)
@@ -60,13 +61,12 @@ public:
     // Puts a shape on top inside `parent` (a layer or a group, else the first layer)
     // as one undo step and returns its new id (the id in `shape` is ignored).
     NodeId addShape(Shape shape, NodeId parent = 0) { return addShapes({std::move(shape)}, parent).front(); }
-    // Puts several shapes on top as ONE undo step (duplicate). Returns their new
-    // ids in order.
+    // Puts several shapes on top as ONE undo step (duplicate); returns their ids in order.
     std::vector<NodeId> addShapes(std::vector<Shape> shapes, NodeId parent = 0)
     {
         std::vector<Subtree> trees;
         for (Shape& s : shapes)
-            trees.push_back(Subtree{0, {}, std::move(s), {}});
+            fitGradients(s), trees.push_back(Subtree{0, {}, std::move(s), {}});
         return addSubtrees(std::move(trees), parent);
     }
     // Puts whole subtrees (shapes and groups, as copied) on top inside `parent` as ONE
@@ -77,19 +77,7 @@ public:
     {
         commitEdit();
         std::vector<NodeId> topIds;
-        int tallest = 0;
-        for (Subtree& t : trees)
-        {
-            assignIds(t, nextId_);
-            topIds.push_back(t.id);
-            tallest = std::max(tallest, subtreeHeight(t));
-        }
-        if (trees.empty())
-            return topIds;
-        const Node* target = findNode(document_, parent);
-        if (!target || !(isLayer(target->content) || isGroup(target->content)) || depthOf(document_, parent) + 1 + tallest > kMaxDepth)
-            target = findNode(document_, firstLayer(document_));
-        run(std::make_unique<InsertNodesCommand>(target->id, target->children.size(), std::move(trees)));
+        runIfAny(structure::insertOnTop(document_, std::move(trees), parent, nextId_, topIds));
         return topIds;
     }
     // Removes these shapes (those that exist and can be edited), or those of these
@@ -157,11 +145,11 @@ public:
     // ---- structure ----
     // Puts two or more nodes (groups stay whole) into one new group, as one undo
     // step. Returns the new group's id, or 0 when it did not.
-    NodeId group(const std::vector<NodeId>& ids)
+    NodeId group(const std::vector<NodeId>& ids, bool clip = false) // clip: see structure::group
     {
         commitEdit();
         const NodeId id = nextId_;
-        auto cmd = structure::group(document_, ids, id);
+        auto cmd = structure::group(document_, ids, id, clip);
         if (!cmd)
             return 0;
         ++nextId_;
@@ -171,6 +159,19 @@ public:
     // Dissolves the groups among these nodes, one level, as one undo step. Returns
     // whether any group was dissolved.
     bool ungroup(const std::vector<NodeId>& ids) { return runIfAny(structure::ungroup(document_, ids)); }
+    bool releaseClip(const std::vector<NodeId>& ids) { return runIfAny(structure::releaseClip(document_, ids)); }
+    // The opacity of these groups: live inside an open edit, else one undo step.
+    void setGroupOpacity(const std::vector<NodeId>& ids, float opacity)
+    {
+        if (!edit_.open())
+            runIfAny(structure::changeGroups(document_, ids, [opacity](Group& g) { g.opacity = opacity; }));
+        else if (edit_.fade(document_, ids, opacity))
+            touch();
+    }
+    void setGroupBlend(const std::vector<NodeId>& ids, BlendMode blend) // one step
+    {
+        runIfAny(structure::changeGroups(document_, ids, [blend](Group& g) { g.blend = blend; }));
+    }
     // Changes the drawing order of these nodes among their siblings, as one undo
     // step. A group moves as one. Does nothing when the order would not change.
     void reorder(const std::vector<NodeId>& ids, ZMove move) { runIfAny(structure::reorder(document_, ids, move)); }
@@ -214,6 +215,7 @@ public:
     bool moveLayer(NodeId id, ZMove move) { return runIfAny(structure::moveLayer(document_, id, move)); }
     bool rename(NodeId id, const std::string& name) { return runIfAny(structure::rename(document_, id, name)); }
     bool setGuides(const std::vector<Guide>& guides) { return runIfAny(structure::setGuides(document_, guides)); } // one step
+    bool setSwatches(const std::vector<Paint>& swatches) { return runIfAny(structure::setSwatches(document_, swatches)); } // one step
     bool setNodeFlags(NodeId id, std::optional<bool> visible, std::optional<bool> locked)
     {
         return runIfAny(structure::setFlags(document_, id, visible, locked));
@@ -232,11 +234,12 @@ public:
         setDocument(oneLayer(std::move(shapes)), {Artboard{"Artboard 1", 0, 0, width, height}});
     }
     // Replaces the whole document by these layers (ids ignored and given anew),
-    // artboards and guides. No layer: one empty layer; no artboard: one of the default
+    // artboards, guides and swatches. No layer: one empty layer; no artboard: one of the default
     // size. Starts a fresh history.
-    void setDocument(std::vector<Subtree> layers, std::vector<Artboard> artboards, std::vector<Guide> guides = {})
+    void setDocument(std::vector<Subtree> layers, std::vector<Artboard> artboards, std::vector<Guide> guides = {},
+                     std::vector<Paint> swatches = {})
     {
-        document_ = buildDocument(std::move(layers), std::move(artboards), nextId_, std::move(guides));
+        document_ = buildDocument(std::move(layers), std::move(artboards), nextId_, std::move(guides), std::move(swatches));
         history_.reset();
         edit_.discard();
         touch();
@@ -250,12 +253,7 @@ public:
     // follow it: go through AppState::undo()/redo(), which re-sync the viewport.
     void setSize(int width, int height)
     {
-        width = clampSize(width);
-        height = clampSize(height);
-        if (width == this->width() && height == this->height())
-            return;
-        commitEdit();
-        run(std::make_unique<ResizeCommand>(this->width(), this->height(), width, height));
+        runIfAny(structure::resize(document_, clampSize(width), clampSize(height)));
     }
     bool undo()
     {
@@ -279,7 +277,7 @@ private:
     void touch() { ++revision_; }
     bool runIfAny(std::unique_ptr<Command> cmd)
     {
-        commitEdit(); // an open drag touches shapes only, so `cmd` is still right
+        commitEdit(); // `cmd` adds, removes or replaces: a drag does not change what it read
         if (!cmd)
             return false;
         run(std::move(cmd));

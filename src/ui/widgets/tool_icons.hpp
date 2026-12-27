@@ -201,6 +201,35 @@ inline void shearIcon(CanvasContext& c, float w, float h)
     c.stroke();
 }
 
+// A box that fades from left to right.
+inline void gradientIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.6f);
+    CanvasGradient fade = CanvasGradient::linear(w * 0.16f, 0, w * 0.84f, 0);
+    fade.addColorStop(0, kInk);
+    fade.addColorStop(1, Color{kInk.r, kInk.g, kInk.b, 0});
+    c.setFillGradient(fade);
+    c.fillRect(w * 0.16f, h * 0.22f, w * 0.68f, h * 0.56f);
+    c.strokeRect(w * 0.16f, h * 0.22f, w * 0.68f, h * 0.56f);
+}
+
+// A dropper leaning to the lower left: a tube, a collar and a bulb.
+inline void eyedropperIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.6f);
+    c.beginPath(); // the tube, down to its tip
+    c.moveTo(w * 0.52f, h * 0.34f);
+    c.lineTo(w * 0.20f, h * 0.66f);
+    c.lineTo(w * 0.16f, h * 0.84f);
+    c.lineTo(w * 0.34f, h * 0.80f);
+    c.lineTo(w * 0.66f, h * 0.48f);
+    c.stroke();
+    begin(c, kInk, 2.6f);
+    line(c, w * 0.46f, h * 0.28f, w * 0.72f, h * 0.54f);
+    begin(c, kAccent, 4.0f);
+    line(c, w * 0.66f, h * 0.34f, w * 0.80f, h * 0.20f);
+}
+
 // A curve through a square anchor, with a plus beside it.
 inline void anchorPointIcon(CanvasContext& c, float w, float h)
 {

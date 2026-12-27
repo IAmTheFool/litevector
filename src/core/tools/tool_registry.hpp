@@ -5,6 +5,8 @@
 #include "core/tools/anchor_point_tool.hpp"
 #include "core/tools/box_tools.hpp"
 #include "core/tools/direct_select_tool.hpp"
+#include "core/tools/eyedropper_tool.hpp"
+#include "core/tools/gradient_tool.hpp"
 #include "core/tools/hand_tool.hpp"
 #include "core/tools/pen_tool.hpp"
 #include "core/tools/pencil_tool.hpp"
@@ -48,6 +50,8 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Scale, "Scale", 'W', makeTool<ScaleTool>},
     {ToolId::Reflect, "Reflect", 'O', makeTool<ReflectTool>},
     {ToolId::Shear, "Shear", 'K', makeTool<ShearTool>},
+    {ToolId::Gradient, "Gradient", 'M', makeTool<GradientTool>},
+    {ToolId::Eyedropper, "Eyedropper", 'I', makeTool<EyedropperTool>},
     {ToolId::AnchorPoint, "Anchor Point", 'D', makeTool<AnchorPointTool>},
     {ToolId::Scissors, "Scissors", 'C', makeTool<ScissorsTool>},
     {ToolId::Hand, "Hand", 'H', makeTool<HandTool>},

@@ -1842,6 +1842,22 @@ enum class LineJoin { Miter, Round, Bevel };
 enum class TextBaseline { Top, Middle, Alphabetic, Bottom };
 enum class FillRule { NonZero, EvenOdd };
 
+// LOCAL PATCH (LiteVector): how CanvasContext::beginLayer's picture mixes with
+// what is under it; the separable blend modes of CSS and SVG, on every backend.
+enum class LayerBlend {
+  Normal,
+  Multiply,
+  Screen,
+  Overlay,
+  Darken,
+  Lighten,
+  ColorDodge,
+  ColorBurn,
+  HardLight,
+  SoftLight,
+  Difference,
+  Exclusion
+};
 // Subset of HTML canvas's globalCompositeOperation. Fully honored on
 // Linux (maps 1:1 onto cairo_operator_t); on Windows only SourceOver and
 // Copy are distinguished (see the file-level Canvas limitations note).
@@ -2455,6 +2471,12 @@ public:
   int pixelHeight() const;
   void save();
   void restore();
+  // LOCAL PATCH (LiteVector): what is drawn between these two is composited as
+  // ONE picture at `alpha` (0..1), so overlapping shapes do not show through
+  // each other, mixed with what is under it by `blend`. Calls nest and must pair
+  // up; each is a save()/restore() too.
+  void beginLayer(float alpha, LayerBlend blend = LayerBlend::Normal);
+  void endLayer();
   void translate(float x, float y);
   void rotate(float radians);
   void scale(float sx, float sy);
@@ -3280,6 +3302,7 @@ private:
 #include <d2d1.h>
 #include <d2d1_1.h>
 #include <d2d1_1helper.h>
+#include <d2d1effects.h> // LOCAL PATCH: the Blend and ColorMatrix effects
 #include <dwrite.h>
 #include <dwrite_1.h>
 #include <dxgiformat.h> // DXGI_FORMAT_R8G8B8A8_UNORM, used by Canvas::drawImage/putImageData
@@ -3295,6 +3318,7 @@ private:
 #pragma comment(lib, "user32")
 #pragma comment(lib, "gdi32")
 #pragma comment(lib, "d2d1")
+#pragma comment(lib, "dxguid") // LOCAL PATCH: the effects' class ids
 #pragma comment(lib, "d3d11")
 #pragma comment(lib, "dxgi")
 #pragma comment(lib, "dwrite")
@@ -10066,11 +10090,10 @@ public:
     // Leave the device context's layer stack balanced even if onPaint
     // forgot to restore() every save()/clip() — an imbalanced PushLayer
     // would make the caller's EndDraw() fail.
-    while (!clipLayers_.empty()) {
-      rt_->PopLayer();
-      clipLayers_.back()->Release();
-      clipLayers_.pop_back();
-    }
+    while (!layers_.empty()) // LOCAL PATCH: an open layer is ended as it is
+      endLayer();
+    while (!clipLayers_.empty())
+      dropClip();
     // The device context is shared by every canvas node, so don't leak
     // this canvas's blend mode into the next one.
     dc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
@@ -10120,16 +10143,71 @@ public:
     s.clipDepth = clipLayers_.size();
     stack_.push_back(std::move(s));
   }
+  // LOCAL PATCH (LiteVector): see CanvasContext::beginLayer. A layer is its own
+  // bitmap, because blending has to read what is under it, and Direct2D can
+  // neither read a target nor switch it while clips are pushed. So the clips are
+  // lifted around each switch and pushed again.
+  void beginLayer(float alpha, LayerBlend blend) {
+    save();
+    OpenLayer l;
+    l.alpha = std::clamp(alpha, 0.0f, 1.0f);
+    l.blend = blend;
+    // A partial repaint holds an axis-aligned clip that cannot be lifted from
+    // here: the layer then draws straight through.
+    if (isFullRepaint() && target_)
+      l.bitmap = makeLayerBitmap(D2D1_BITMAP_OPTIONS_TARGET);
+    if (l.bitmap) {
+      liftClips();
+      dc_->GetTarget(&l.parent);
+      dc_->SetTarget(l.bitmap);
+      dc_->Clear(D2D1::ColorF(0, 0, 0, 0));
+      pushClips();
+    }
+    layers_.push_back(l);
+  }
+  void endLayer() {
+    if (layers_.empty())
+      return;
+    restore(); // first: drops the clips made inside the layer
+    const OpenLayer l = layers_.back();
+    layers_.pop_back();
+    if (!l.bitmap)
+      return;
+    liftClips(); // the layer's pixels are clipped already
+    ID2D1Bitmap1 *backdrop = nullptr;
+    if (l.blend != LayerBlend::Normal) {
+      ID2D1Bitmap *below = nullptr;
+      l.parent->QueryInterface(__uuidof(ID2D1Bitmap),
+                               reinterpret_cast<void **>(&below));
+      backdrop = makeLayerBitmap(D2D1_BITMAP_OPTIONS_NONE);
+      dc_->Flush();
+      if (below && backdrop)
+        backdrop->CopyFromBitmap(nullptr, below, nullptr);
+      if (below)
+        below->Release();
+    }
+    dc_->SetTarget(l.parent);
+    dc_->SetTransform(D2D1::Matrix3x2F::Identity());
+    dc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+    if (!backdrop || !drawBlended(l, backdrop))
+      rt_->DrawBitmap(l.bitmap, nullptr, l.alpha,
+                      D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+    pushClips();
+    rt_->SetTransform(transform_);
+    applyBlend();
+    dc_->Flush(); // before the bitmaps used above are released
+    if (backdrop)
+      backdrop->Release();
+    l.parent->Release();
+    l.bitmap->Release();
+  }
   void restore() {
     if (stack_.empty())
       return;
     State s = std::move(stack_.back());
     stack_.pop_back();
-    while (clipLayers_.size() > s.clipDepth) {
-      rt_->PopLayer();
-      clipLayers_.back()->Release();
-      clipLayers_.pop_back();
-    }
+    while (clipLayers_.size() > s.clipDepth)
+      dropClip();
     transform_ = s.transform;
     fillPaint_ = s.fill;
     strokePaint_ = s.stroke;
@@ -10364,7 +10442,7 @@ public:
     rt_->CreateLayer(nullptr, &layer);
     rt_->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), geom), layer);
     clipLayers_.push_back(layer);
-    geom->Release();
+    clipShapes_.push_back({geom, transform_}); // LOCAL PATCH: keeps `geom`
   }
   void fillRect(float x, float y, float w, float h) {
     std::vector<Seg> savedSegs = segs_;
@@ -11084,6 +11162,92 @@ private:
     layout->Release();
   }
 
+  // ---- LOCAL PATCH (LiteVector): clips and layers ----
+  struct ClipShape {
+    ID2D1Geometry *geom;
+    D2D1_MATRIX_3X2_F transform;
+  };
+  struct OpenLayer {
+    ID2D1Bitmap1 *bitmap = nullptr; // null: drawing straight through
+    ID2D1Image *parent = nullptr;
+    float alpha = 1.0f;
+    LayerBlend blend = LayerBlend::Normal;
+  };
+  void dropClip() {
+    rt_->PopLayer();
+    clipLayers_.back()->Release();
+    clipLayers_.pop_back();
+    clipShapes_.back().geom->Release();
+    clipShapes_.pop_back();
+  }
+  void liftClips() {
+    for (size_t i = clipLayers_.size(); i-- > 0;)
+      rt_->PopLayer();
+  }
+  void pushClips() {
+    for (size_t i = 0; i < clipLayers_.size(); ++i) {
+      rt_->SetTransform(clipShapes_[i].transform);
+      rt_->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(),
+                                           clipShapes_[i].geom),
+                     clipLayers_[i]);
+    }
+  }
+  ID2D1Bitmap1 *makeLayerBitmap(D2D1_BITMAP_OPTIONS options) {
+    float dpiX = 96.0f, dpiY = 96.0f;
+    rt_->GetDpi(&dpiX, &dpiY);
+    ID2D1Bitmap1 *bitmap = nullptr;
+    dc_->CreateBitmap(
+        target_->GetPixelSize(), nullptr, 0,
+        D2D1::BitmapProperties1(options,
+                                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                                  D2D1_ALPHA_MODE_PREMULTIPLIED),
+                                dpiX, dpiY),
+        &bitmap);
+    return bitmap;
+  }
+  static D2D1_BLEND_MODE toD2DBlend(LayerBlend b) {
+    switch (b) {
+    case LayerBlend::Screen: return D2D1_BLEND_MODE_SCREEN;
+    case LayerBlend::Overlay: return D2D1_BLEND_MODE_OVERLAY;
+    case LayerBlend::Darken: return D2D1_BLEND_MODE_DARKEN;
+    case LayerBlend::Lighten: return D2D1_BLEND_MODE_LIGHTEN;
+    case LayerBlend::ColorDodge: return D2D1_BLEND_MODE_COLOR_DODGE;
+    case LayerBlend::ColorBurn: return D2D1_BLEND_MODE_COLOR_BURN;
+    case LayerBlend::HardLight: return D2D1_BLEND_MODE_HARD_LIGHT;
+    case LayerBlend::SoftLight: return D2D1_BLEND_MODE_SOFT_LIGHT;
+    case LayerBlend::Difference: return D2D1_BLEND_MODE_DIFFERENCE;
+    case LayerBlend::Exclusion: return D2D1_BLEND_MODE_EXCLUSION;
+    default: return D2D1_BLEND_MODE_MULTIPLY;
+    }
+  }
+  // Replaces the target by `backdrop` blended with the layer. False when the
+  // effects cannot be made.
+  bool drawBlended(const OpenLayer &l, ID2D1Bitmap1 *backdrop) {
+    ID2D1Effect *blend = nullptr, *fade = nullptr;
+    dc_->CreateEffect(CLSID_D2D1Blend, &blend);
+    if (!blend)
+      return false;
+    blend->SetInput(0, backdrop); // the destination
+    if (l.alpha < 1.0f)
+      dc_->CreateEffect(CLSID_D2D1ColorMatrix, &fade);
+    if (fade) {
+      fade->SetInput(0, l.bitmap);
+      fade->SetValue(D2D1_COLORMATRIX_PROP_COLOR_MATRIX,
+                     D2D1::Matrix5x4F(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+                                      l.alpha, 0, 0, 0, 0));
+      blend->SetInputEffect(1, fade);
+    } else {
+      blend->SetInput(1, l.bitmap);
+    }
+    blend->SetValue(D2D1_BLEND_PROP_MODE, toD2DBlend(l.blend));
+    dc_->DrawImage(blend, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+                   D2D1_COMPOSITE_MODE_SOURCE_COPY);
+    if (fade)
+      fade->Release();
+    blend->Release();
+    return true;
+  }
+
   // Maps globalCompositeOperation onto Direct2D's primitive blend modes
   // (the only three it has that correspond to a canvas operator).
   void applyBlend() {
@@ -11133,6 +11297,8 @@ private:
   float curX_ = 0, curY_ = 0, startX_ = 0, startY_ = 0;
 
   std::vector<ID2D1Layer *> clipLayers_;
+  std::vector<ClipShape> clipShapes_; // LOCAL PATCH: one per clip layer
+  std::vector<OpenLayer> layers_;     // LOCAL PATCH
   std::vector<State> stack_;
 };
 
@@ -11624,9 +11790,31 @@ public:
       uniform int u_mask;        // 0 off, 1 mono glyph, 2 colour glyph, 3 colour glyph silhouette
       uniform sampler2D u_atlas; // 8-bit glyph coverage
       uniform sampler2D u_catlas; // premultiplied RGBA colour glyphs
-      uniform int u_blend;       // 1: Multiply (needs the backdrop)
+      uniform int u_blend;       // LayerBlend; above 0 needs the backdrop
       uniform sampler2D u_backdrop; // copy of the canvas so far (Multiply)
       out vec4 o_color;
+      // LOCAL PATCH: one channel of the CSS blend modes (b below, s above).
+      float screen(float b, float s) { return b + s - b * s; }
+      float hard(float b, float s) {
+        return s <= 0.5 ? 2.0 * s * b : screen(b, 2.0 * s - 1.0);
+      }
+      float blendChannel(float b, float s) {
+        if (u_blend == 2) return screen(b, s);
+        if (u_blend == 3) return hard(s, b); // overlay
+        if (u_blend == 4) return min(b, s);
+        if (u_blend == 5) return max(b, s);
+        if (u_blend == 6) return b <= 0.0 ? 0.0 : s >= 1.0 ? 1.0 : min(1.0, b / (1.0 - s));
+        if (u_blend == 7) return b >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b) / s);
+        if (u_blend == 8) return hard(b, s);
+        if (u_blend == 9) {
+          if (s <= 0.5) return b - (1.0 - 2.0 * s) * b * (1.0 - b);
+          float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : sqrt(b);
+          return b + (2.0 * s - 1.0) * (d - b);
+        }
+        if (u_blend == 10) return abs(b - s);
+        if (u_blend == 11) return b + s - 2.0 * b * s;
+        return b * s; // multiply
+      }
       void main() {
         vec4 s = vec4(1.0);
         if (u_mode == 1) {
@@ -11681,11 +11869,15 @@ public:
         else if (u_mask == 3)
           s *= texture(u_catlas, v_uv).a;    // shadow of a colour glyph
         vec4 o = s * v_color;
-        if (u_blend == 1) {
-          // Multiply, premultiplied: Cs(1-ab) + Cb(1-as) + Cs*Cb. Blending is
+        if (u_blend > 0) {
+          // Premultiplied: Cs(1-ab) + Cb(1-as) + as*ab*B(cb, cs). Blending is
           // set to replace, so what we output is the final pixel.
           vec4 bd = texelFetch(u_backdrop, ivec2(gl_FragCoord.xy), 0);
-          o = vec4(o.rgb * (1.0 - bd.a) + bd.rgb * (1.0 - o.a) + o.rgb * bd.rgb,
+          vec3 cs = o.a > 0.0 ? o.rgb / o.a : vec3(0.0);
+          vec3 cb = bd.a > 0.0 ? bd.rgb / bd.a : vec3(0.0);
+          vec3 mixed = vec3(blendChannel(cb.r, cs.r), blendChannel(cb.g, cs.g),
+                            blendChannel(cb.b, cs.b));
+          o = vec4(o.rgb * (1.0 - bd.a) + bd.rgb * (1.0 - o.a) + o.a * bd.a * mixed,
                    o.a + bd.a - o.a * bd.a);
         }
         o_color = o;
@@ -11830,6 +12022,9 @@ public:
       glDeleteTextures(1, &colorAtlas_);
     if (backdrop_)
       glDeleteTextures(1, &backdrop_);
+    for (Layer &l : layers_) // LOCAL PATCH
+      freeLayer(l);
+    layers_.clear();
     if (samplers_[0])
       glDeleteSamplers(3, samplers_);
     samplers_[0] = samplers_[1] = samplers_[2] = 0;
@@ -11856,6 +12051,8 @@ public:
     maskMode_ = -1;
     cur_ = nullptr;
     tex_ = 0;
+    layers_.clear(); // LOCAL PATCH: their names died with the context
+    depth_ = 0;
     trash_.clear();
     batch_.clear();
     texts_.clear();
@@ -12052,6 +12249,7 @@ public:
     glStencilMask(0xFF); // so the clear below also wipes the stencil
     mode_ = Mode::Off;
     level_ = 0;
+    depth_ = 0; // LOCAL PATCH
     glClearColor(0, 0, 0, 0);
     glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     glEnable(GL_BLEND);
@@ -12070,6 +12268,8 @@ public:
   // Flushes, resolves MSAA into the node's texture and restores the window
   // renderer's GL state exactly as begin() found it.
   void end(const View::Computed &c) {
+    while (depth_ > 0) // LOCAL PATCH: a layer left open is ended as it is
+      endLayer(1.0f, 0, 0);
     flush();
     if (!trash_.empty()) { // textures retired during this pass (safe now)
       glDeleteTextures(static_cast<GLsizei>(trash_.size()), trash_.data());
@@ -12505,6 +12705,66 @@ public:
     draw(q, 6);
   }
 
+  // ---- LOCAL PATCH (LiteVector): layers -----------------------------
+  // A layer only swaps the COLOUR buffer of the draw framebuffer, so the
+  // stencil, and with it every clip, stays in force. Ending it resolves the
+  // layer into a texture and draws that over what was there, at `alpha`.
+  static constexpr size_t kMaxLayers = 16; // deeper ones draw straight through
+
+  void beginLayer() {
+    flush();
+    const size_t depth = depth_++;
+    if (!cur_ || depth >= kMaxLayers || !prepareLayer(depth)) {
+      if (depth < layers_.size())
+        layers_[depth].active = false;
+      return;
+    }
+    attachColor(&layers_[depth]);
+    layers_[depth].active = true;
+    setMode(Mode::Off, 0); // colour writes on; the scissor still applies
+    glClear(GL_COLOR_BUFFER_BIT); // to the transparent set by begin()
+  }
+
+  void endLayer(float alpha, int blend, int clipLevel) {
+    if (depth_ == 0)
+      return;
+    const size_t depth = --depth_;
+    if (depth >= layers_.size() || !layers_[depth].active)
+      return;
+    flush();
+    Layer &layer = layers_[depth];
+    layer.active = false;
+    const GLuint target = drawFbo();
+    if (layer.rb) { // multisampled: resolve into the layer's texture
+      const int x0 = partial_ ? damage_.x0 : 0, y0 = partial_ ? damage_.y0 : 0;
+      const int x1 = partial_ ? damage_.x1 : w_, y1 = partial_ ? damage_.y1 : h_;
+      glBindFramebuffer(GL_READ_FRAMEBUFFER, target);
+      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, layer.fbo);
+      glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT,
+                        GL_NEAREST);
+    }
+    size_t below = depth; // the nearest open layer under this one
+    while (below > 0 && !(below - 1 < layers_.size() && layers_[below - 1].active))
+      --below;
+    attachColor(below > 0 ? &layers_[below - 1] : nullptr);
+    // A blend mode reads the canvas and replaces it, as Multiply does.
+    setBlend(blend > 0 ? CompositeOp::Multiply : CompositeOp::SourceOver);
+    if (blend > 0)
+      glUniform1i(uBlend_, blend);
+    setMask(0);
+    setPaintTexture(layer.tex, liteui_canvas_sampling::ImageFilter::Nearest);
+    setMode(Mode::ClipTest, clipLevel);
+    const float W = static_cast<float>(w_), H = static_cast<float>(h_);
+    const float a = alpha; // the texture is premultiplied: scale all four
+    const Vertex q[6] = {{0, 0, a, a, a, a, 0, 0}, {W, 0, a, a, a, a, 1, 0},
+                         {W, H, a, a, a, a, 1, 1}, {0, 0, a, a, a, a, 0, 0},
+                         {W, H, a, a, a, a, 1, 1}, {0, H, a, a, a, a, 0, 1}};
+    draw(q, 6);
+    flush();
+    setBlend(CompositeOp::SourceOver);
+    paintKind_ = PaintKind::None; // never leave a layer's texture bound
+  }
+
   // Changing the blend mode ends the current batch: the GPU applies one
   // blend state per draw call, and order must be preserved.
   void setBlend(CompositeOp op) {
@@ -12534,6 +12794,78 @@ public:
   }
 
 private:
+  // LOCAL PATCH (LiteVector): one buffer per nesting depth, kept for reuse.
+  struct Layer {
+    GLuint fbo = 0, tex = 0; // where it is resolved to and sampled from
+    GLuint rb = 0;           // multisampled colour; 0 when the canvas has none
+    int w = 0, h = 0;
+    bool active = false;
+  };
+  GLuint drawFbo() const {
+    return cur_->canvasMsaaFbo ? cur_->canvasMsaaFbo : cur_->canvasFbo;
+  }
+  // Makes `layer` (null: the canvas itself) the colour buffer being drawn to.
+  void attachColor(const Layer *layer) {
+    glBindFramebuffer(GL_FRAMEBUFFER, drawFbo());
+    if (cur_->canvasMsaaFbo)
+      glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                GL_RENDERBUFFER,
+                                layer ? layer->rb : cur_->canvasMsaaColorRb);
+    else
+      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                             layer ? layer->tex : cur_->canvasTexture, 0);
+  }
+  static void freeLayer(Layer &l) {
+    if (l.fbo)
+      glDeleteFramebuffers(1, &l.fbo);
+    if (l.rb)
+      glDeleteRenderbuffers(1, &l.rb);
+    if (l.tex)
+      glDeleteTextures(1, &l.tex);
+    l = Layer{};
+  }
+  bool prepareLayer(size_t depth) {
+    if (layers_.size() <= depth)
+      layers_.resize(depth + 1);
+    Layer &l = layers_[depth];
+    GLint samples = 0;
+    if (cur_->canvasMsaaFbo) {
+      glBindRenderbuffer(GL_RENDERBUFFER, cur_->canvasMsaaColorRb);
+      glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_SAMPLES,
+                                   &samples);
+      glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    }
+    if (l.tex && l.w == w_ && l.h == h_ && (l.rb != 0) == (samples > 0))
+      return true;
+    freeLayer(l);
+    glActiveTexture(GL_TEXTURE0);
+    paintKind_ = PaintKind::None; // unit 0's binding changes under us
+    glGenTextures(1, &l.tex);
+    glBindTexture(GL_TEXTURE_2D, l.tex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w_, h_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glGenFramebuffers(1, &l.fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, l.fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                           l.tex, 0);
+    bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (samples > 0) {
+      glGenRenderbuffers(1, &l.rb);
+      glBindRenderbuffer(GL_RENDERBUFFER, l.rb);
+      glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, w_, h_);
+      glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, drawFbo());
+    l.w = w_;
+    l.h = h_;
+    if (!ok)
+      freeLayer(l);
+    return ok;
+  }
+  std::vector<Layer> layers_;
+  size_t depth_ = 0; // layers open in this pass
+
   // Modes whose draws write colour (as opposed to stencil-only passes).
   static bool writesColor(Mode m) {
     return m == Mode::Off || m == Mode::ClipTest || m == Mode::CoverFill;
@@ -12769,6 +13101,20 @@ public:
     s.textBaseline = textBaseline_;
     s.clipLevel = clipLevel_;
     stack_.push_back(std::move(s));
+  }
+  // LOCAL PATCH (LiteVector): see CanvasContext::beginLayer.
+  void beginLayer(float alpha, LayerBlend blend) {
+    save();
+    openLayers_.push_back({std::clamp(alpha, 0.0f, 1.0f), blend});
+    gl_.beginLayer();
+  }
+  void endLayer() {
+    if (openLayers_.empty())
+      return;
+    const auto [alpha, blend] = openLayers_.back();
+    openLayers_.pop_back();
+    restore(); // first: the layer is composited under the clips around it
+    gl_.endLayer(alpha, static_cast<int>(blend), clipLevel_);
   }
   void restore() {
     if (stack_.empty())
@@ -14032,6 +14378,7 @@ private:
   float curX_ = 0, curY_ = 0, startX_ = 0, startY_ = 0;
 
   int clipLevel_ = 0; // current clip nesting (see the stencil layout)
+  std::vector<std::pair<float, LayerBlend>> openLayers_; // LOCAL PATCH
   std::vector<State> stack_;
 };
 
@@ -14111,6 +14458,29 @@ public:
     shadowColor_ = s.shadowColor;
     shadowOffsetX_ = s.shadowOffsetX;
     shadowOffsetY_ = s.shadowOffsetY;
+  }
+  // LOCAL PATCH (LiteVector): see CanvasContext::beginLayer.
+  void beginLayer(float alpha, LayerBlend blend) {
+    save();
+    openLayers_.push_back({std::clamp(alpha, 0.0f, 1.0f), blend});
+    cairo_push_group(cr_);
+  }
+  void endLayer() {
+    if (openLayers_.empty())
+      return;
+    static constexpr cairo_operator_t kOperators[] = {
+        CAIRO_OPERATOR_OVER,        CAIRO_OPERATOR_MULTIPLY,
+        CAIRO_OPERATOR_SCREEN,      CAIRO_OPERATOR_OVERLAY,
+        CAIRO_OPERATOR_DARKEN,      CAIRO_OPERATOR_LIGHTEN,
+        CAIRO_OPERATOR_COLOR_DODGE, CAIRO_OPERATOR_COLOR_BURN,
+        CAIRO_OPERATOR_HARD_LIGHT,  CAIRO_OPERATOR_SOFT_LIGHT,
+        CAIRO_OPERATOR_DIFFERENCE,  CAIRO_OPERATOR_EXCLUSION};
+    const auto [alpha, blend] = openLayers_.back();
+    openLayers_.pop_back();
+    cairo_pop_group_to_source(cr_);
+    cairo_set_operator(cr_, kOperators[static_cast<int>(blend)]);
+    cairo_paint_with_alpha(cr_, alpha);
+    restore(); // puts the operator back
   }
 
   // ---- transform ----
@@ -14823,6 +15193,7 @@ private:
     g_object_unref(layout);
   }
 
+  std::vector<std::pair<float, LayerBlend>> openLayers_; // LOCAL PATCH
   cairo_t *cr_;
   float width_, height_;
   // Not owned — lifetime is the canvas node's own Computed (see the
@@ -23662,6 +24033,12 @@ int CanvasContext::pixelHeight() const {
 void CanvasContext::save() { static_cast<CanvasContextImpl *>(this)->save(); }
 void CanvasContext::restore() {
   static_cast<CanvasContextImpl *>(this)->restore();
+}
+void CanvasContext::beginLayer(float alpha, LayerBlend blend) { // LOCAL PATCH
+  static_cast<CanvasContextImpl *>(this)->beginLayer(alpha, blend);
+}
+void CanvasContext::endLayer() { // LOCAL PATCH
+  static_cast<CanvasContextImpl *>(this)->endLayer();
 }
 void CanvasContext::translate(float x, float y) {
   static_cast<CanvasContextImpl *>(this)->translate(x, y);

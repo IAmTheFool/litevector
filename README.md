@@ -10,6 +10,11 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Direct Selection tool:** select and drag single anchors, pull Bézier handles (a smooth anchor keeps its handles in line, `Alt` breaks them), `Alt`-click an anchor to turn a corner smooth and back, `Delete` removes anchors.
 - **Anchor Point tool:** click a segment to add an anchor (the curve keeps its shape), click an anchor to delete it, drag from it to pull new handles, `Alt`-click to switch corner and smooth.
 - **Continue, join and cut:** start the Pen on the end of an open path to extend it, `Ctrl+J` joins two paths, and the Scissors tool cuts a path anywhere.
+- **Gradients:** linear and radial fill and stroke, with editable stops in the color picker and a Gradient tool (`M`) to place them.
+- **Eyedropper and swatches:** the Eyedropper (`I`) copies the look of a shape you click (`Shift`: only the front color). Colors and gradients you want to reuse go in the Swatches panel and are saved with the drawing.
+- **Clipping masks:** Object > Make Clipping Mask (`Ctrl+7`) shows the selected objects only inside the top path.
+- **Group opacity:** select a group and the Opacity slider fades it as one picture, so its members do not show through each other.
+- **Blend modes:** the Blend menu sets how a shape or group mixes with what is under it (Multiply, Screen, Overlay and eight more).
 - **Pencil tool:** draw freehand; the stroke becomes a few smooth curves, with a Smoothness setting.
 - **Simplify and Offset Path:** reduce the anchors of heavy art, or make a parallel outline at a distance (Object menu).
 - **Appearance:** fill and stroke (with an Illustrator-style fill/stroke widget and "none"), stroke width, line cap, line join and opacity. The controls show, and change, the selected shapes.

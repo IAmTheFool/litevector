@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 #include <vector>
+#include "core/document/clip.hpp"
 #include "core/document/drawing.hpp"
 #include "core/document/shape_transform.hpp"
 #include "core/document/path_geometry.hpp"
@@ -146,6 +147,25 @@ inline NodeId group(Drawing& d, Selection& sel)
     if (id != 0)
         sel.only(id);
     return id;
+}
+
+// Groups the selection with its topmost object as the clipping mask and selects
+// the group. 0 when the top object is a group, or fewer than two are selected.
+inline NodeId makeClip(Drawing& d, Selection& sel)
+{
+    const NodeId id = d.group(sel.ids(), true);
+    if (id != 0)
+        sel.only(id);
+    return id;
+}
+
+// Whether a selected group clips, or a selected shape is a mask.
+inline bool canReleaseClip(const Drawing& d, const Selection& sel)
+{
+    for (NodeId id : sel.ids())
+        if (const Node* n = findNode(d.document(), id); n && (clipMaskOf(d.document(), *n) || isClipMask(d.document(), id)))
+            return true;
+    return false;
 }
 
 // Dissolves the selected groups, one level, and selects what was in them. Returns

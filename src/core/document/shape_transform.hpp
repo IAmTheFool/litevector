@@ -2,9 +2,32 @@
 #include <cmath>
 #include <cstddef>
 #include "core/document/live_shape.hpp"
+#include "core/document/path_geometry.hpp"
 #include "core/document/shape.hpp"
 
 // Moving a whole shape, and asking whether it still is what it was made from.
+
+// Places the gradients of the shape that have no place yet on its bounds (see
+// fitGradient). Gradients that are placed stay where they are.
+inline void fitGradients(Shape& s)
+{
+    const auto bounds = pathsBounds(s.subpaths);
+    if (!bounds)
+        return;
+    for (auto* paint : {&s.style.fill, &s.style.stroke})
+        if (*paint)
+            if (Gradient* g = (*paint)->gradient())
+                fitGradient(*g, *bounds);
+}
+
+// Takes the places away, leaving the look: what a style new shapes get holds.
+inline void unplaceGradients(ShapeStyle& s)
+{
+    for (auto* paint : {&s.fill, &s.stroke})
+        if (*paint)
+            if (Gradient* g = (*paint)->gradient())
+                g->start = g->end = Point{};
+}
 
 // Applies the transform to every path of the shape and keeps its LiveShape (if any)
 // in step. Every edit that moves, scales, rotates or flips whole shapes goes here
@@ -12,6 +35,10 @@
 inline void transformShape(Shape& s, const Affine& m)
 {
     s.subpaths = transformed(s.subpaths, m);
+    for (auto* paint : {&s.style.fill, &s.style.stroke})
+        if (*paint)
+            if (Gradient* g = (*paint)->gradient())
+                transformGradient(*g, m);
     if (s.live)
         s.live->placement = m.after(s.live->placement);
 }

@@ -28,10 +28,10 @@ public:
         addGap(10);
         addLabel("Opacity", 52);
         bar_.addChild(makeSlider(
-            damage, 110, [&state] { return opacityToSlider(state.style.opacity); },
+            damage, 110, [&state] { return opacityToSlider(styleedit::shownOpacity(state, state)); },
             [&state](float t) { styleedit::setOpacity(state, state, sliderToOpacity(t)); },
             [&state] { styleedit::beginGesture(state); }, [&state] { styleedit::endGesture(state); }));
-        addValue([&state] { return std::to_string(static_cast<int>(std::lround(state.style.opacity * 100.0f))) + "%"; }, 40);
+        addValue([&state] { return std::to_string(static_cast<int>(std::lround(styleedit::shownOpacity(state, state) * 100.0f))) + "%"; }, 40);
         addGap(10);
         addLabel("Cap", 28);
         addCap(state, "Butt", StrokeCap::Butt);

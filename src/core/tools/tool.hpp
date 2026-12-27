@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -31,6 +32,8 @@ enum class ToolId
     Scale,
     Reflect,
     Shear,
+    Gradient,
+    Eyedropper,
     AnchorPoint,
     Scissors,
     Hand,
@@ -102,6 +105,10 @@ struct ToolContext
     bool outlineView = false; // outline view is on: only path lines can be picked
     ToolOptions options;      // the settings of the shape tools (sides, points, corner radius)
     SnapSettings snap;        // what the pointer snaps to (core/geometry/snap.hpp)
+    bool strokeTarget = false; // the Gradient tool works on the stroke, not the fill
+    // The Eyedropper gives the look it picked here; state/ applies it. With
+    // `frontOnly` only the paint of the front square is wanted.
+    std::function<void(const ShapeStyle&, bool frontOnly)> adoptStyle = {};
 
     // What counts as being on a shape right now (see HitMode).
     HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }
@@ -148,7 +155,7 @@ inline ShapeStyle previewStyleFor(const ShapeStyle& current)
     ShapeStyle s = current;
     s.fill.reset();
     if (!s.stroke)
-        s.stroke = Rgba8{60, 160, 255, 255};
+        s.stroke = Paint{Rgba8{60, 160, 255, 255}};
     s.opacity = 1.0;
     return s;
 }

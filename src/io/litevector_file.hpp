@@ -24,10 +24,14 @@
 //   then each layer, and everything in it, as nodes:
 //   L <visible> <locked> <name> <childCount>     a layer, then its children
 //   G <visible> <locked> <name> <childCount>     a group, then its children
-//   S <visible> <locked> <name> <fillRule> <hasFill> <r> <g> <b> <a> <hasStroke> <r> <g> <b> <a>
+//   S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask)
+//   H <visible> <locked> <name> <opacity> <childCount>    (a see-through G)
+//   B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode)
 //     <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape
 //   <closed> <anchorCount>                       one line per path of a shape,
 //   <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor
+// and after the last layer, each left out when empty, the guides (G) and the
+// swatches (W).
 // A name is written as "<length in bytes> <the bytes>". Coordinates are in document
 // units, the handles are offsets from their anchor. Numbers are written in the
 // shortest form that reads back as exactly the same number, the same way on every
@@ -68,14 +72,38 @@ inline int versionOf(std::string_view magic)
     return version;
 }
 
-inline void putColor(std::ostream& out, const std::optional<Rgba8>& c)
+// A paint: 0 (none) or 1 (a color) and four channels, or 2 (linear) or 3 (radial)
+// with the start, the end, the number of stops and each stop's offset and color.
+inline void putChannels(std::ostream& out, const Rgba8& v)
 {
-    const Rgba8 v = c.value_or(Rgba8{0, 0, 0, 255});
-    textnum::putInt(out, c ? 1 : 0);
     for (const int channel : {v.r, v.g, v.b, v.a})
     {
         out.put(' ');
         textnum::putInt(out, channel);
+    }
+}
+inline void putPaint(std::ostream& out, const std::optional<Paint>& p)
+{
+    const Gradient* g = p ? p->gradient() : nullptr;
+    if (!g)
+    {
+        textnum::putInt(out, p ? 1 : 0);
+        putChannels(out, p ? *p->solid() : Rgba8{0, 0, 0, 255});
+        return;
+    }
+    textnum::putInt(out, 2 + static_cast<int>(g->kind));
+    for (const double v : {g->start.x, g->start.y, g->end.x, g->end.y})
+    {
+        out.put(' ');
+        textnum::putReal(out, v);
+    }
+    out.put(' ');
+    textnum::putSize(out, g->stops.size());
+    for (const GradientStop& s : g->stops)
+    {
+        out.put(' ');
+        textnum::putReal(out, s.offset);
+        putChannels(out, s.color);
     }
 }
 
@@ -135,9 +163,9 @@ inline void putShapeBody(std::ostream& out, const Shape& s)
 {
     textnum::putInt(out, static_cast<int>(s.fillRule));
     out.put(' ');
-    putColor(out, s.style.fill);
+    putPaint(out, s.style.fill);
     out.put(' ');
-    putColor(out, s.style.stroke);
+    putPaint(out, s.style.stroke);
     out.put(' ');
     textnum::putReal(out, s.style.strokeWidth);
     out.put(' ');
@@ -163,7 +191,17 @@ inline void putShapeBody(std::ostream& out, const Shape& s)
 // A node and everything under it.
 inline void putNode(std::ostream& out, const Document& doc, const Node& n)
 {
-    out.put(isLayer(n.content) ? 'L' : (isGroup(n.content) ? 'G' : 'S'));
+    const Shape* shape = std::get_if<Shape>(&n.content);
+    const Group* group = std::get_if<Group>(&n.content);
+    const bool faded = group && group->opacity < 1.0f;
+    const BlendMode blend = shape ? shape->style.blend : (group ? group->blend : BlendMode::Normal);
+    if (blend != BlendMode::Normal) // a word before the line: B <mode>
+    {
+        out.write("B ", 2);
+        textnum::putInt(out, static_cast<int>(blend));
+        out.put(' ');
+    }
+    out.put(isLayer(n.content) ? 'L' : (group ? (faded ? 'H' : 'G') : (shape && shape->clipping ? 'M' : 'S')));
     out.put(' ');
     textnum::putInt(out, n.info.visible ? 1 : 0);
     out.put(' ');
@@ -175,6 +213,11 @@ inline void putNode(std::ostream& out, const Document& doc, const Node& n)
     {
         putShapeBody(out, *s);
         return;
+    }
+    if (faded)
+    {
+        textnum::putReal(out, group->opacity);
+        out.put(' ');
     }
     textnum::putSize(out, n.children.size());
     out.put('\n');
@@ -218,6 +261,17 @@ inline void writeDocument(std::ostream& out, const Document& doc)
             out.put(g.vertical ? 'V' : 'H');
             out.put(' ');
             textnum::putReal(out, g.pos);
+            out.put('\n');
+        }
+    }
+    if (!doc.swatches.empty()) // optional trailing section: W <count>, then a paint per swatch
+    {
+        out.write("W ", 2);
+        textnum::putSize(out, doc.swatches.size());
+        out.put('\n');
+        for (const Paint& p : doc.swatches)
+        {
+            putPaint(out, p);
             out.put('\n');
         }
     }

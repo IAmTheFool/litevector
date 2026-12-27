@@ -50,6 +50,8 @@ inline std::string layerRowLabel(const Node& n)
     if (isGroup(n.content))
         return "Group";
     const Shape* s = std::get_if<Shape>(&n.content);
+    if (s && s->clipping)
+        return "Clip path";
     return s && s->subpaths.size() > 1 ? "Compound path" : "Path";
 }
 

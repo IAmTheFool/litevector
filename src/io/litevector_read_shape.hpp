@@ -20,15 +20,48 @@ inline bool readFlag(textnum::TokenReader& t, bool& v)
     return true;
 }
 
-// A flag and four channels; the channels are clamped to 0..255.
-inline bool readColor(textnum::TokenReader& t, std::optional<Rgba8>& out)
+// Four channels, clamped to 0..255.
+inline bool readChannels(textnum::TokenReader& t, Rgba8& out)
 {
-    bool has = false;
     int c[4] = {0, 0, 0, 255};
-    if (!readFlag(t, has) || !t.readInt(c[0]) || !t.readInt(c[1]) || !t.readInt(c[2]) || !t.readInt(c[3]))
+    if (!t.readInt(c[0]) || !t.readInt(c[1]) || !t.readInt(c[2]) || !t.readInt(c[3]))
         return false;
     auto byte = [](int v) { return static_cast<uint8_t>(std::clamp(v, 0, 255)); };
-    out = has ? std::optional<Rgba8>(Rgba8{byte(c[0]), byte(c[1]), byte(c[2]), byte(c[3])}) : std::nullopt;
+    out = Rgba8{byte(c[0]), byte(c[1]), byte(c[2]), byte(c[3])};
+    return true;
+}
+
+// A paint (see putPaint). Stops must be in order, from 0 to 1, and not too many.
+inline bool readPaint(textnum::TokenReader& t, std::optional<Paint>& out)
+{
+    int kind = 0;
+    if (!t.readInt(kind) || kind < 0 || kind > 3)
+        return false;
+    if (kind < 2)
+    {
+        Rgba8 color;
+        if (!readChannels(t, color))
+            return false;
+        out = kind == 1 ? std::optional<Paint>(Paint{color}) : std::nullopt;
+        return true;
+    }
+    Gradient g;
+    g.kind = static_cast<GradientKind>(kind - 2);
+    std::size_t count = 0;
+    if (!t.readReal(g.start.x) || !t.readReal(g.start.y) || !t.readReal(g.end.x) || !t.readReal(g.end.y) ||
+        !t.readSize(count) || count < kMinStops || count > kMaxStops)
+        return false;
+    g.stops.clear();
+    float last = 0.0f;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        GradientStop s;
+        if (!t.readReal(s.offset) || s.offset < last || s.offset > 1.0f || !readChannels(t, s.color))
+            return false;
+        last = s.offset;
+        g.stops.push_back(s);
+    }
+    out = Paint{std::move(g)};
     return true;
 }
 
@@ -79,8 +112,8 @@ inline bool readShape(textnum::TokenReader& t, Shape& s)
     int rule = 0, cap = 0, join = 0;
     std::size_t pathCount = 0;
     float opacity = 1.0f;
-    if (!t.readInt(rule) || !readColor(t, s.style.fill) ||
-        !readColor(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
+    if (!t.readInt(rule) || !readPaint(t, s.style.fill) ||
+        !readPaint(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
         !t.readInt(cap) || !t.readInt(join) || !t.readReal(s.style.miterLimit) || !t.readReal(s.style.dash) ||
         !t.readReal(s.style.gap) || !t.readReal(opacity) || !t.readSize(pathCount))
         return false;

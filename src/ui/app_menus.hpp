@@ -119,6 +119,11 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     object.items.emplace_back("Rotate 90° Counterclockwise", Key::Unknown, KeyModifiers{},
                               [&state] { editcmd::rotate90(state, false); }, onSelection);
     object.items.push_back(MenuItem::sep());
+    object.items.emplace_back("Make Clipping Mask", Key::N7, ctrl, [&state] { editcmd::makeClip(state); },
+                              [&state, noDialog] { return noDialog() && editcmd::canGroup(state); });
+    object.items.emplace_back("Release Clipping Mask", Key::N7, ctrlAlt, [&state] { editcmd::releaseClip(state); },
+                              [&state, noDialog] { return noDialog() && editcmd::canReleaseClip(state); });
+    object.items.push_back(MenuItem::sep());
     object.items.emplace_back("Make Compound Path", Key::N8, ctrl, [&state] { editcmd::makeCompound(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
     object.items.emplace_back("Release Compound Path", Key::N8, ctrlAlt, [&state] { editcmd::releaseCompound(state); },
@@ -161,6 +166,13 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     view.items.emplace_back("Clear Guides", Key::Unknown, KeyModifiers{}, [&state] { guidecmd::clearAll(state); },
                             [&state, noDialog] { return noDialog() && !state.drawing.document().guides.empty(); });
 
+    // The blend mode of the selection, or of the shapes drawn next.
+    Menu blend{"Blend", {}};
+    for (int i = 0; i < kBlendModeCount; ++i)
+        blend.items.emplace_back(kBlendModes[i].label, Key::Unknown, KeyModifiers{},
+                                 [&state, i] { styleedit::setBlend(state, state, static_cast<BlendMode>(i)); }, noOverlay,
+                                 [&state, i] { return styleedit::shownBlend(state, state) == static_cast<BlendMode>(i); });
+
     // One item per tool, straight from the tool table: its name, its letter
     // (no modifier), and a check mark on the selected one.
     Menu tool{"Tool", {}};
@@ -169,5 +181,6 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                                 [&state, id] { state.selectTool(id); }, noOverlay,
                                 [&state, id] { return state.activeTool == id; });
 
-    return {std::move(file), std::move(edit), std::move(object), std::move(align), std::move(view), std::move(tool)};
+    return {std::move(file), std::move(edit), std::move(object), std::move(align),
+            std::move(blend), std::move(view), std::move(tool)};
 }

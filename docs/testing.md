@@ -22,6 +22,9 @@ The tests are Catch2 cases, one `.inc` file per domain in `tests/cases/`, all in
 | `select_tools.inc` | `select` `direct` | click, Shift, marquee, move, scale, rotate, handle drags, one undo step per drag |
 | `anchor_point_tool.inc` | `anchorpoint` | the nearest point on a curve, adding an anchor without changing the shape, deleting, converting, cancel |
 | `path_editing.inc` | `pathops` `join` `scissors` `continue` | reversing, joining and cutting paths, the Scissors tool, continuing and joining with the Pen |
+| `gradient.inc` | `gradient` | placing and transforming gradients, stops, styleedit, the Gradient tool, file and SVG |
+| `swatches.inc` | `swatch` `eyedropper` | swatches: undo, limit, gradients, the file section; the Eyedropper; the panel layout |
+| `clip.inc` | `clip` `opacity` `blend` | clipping masks, group opacity and blend modes: make and release, picking, the slider, clipboard, file and SVG |
 | `pencil_tool.inc` | `curvefit` `pencil` | fitting curves to a stroke, the Pencil tool |
 | `outline.inc` | `simplify` `offset` | Simplify and Offset Path: geometry within a tolerance, the commands and their dialog state |
 | `pen_tool.inc` | `pen` | corner and smooth anchors, closing, finishing, the preview |

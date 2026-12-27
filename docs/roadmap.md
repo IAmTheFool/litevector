@@ -20,7 +20,7 @@ What is done and what comes next. Each phase ends with a working, tested app; a 
 | 2 | Layers panel, show/hide and lock, isolation mode, compound path commands | Done |
 | 3 | Precision: tool options, transform panel, rulers and guides, snapping, rotate/scale/reflect/shear | Done |
 | 4 | Path editing: add/delete/convert anchors, join, scissors, pencil, simplify, offset | In progress (4.1 to 4.3 done; 4.4 delivered, waiting for checks) |
-| 5 | Appearance: dashes, alpha, gradients, eyedropper, swatches, blend modes, clipping masks | Not started |
+| 5 | Appearance: dashes, alpha, gradients, eyedropper, swatches, blend modes, clipping masks | In progress (5.1 and 5.3 done; 5.2 and 5.4 delivered, waiting for checks) |
 | 6 | Boolean operations: Pathfinder, outline stroke, Shape Builder | Not started |
 | 7 | Text: glyph outlines, point and area text, text on a path, Create Outlines | Not started |
 | 8 | Import and export: SVG import, PNG, multiple artboards, PDF | Not started |

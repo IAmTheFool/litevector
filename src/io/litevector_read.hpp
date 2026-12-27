@@ -1,5 +1,6 @@
 #pragma once
 #include "io/litevector_file.hpp"
+#include "io/litevector_read_sections.hpp"
 #include "io/litevector_read_shape.hpp"
 
 // Reading and saving .litevector files; the writer is in litevector_file.hpp.
@@ -12,6 +13,7 @@ struct Loaded
     std::vector<Subtree> layers;
     std::vector<Artboard> artboards;
     std::vector<Guide> guides;
+    std::vector<Paint> swatches;
 
     int width() const { return artboards.front().width; }
     int height() const { return artboards.front().height; }
@@ -56,20 +58,39 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
     std::string_view word;
     if (!t.next(word) || word.size() != 1)
         return false;
-    const char kind = word[0];
+    char kind = word[0];
+    int blend = 0;
+    if (kind == 'B') // the blend mode of the shape or group that follows
+    {
+        if (!t.readInt(blend) || blend < 1 || blend >= kBlendModeCount || !t.next(word) || word.size() != 1)
+            return false;
+        kind = word[0];
+        if (kind != 'S' && kind != 'M' && kind != 'G' && kind != 'H')
+            return false;
+    }
     if (!readFlag(t, out.info.visible) || !readFlag(t, out.info.locked) || !readName(t, out.info.name))
         return false;
-    if (kind == 'S')
+    if (kind == 'S' || kind == 'M') // M: a shape that is its group's clipping mask
     {
         Shape s;
         if (!readShape(t, s))
             return false;
+        s.clipping = kind == 'M';
+        s.style.blend = static_cast<BlendMode>(blend);
         out.content = std::move(s);
     }
     else if (kind == 'L')
         out.content = Layer{};
     else if (kind == 'G')
-        out.content = Group{};
+        out.content = Group{1.0f, static_cast<BlendMode>(blend)};
+    else if (kind == 'H') // a see-through group: its opacity comes first
+    {
+        Group g;
+        g.blend = static_cast<BlendMode>(blend);
+        if (!t.readReal(g.opacity) || !(g.opacity >= 0.0f && g.opacity < 1.0f))
+            return false;
+        out.content = g;
+    }
     else
         return false;
     if (!canContain(parent, out.content))
@@ -146,23 +167,8 @@ inline std::optional<Loaded> parse(std::istream& in)
         loaded.layers.push_back(std::move(layer));
     }
 
-    if (!tokens.atEnd()) // the optional guides section (see writeDocument)
-    {
-        std::string_view word;
-        std::size_t count = 0;
-        if (!tokens.next(word) || word != "G" || !tokens.readSize(count) || count < 1 || count > kMaxGuides)
-            return std::nullopt;
-        for (std::size_t i = 0; i < count; ++i)
-        {
-            Guide g;
-            if (!tokens.next(word) || (word != "V" && word != "H"))
-                return std::nullopt;
-            g.vertical = word == "V"; // before the next read: `word` points into the reader's buffer
-            if (!tokens.readReal(g.pos) || !guideSane(g))
-                return std::nullopt;
-            loaded.guides.push_back(g);
-        }
-    }
+    if (!detail::readSections(tokens, loaded.guides, loaded.swatches))
+        return std::nullopt;
 
     // A file cut off inside its last number would still read as a number, and
     // more data than the counts allow means a count is wrong.
@@ -177,7 +183,7 @@ inline bool read(std::istream& in, Drawing& drawing)
     std::optional<Loaded> loaded = parse(in);
     if (!loaded)
         return false;
-    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides));
+    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides), std::move(loaded->swatches));
     return true;
 }
 
@@ -243,7 +249,7 @@ inline bool load(Drawing& drawing, const std::string& path)
     std::optional<Loaded> loaded = loadFile(path);
     if (!loaded)
         return false;
-    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides));
+    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides), std::move(loaded->swatches));
     return true;
 }
 } // namespace litevector

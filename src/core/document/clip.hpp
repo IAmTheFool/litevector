@@ -1,0 +1,115 @@
+#pragma once
+#include <vector>
+#include "core/document/path_geometry.hpp"
+#include "core/document/scope.hpp"
+
+// Clipping masks. A group with a shape marked `clipping` among its own children
+// shows its other members only inside that shape, the mask. The mask's own paint
+// is kept but not drawn. Should there be several, the bottom one is the mask.
+
+// The mask of this group, or null when it does not clip.
+inline const Shape* clipMaskOf(const Document& doc, const Node& group)
+{
+    if (!isGroup(group.content))
+        return nullptr;
+    for (NodeId c : group.children)
+        if (const Shape* s = findShape(doc, c); s && s->clipping)
+            return s;
+    return nullptr;
+}
+
+// Whether this shape is the mask of the group it is in.
+inline bool isClipMask(const Document& doc, NodeId id)
+{
+    const Node* n = findNode(doc, id);
+    const Node* parent = n ? findNode(doc, n->parent) : nullptr;
+    const Shape* mask = parent ? clipMaskOf(doc, *parent) : nullptr;
+    return mask && mask->id == id;
+}
+
+// Whether the point shows through every mask above the shape. A hidden mask cuts
+// nothing away.
+inline bool insideClips(const Document& doc, NodeId id, Point p)
+{
+    const Node* n = findNode(doc, id);
+    for (n = n ? findNode(doc, n->parent) : nullptr; n; n = findNode(doc, n->parent))
+        if (const Shape* mask = clipMaskOf(doc, *n); mask && mask->id != id && isVisible(doc, mask->id) &&
+                                                     !pathsContain(mask->subpaths, mask->fillRule, p))
+            return false;
+    return true;
+}
+
+// One step of painting the picture, bottom first: a shape to draw, the start or
+// end of what a mask cuts, or of a layer: something painted as one picture, then
+// faded and blended into what is under it. `shape` is set for a Shape and (the
+// mask) a ClipBegin, `opacity` and `blend` for a LayerBegin. A shape's own blend
+// mode is in its style and has no layer steps.
+struct PaintStep
+{
+    enum class Kind
+    {
+        Shape,
+        ClipBegin,
+        ClipEnd,
+        LayerBegin,
+        LayerEnd,
+    };
+    Kind kind = Kind::Shape;
+    const ::Shape* shape = nullptr;
+    float opacity = 1.0f;
+    BlendMode blend = BlendMode::Normal;
+};
+
+// Whether anything shown below this node has a blend mode.
+inline bool blendsBelow(const Document& doc, const Node& n)
+{
+    for (NodeId c : n.children)
+        if (const Node* child = findNode(doc, c); child && child->info.visible)
+        {
+            const Shape* s = std::get_if<Shape>(&child->content);
+            const Group* g = std::get_if<Group>(&child->content);
+            if ((s && s->style.blend != BlendMode::Normal && !isClipMask(doc, c)) ||
+                (g && g->blend != BlendMode::Normal) || blendsBelow(doc, *child))
+                return true;
+        }
+    return false;
+}
+
+// What the canvas and the SVG export draw: the shown shapes, with the clipping
+// around the members of each clip group. A mask that is drawn as such is not
+// listed as a shape; begins and ends always pair up. When anything blends, the
+// whole picture is one layer, so that it mixes with itself and not with the page
+// (the SVG has no page either), and so is each clip group that holds a blend.
+inline std::vector<PaintStep> paintSteps(const Document& doc)
+{
+    std::vector<PaintStep> out;
+    auto visit = [&](auto&& self, NodeId id) -> void
+    {
+        const Node* n = findNode(doc, id);
+        if (!n || !n->info.visible)
+            return;
+        if (const Shape* s = std::get_if<Shape>(&n->content))
+            out.push_back({PaintStep::Kind::Shape, s});
+        const Group* group = std::get_if<Group>(&n->content);
+        const Shape* mask = clipMaskOf(doc, *n);
+        if (mask && !isVisible(doc, mask->id))
+            mask = nullptr;
+        const float opacity = group ? group->opacity : 1.0f;
+        const BlendMode blend = group ? group->blend : BlendMode::Normal;
+        const bool layered = opacity < 1.0f || blend != BlendMode::Normal ||
+                             ((mask || isRoot(n->content)) && blendsBelow(doc, *n));
+        if (layered)
+            out.push_back({PaintStep::Kind::LayerBegin, nullptr, opacity, blend});
+        if (mask)
+            out.push_back({PaintStep::Kind::ClipBegin, mask});
+        for (NodeId c : n->children)
+            if (!mask || c != mask->id)
+                self(self, c);
+        if (mask)
+            out.push_back({PaintStep::Kind::ClipEnd, nullptr});
+        if (layered)
+            out.push_back({PaintStep::Kind::LayerEnd, nullptr});
+    };
+    visit(visit, doc.root);
+    return out;
+}

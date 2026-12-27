@@ -7,6 +7,7 @@
 #include "core/color/color_picker.hpp"
 #include "state/style_editing.hpp"
 #include "ui/panels/color_alpha_row.hpp"
+#include "ui/panels/gradient_editor.hpp"
 #include "ui/color_convert.hpp"
 #include "ui/widgets/color_picker_paint.hpp"
 #include "ui/widgets/recent_colors_row.hpp"
@@ -70,6 +71,7 @@ public:
         panel.onPointerDown = [](PointerEvent& e) { e.stopPropagation(); };
         panel.onWheel = [](WheelEvent& e) { e.stopPropagation(); };
 
+        panel.addChild(makeGradientEditor(state_, damage_, kSquareW));
         panel.addChild(makeSquare());
         panel.addChild(makeHueBar());
         panel.addChild(makeHexRow());
@@ -102,7 +104,7 @@ private:
     {
         Rgba8 c = picker_.color();
         c.a = curColor().a;
-        styleedit::setTargetColor(state_, state_, c);
+        styleedit::setPickedColor(state_, state_, c);
         setHexText();
     }
 
@@ -111,7 +113,7 @@ private:
         picker_.follow(c);
         Rgba8 n = c;
         n.a = curColor().a;
-        styleedit::setTargetColor(state_, state_, n);
+        styleedit::setPickedColor(state_, state_, n);
     }
 
     // A drag in the square or the hue bar is one undo step.

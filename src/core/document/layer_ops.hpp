@@ -101,6 +101,22 @@ inline std::unique_ptr<Command> setGuides(const Document& doc, const std::vector
     return std::make_unique<SetGuidesCommand>(doc.guides, guides);
 }
 
+// Replaces all the swatches (see swatchesSane). Nothing when they are the same.
+inline std::unique_ptr<Command> setSwatches(const Document& doc, const std::vector<Paint>& swatches)
+{
+    if (swatches == doc.swatches || !swatchesSane(swatches))
+        return nullptr;
+    return std::make_unique<SetSwatchesCommand>(doc.swatches, swatches);
+}
+
+// The first artboard's new size (already clamped). Nothing when it is that size.
+inline std::unique_ptr<Command> resize(const Document& doc, int width, int height)
+{
+    if (width == doc.width() && height == doc.height())
+        return nullptr;
+    return std::make_unique<ResizeCommand>(doc.width(), doc.height(), width, height);
+}
+
 // Replaces some shapes and removes others, as one step.
 inline std::unique_ptr<Command> modifyAndRemove(const Document& doc, const std::vector<Shape>& changed,
                                                 const std::vector<NodeId>& gone)

@@ -26,8 +26,10 @@ struct Layer // a top-level container
 {
     friend bool operator==(const Layer&, const Layer&) = default;
 };
-struct Group // only has children
+struct Group // children, and how see-through they are as ONE picture
 {
+    float opacity = 1.0f; // 0 to 1; on top of each member's own
+    BlendMode blend = BlendMode::Normal;
     friend bool operator==(const Group&, const Group&) = default;
 };
 
