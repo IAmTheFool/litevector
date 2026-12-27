@@ -47,6 +47,7 @@
 #include "core/geometry/affine.hpp"
 #include "boolean_oracle.hpp"
 #include "core/geometry/bezier.hpp"
+#include "core/geometry/boolean/intersect.hpp"
 #include "core/geometry/boolean/operand.hpp"
 #include "core/geometry/roots.hpp"
 #include "core/geometry/bounds.hpp"
@@ -224,6 +225,7 @@ bool sameShapes(const A& a, const B& b)
 
 #include "cases/geometry.inc"
 #include "cases/boolean_foundations.inc"
+#include "cases/boolean_intersect.inc"
 #include "cases/path.inc"
 #include "cases/shapes.inc"
 #include "cases/drawing.inc"
