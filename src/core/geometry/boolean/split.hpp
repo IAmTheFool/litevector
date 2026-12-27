@@ -16,7 +16,8 @@ namespace detail
 {
 // Every segment of an operand, cut where it turns back in x or y, so that no
 // piece can cross itself. An open path is closed, as filling it closes it.
-inline void addOperand(const BooleanOperand& operand, bool first, std::vector<Edge>& edges, std::size_t& source)
+inline void addOperand(const BooleanOperand& operand, bool first, std::vector<Edge>& edges,
+                       std::vector<Cubic>& sources)
 {
     for (const Path& path : operand.paths)
     {
@@ -33,8 +34,8 @@ inline void addOperand(const BooleanOperand& operand, bool first, std::vector<Ed
             ts.insert(ts.begin(), 0.0);
             ts.push_back(1.0);
             for (std::size_t k = 0; k < parts.size(); ++k)
-                edges.push_back({parts[k], 0, 0, first ? 1 : 0, first ? 0 : 1, 0, 0, source, ts[k], ts[k + 1]});
-            ++source;
+                edges.push_back({parts[k], 0, 0, first ? 1 : 0, first ? 0 : 1, 0, 0, sources.size(), ts[k], ts[k + 1]});
+            sources.push_back(c);
         }
     }
 }
@@ -279,14 +280,17 @@ inline std::optional<Graph> buildAt(std::vector<Edge> edges, double size)
 inline std::optional<Graph> buildGraph(const BooleanOperand& a, const BooleanOperand& b)
 {
     std::vector<Edge> edges;
-    std::size_t source = 0;
-    detail::addOperand(a, true, edges, source);
-    detail::addOperand(b, false, edges, source);
+    std::vector<Cubic> sources;
+    detail::addOperand(a, true, edges, sources);
+    detail::addOperand(b, false, edges, sources);
     for (const double size : {1024.0, 64.0, 16384.0, 8.0})
     {
         std::optional<Graph> graph = detail::buildAt(edges, size);
         if (graph && detail::sound(*graph, a.fillRule, b.fillRule))
+        {
+            graph->sources = std::move(sources);
             return graph;
+        }
     }
     return std::nullopt;
 }

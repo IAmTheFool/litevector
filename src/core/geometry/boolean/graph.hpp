@@ -34,6 +34,7 @@ struct Graph
 {
     std::vector<Point> vertices;
     std::vector<Edge> edges;
+    std::vector<Cubic> sources; // the input segments, as they were given
 };
 
 // Finds the vertex at a point, or makes one. A grid of cells the size of the

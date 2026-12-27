@@ -268,6 +268,11 @@ Declares: `angleOf()`, `snapAngle()`, `rotate()`, `scale()`, `reflect()`, `shear
 
 ## `src/core/geometry/boolean/`
 
+### `core/geometry/boolean/boolean.hpp` (20 lines)
+The boolean engine. This is the only header a caller needs.
+
+Declares: `compute()`
+
 ### `core/geometry/boolean/classify.hpp` (47 lines)
 Which edges of a graph bound the result of an operation.
 
@@ -278,7 +283,7 @@ The point arithmetic of the intersection search.
 
 Declares: `derivative()`, `evenSpeed()`, `unevenT()`, `struct Pair`, `closestPair()`, `evaluate()`, `signChanges()`, `closestOnCurve()`
 
-### `core/geometry/boolean/graph.hpp` (64 lines)
+### `core/geometry/boolean/graph.hpp` (65 lines)
 The inputs of a boolean operation as edges between shared vertices. Once built, no two edges cross or run along each other: they meet only at vertices.
 
 Declares: `struct Edge`, `struct Graph`, `class VertexPool`
@@ -293,7 +298,12 @@ What a boolean operation works on: two operands, each a set of paths read with i
 
 Declares: `enum class BooleanOp`, `struct BooleanOperand`, `filled()`, `combine()`
 
-### `core/geometry/boolean/split.hpp` (293 lines)
+### `core/geometry/boolean/rebuild.hpp` (200 lines)
+Turns the boundary edges of a result back into closed paths.
+
+Declares: `struct Step`, `steps()`, `heading()`, `loops()`, `inLine()`, `join()`, `simplify()`, `toPath()`, `sliver()`, `rebuild()`
+
+### `core/geometry/boolean/split.hpp` (297 lines)
 Cuts two operands into the edges of a Graph.
 
 Declares: `addOperand()`, `shrunk()`, `coincide()`, `snap()`, `awayFromEnds()`, `worthCutting()`, `findCuts()`, `cutEdges()`, `struct Frame`, `workingFrame()`, `sound()`, `buildAt()`, `buildGraph()`
