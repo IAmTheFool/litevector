@@ -273,7 +273,12 @@ The point arithmetic of the intersection search.
 
 Declares: `derivative()`, `evenSpeed()`, `unevenT()`, `struct Pair`, `closestPair()`, `evaluate()`, `signChanges()`, `closestOnCurve()`
 
-### `core/geometry/boolean/intersect.hpp` (216 lines)
+### `core/geometry/boolean/graph.hpp` (61 lines)
+The inputs of a boolean operation as edges between shared vertices. Once built, no two edges cross or run along each other: they meet only at vertices.
+
+Declares: `struct Edge`, `struct Graph`, `class VertexPool`
+
+### `core/geometry/boolean/intersect.hpp` (217 lines)
 Where two segments (cubics or straight lines) meet: the points where they cross or touch, and the stretch they share if they run along each other. A single segment that crosses itself is not looked for here: cut it into monotone pieces first and intersect those.
 
 Declares: `struct Hit`, `struct Overlap`, `struct Intersections`, `runsAlong()`, `findOverlap()`, `hull()`, `struct Part`, `halves()`, `struct Search`, `merged()`, `snapEnd()`, `intersect()`
@@ -282,6 +287,11 @@ Declares: `struct Hit`, `struct Overlap`, `struct Intersections`, `runsAlong()`,
 What a boolean operation works on: two operands, each a set of paths read with its own fill rule.
 
 Declares: `enum class BooleanOp`, `struct BooleanOperand`, `filled()`, `combine()`
+
+### `core/geometry/boolean/split.hpp` (251 lines)
+Cuts two operands into the edges of a Graph.
+
+Declares: `addOperand()`, `shrunk()`, `coincide()`, `snap()`, `worthCutting()`, `findCuts()`, `cutEdges()`, `struct Frame`, `workingFrame()`, `buildGraph()`
 
 ## `src/core/notice/`
 

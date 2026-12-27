@@ -1,0 +1,118 @@
+#pragma once
+#include <random>
+#include <vector>
+#include "boolean_oracle.hpp"
+#include "core/geometry/boolean/split.hpp"
+
+// What must hold for any graph, judged from the graph and the inputs alone.
+namespace oracle
+{
+// Every outline that reaches a vertex leaves it again, so for each operand the
+// windings in and out of each vertex balance. A lost or doubled edge breaks it.
+inline int unbalancedVertices(const boolean::Graph& g)
+{
+    std::vector<int> a(g.vertices.size()), b(g.vertices.size());
+    for (const boolean::Edge& e : g.edges)
+    {
+        a[e.v0] += e.windA;
+        a[e.v1] -= e.windA;
+        b[e.v0] += e.windB;
+        b[e.v1] -= e.windB;
+    }
+    int bad = 0;
+    for (std::size_t v = 0; v < g.vertices.size(); ++v)
+        if (a[v] != 0 || b[v] != 0)
+            ++bad;
+    return bad;
+}
+
+// Random points where the winding number read from the graph differs from the
+// one read from the inputs.
+inline Verdict judgeGraph(const BooleanOperand& a, const BooleanOperand& b, const boolean::Graph& g,
+                          int samples = 300)
+{
+    std::optional<Bounds> box;
+    for (const std::vector<Path>* set : {&a.paths, &b.paths})
+        for (const Path& p : *set)
+            box = unitedBounds(box, pathBounds(p));
+    Verdict verdict;
+    if (!box)
+        return verdict;
+    const double extent = std::max(box->width(), box->height());
+    const Polygons pa = polygons(a.paths, extent * 1e-4), pb = polygons(b.paths, extent * 1e-4);
+    std::vector<std::vector<Point>> lines;
+    for (const boolean::Edge& e : g.edges)
+    {
+        std::vector<Point> pts;
+        for (int i = 0; i <= 64; ++i)
+            pts.push_back(boolean::evenSpeed(e.c).at(i / 64.0));
+        lines.push_back(pts);
+    }
+    std::mt19937 rng(3);
+    std::uniform_real_distribution<double> x(box->x0, box->x1), y(box->y0, box->y1);
+    for (int i = 0; i < samples * 4 && verdict.sampled < samples; ++i)
+    {
+        const Point p{x(rng), y(rng)};
+        if (nearEdge(pa, p, extent * 5e-3) || nearEdge(pb, p, extent * 5e-3))
+            continue;
+        ++verdict.sampled;
+        int wa = 0, wb = 0;
+        for (std::size_t k = 0; k < lines.size(); ++k)
+            for (std::size_t j = 0; j + 1 < lines[k].size(); ++j)
+            {
+                const Point s = lines[k][j], t = lines[k][j + 1];
+                if ((s.y <= p.y) != (t.y <= p.y) && s.x + (p.y - s.y) * (t.x - s.x) / (t.y - s.y) > p.x)
+                {
+                    const int dir = t.y > s.y ? 1 : -1;
+                    wa += dir * g.edges[k].windA;
+                    wb += dir * g.edges[k].windB;
+                }
+            }
+        if (wa != winding(pa, p) || wb != winding(pb, p))
+            ++verdict.wrong;
+    }
+    return verdict;
+}
+
+// Whether q passes from one side of p to the other. Both are monotone edges.
+// Judged at points of q that are clearly off p and have their closest point
+// inside it, so a shared vertex or a tangency is not taken for a crossing.
+inline bool passesThrough(const Cubic& p, const Cubic& q)
+{
+    const Cubic ep = boolean::evenSpeed(p), eq = boolean::evenSpeed(q);
+    constexpr int kSteps = 100;
+    int last = 0;
+    for (int k = 0; k <= kSteps; ++k)
+    {
+        const Point at = eq.at(static_cast<double>(k) / kSteps);
+        const boolean::Pair near_ = boolean::closestOnCurve(ep, at);
+        if (near_.t <= 0.0 || near_.t >= 1.0 || near_.gap > 0.5)
+        {
+            last = 0; // nothing to compare across a break
+            continue;
+        }
+        if (near_.gap < 1e-5)
+            continue;
+        const Point along = boolean::derivative(ep, near_.t), away = at - ep.at(near_.t);
+        const int side = along.x * away.y - along.y * away.x > 0 ? 1 : -1;
+        if (last != 0 && side != last)
+            return true;
+        last = side;
+    }
+    return false;
+}
+
+// Pairs of edges that still cross away from a vertex.
+inline int crossings(const boolean::Graph& g)
+{
+    int bad = 0;
+    for (std::size_t i = 0; i < g.edges.size(); ++i)
+        for (std::size_t j = i + 1; j < g.edges.size(); ++j)
+        {
+            const Cubic &p = g.edges[i].c, &q = g.edges[j].c;
+            if (bezier::bounds(p).expanded(1.0).intersects(bezier::bounds(q)) && passesThrough(p, q))
+                ++bad;
+        }
+    return bad;
+}
+} // namespace oracle

@@ -306,6 +306,9 @@ if(LITEVECTOR_TESTS)
         # One object file holds every test case: more sections than MSVC allows
         # by default (C1128).
         target_compile_options(litevector_test PRIVATE /bigobj)
+    else()
+        # Bounds checks in the standard containers, as MSVC's debug build has.
+        target_compile_definitions(litevector_test PRIVATE _GLIBCXX_ASSERTIONS)
     endif()
     target_include_directories(litevector_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/tests)
