@@ -22,7 +22,7 @@ What is done and what comes next. Each phase ends with a working, tested app; a 
 | 4 | Path editing: add/delete/convert anchors, join, scissors, pencil, simplify, offset | Done |
 | 5 | Appearance: dashes, alpha, gradients, eyedropper, swatches, blend modes, clipping masks | Done |
 | 6 | Boolean engine: our own, on cubic paths | Done |
-| 7 | Boolean features: unite, subtract, intersect, exclude, Pathfinder, outline stroke, Shape Builder | In progress (7.1 delivered, waiting for checks) |
+| 7 | Boolean features: unite, subtract, intersect, exclude, Pathfinder, outline stroke, Shape Builder | In progress (7.1 done; 7.2 delivered, waiting for checks) |
 | 8 | Text: glyph outlines, point and area text, text on a path, Create Outlines | Not started |
 | 9 | Import and export: SVG import, PNG, multiple artboards, PDF | Not started |
 | 10 | Speed and polish: culling, autosave, system clipboard, installers | Not started |

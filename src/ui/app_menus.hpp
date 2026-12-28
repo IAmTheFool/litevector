@@ -148,6 +148,10 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
         pathfinder.items.emplace_back(c.name, Key::Unknown, KeyModifiers{}, [&state, op = c.op] { editcmd::combine(state, op); },
                                       [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
 
+    pathfinder.items.push_back(MenuItem::sep());
+    pathfinder.items.emplace_back("Outline Stroke", Key::Unknown, KeyModifiers{}, [&state] { editcmd::outlineStroke(state); },
+                                  [&state, noDialog] { return noDialog() && editcmd::canOutlineStroke(state); });
+
     Menu align{"Align", {}};
     const struct
     {

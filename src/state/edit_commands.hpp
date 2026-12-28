@@ -4,6 +4,7 @@
 #include "core/ops/clipboard_ops.hpp"
 #include "core/ops/compound_selection_ops.hpp"
 #include "core/ops/join_ops.hpp"
+#include "core/ops/outline_stroke_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "state/app_state.hpp"
 #include "state/style_editing.hpp"
@@ -94,6 +95,16 @@ inline void combine(AppState& s, BooleanOp op)
     case selops::CombineOutcome::ClippingMask: s.notice.set("Release the clipping mask first"); break;
     case selops::CombineOutcome::Nothing: s.notice.set("That would leave nothing, so the shapes are kept"); break;
     case selops::CombineOutcome::Failed: s.notice.set("These shapes could not be combined"); break;
+    }
+}
+inline bool canOutlineStroke(const AppState& s) { return selops::canOutlineStroke(s.drawing, s.selection); }
+inline void outlineStroke(AppState& s)
+{
+    switch (selops::outlineStrokes(s.drawing, s.selection))
+    {
+    case selops::OutlineOutcome::Done: break;
+    case selops::OutlineOutcome::NoStroke: s.notice.set("Nothing selected has a stroke"); break;
+    case selops::OutlineOutcome::Failed: s.notice.set("This stroke could not be outlined"); break;
     }
 }
 inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a); }

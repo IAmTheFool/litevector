@@ -258,6 +258,16 @@ Snapping: pulling a point (or the edges of a box being moved) to the nearest thi
 
 Declares: `struct SnapSettings`, `struct SnapTargets`, `sortTargets()`, `struct SnapMark`, `struct SnapResult`, `nearest()`, `onAxis()`, `snapPoint()`, `struct BoxSnap`, `snapBox()`
 
+### `core/geometry/stroke_outline.hpp` (147 lines)
+The area a stroke paints, as closed paths: what Outline Stroke makes.
+
+Declares: `struct Run`, `runOf()`, `lengths()`, `parameterAt()`, `dashes()`, `addRun()`, `outline()`
+
+### `core/geometry/stroke_pieces.hpp` (228 lines)
+The simple closed shapes a stroke is made of: a ribbon beside each segment, a wedge at each corner and a cap at each end. United, they are the stroke.
+
+Declares: `polygon()`, `turnSense()`, `add()`, `side()`, `addRibbon()`, `folds()`, `turning()`, `polyline()`, `addCusps()`, `addFolded()`, `addSegment()`, `addJoin()`, `addCap()`
+
 ### `core/geometry/tolerance.hpp` (10 lines)
 The tolerances of the curve arithmetic under the boolean engine, in one place.
 
@@ -361,6 +371,11 @@ Declares: `toolFor()`, `unitScale()`, `toolOf()`, `read()`, `write()`
 Object > Simplify and Offset Path, on the selected shapes. Each is one undo step.
 
 Declares: `struct SimplifyResult`, `simplify()`, `sampled()`, `winding()`, `inside()`, `collapsed()`, `offsetPaths()`, `offsetShapes()`
+
+### `core/ops/outline_stroke_ops.hpp` (89 lines)
+Outline Stroke: the stroke of each selected shape becomes a filled shape that can be edited and combined like any other.
+
+Declares: `enum class OutlineOutcome`, `hasStroke()`, `enclosesArea()`, `canOutlineStroke()`, `outlineStrokes()`
 
 ### `core/ops/path_ops.hpp` (122 lines)
 One end of one open path of a shape.
@@ -562,10 +577,10 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (107 lines)
+### `state/edit_commands.hpp` (118 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
-Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `align()`, `flip()`, `rotate90()`, `join()`
+Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `align()`, `flip()`, `rotate90()`, `join()`
 
 ### `state/file_jobs.hpp` (172 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
@@ -606,6 +621,11 @@ Declares: `enum class Overlay`, `class Overlays`
 Object > Simplify and Offset Path. The menu opens a dialog for one number; confirming it runs the command and says what happened.
 
 Declares: `open()`, `lastValue()`, `confirm()`
+
+### `state/pathfinder_grid.hpp` (27 lines)
+Where the buttons of the Pathfinder panel are, so that painting, pressing and the tests agree.
+
+Declares: `cellX()`, `hit()`
 
 ### `state/pending_action.hpp` (41 lines)
 An action that waits for the user's answer to "Save changes?".  request() runs the action now when there is nothing to lose. Otherwise it holds it, and the answer calls proceed() (Save that worked, or Don't save) or cancel() (Cancel). A newer request replaces one that is still waiting: the last request wins, so closing the window is never swallowed by an earlier question.
@@ -649,7 +669,7 @@ Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (199 lines)
+### `ui/app_menus.hpp` (203 lines)
 The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `keyForLetter()`, `makeAppMenus()`
@@ -669,7 +689,7 @@ The file commands, shared by the buttons, the shortcuts and the "Save changes?" 
 
 Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`
 
-### `ui/root_view.hpp` (105 lines)
+### `ui/root_view.hpp` (108 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -775,6 +795,11 @@ Declares: `struct PageGeometry`, `pageGeometry()`
 The modal dialog of Object > Simplify and Offset Path (Overlay::PathDialog, zIndex 180): one number. Enter or OK runs the command, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
 
 Declares: `class PathDialog`
+
+### `ui/panels/pathfinder_panel.hpp` (124 lines)
+The four boolean operations and Outline Stroke, above the Layers panel.
+
+Declares: `class PathfinderPanel`
 
 ### `ui/panels/rename_dialog.hpp` (112 lines)
 The modal "Rename" dialog (Overlay::RenameDialog, zIndex 170) for the node in state.renameTarget. Enter or OK renames, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
