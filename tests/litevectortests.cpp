@@ -264,6 +264,7 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/compound_make.inc"
 #include "cases/tool_options.inc"
 #include "cases/live_shapes.inc"
+#include "cases/boolean_commands.inc"
 #include "cases/transform_fields.inc"
 #include "cases/guides.inc"
 #include "cases/snapping.inc"

@@ -9,7 +9,7 @@
 #include "ui/file_commands.hpp"
 #include "ui/widgets/menu_model.hpp"
 
-// The menus of LiteVector: File, Edit, Object, Align, View, Tool. Every command is
+// The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is
 // here with its accelerator shown and bound (installMenuShortcuts, called from
 // window_bindings.hpp).
 //
@@ -135,6 +135,19 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     object.items.emplace_back("Offset Path...", Key::Unknown, KeyModifiers{},
                               [&state] { pathcmd::open(state, pathcmd::Command::Offset); }, onSelection);
 
+    Menu pathfinder{"Pathfinder", {}};
+    const struct
+    {
+        const char* name;
+        BooleanOp op;
+    } kCombines[] = {{"Unite", BooleanOp::Unite},
+                     {"Subtract", BooleanOp::Subtract},
+                     {"Intersect", BooleanOp::Intersect},
+                     {"Exclude", BooleanOp::Exclude}};
+    for (const auto& c : kCombines)
+        pathfinder.items.emplace_back(c.name, Key::Unknown, KeyModifiers{}, [&state, op = c.op] { editcmd::combine(state, op); },
+                                      [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
+
     Menu align{"Align", {}};
     const struct
     {
@@ -181,6 +194,6 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                                 [&state, id] { state.selectTool(id); }, noOverlay,
                                 [&state, id] { return state.activeTool == id; });
 
-    return {std::move(file), std::move(edit), std::move(object), std::move(align),
+    return {std::move(file), std::move(edit), std::move(object), std::move(pathfinder), std::move(align),
             std::move(blend), std::move(view), std::move(tool)};
 }

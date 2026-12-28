@@ -1,5 +1,6 @@
 #pragma once
 #include "core/ops/align_ops.hpp"
+#include "core/ops/boolean_selection_ops.hpp"
 #include "core/ops/clipboard_ops.hpp"
 #include "core/ops/compound_selection_ops.hpp"
 #include "core/ops/join_ops.hpp"
@@ -81,6 +82,20 @@ inline bool canMakeCompound(const AppState& s) { return selops::canMakeCompound(
 inline bool canReleaseCompound(const AppState& s) { return selops::canReleaseCompound(s.drawing, s.selection); }
 inline void makeCompound(AppState& s) { selops::makeCompound(s.drawing, s.selection); }
 inline void releaseCompound(AppState& s) { selops::releaseCompound(s.drawing, s.selection); }
+// Unite, Subtract, Intersect, Exclude. The status bar says why when nothing
+// happens.
+inline void combine(AppState& s, BooleanOp op)
+{
+    switch (selops::combineShapes(s.drawing, s.selection, op))
+    {
+    case selops::CombineOutcome::Done: s.pruneToDocument(); break;
+    case selops::CombineOutcome::TooFew: break;
+    case selops::CombineOutcome::OpenPath: s.notice.set("Close the paths first: an open path has no inside"); break;
+    case selops::CombineOutcome::ClippingMask: s.notice.set("Release the clipping mask first"); break;
+    case selops::CombineOutcome::Nothing: s.notice.set("That would leave nothing, so the shapes are kept"); break;
+    case selops::CombineOutcome::Failed: s.notice.set("These shapes could not be combined"); break;
+    }
+}
 inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a); }
 inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }
 inline void rotate90(AppState& s, bool clockwise) { selops::rotate90(s.drawing, s.selection, clockwise); }
