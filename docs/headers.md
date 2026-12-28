@@ -404,6 +404,18 @@ Which of the two colors the palette and the color picker change: the fill or the
 
 Declares: `enum class ColorTarget`, `clampStrokeWidth()`, `clampOpacity()`, `clampMiterLimit()`, `clampDash()`, `steppedStrokeWidth()`, `sliderToWidth()`, `widthToSlider()`, `sliderToOpacity()`, `opacityToSlider()`, `sliderToDash()`, `dashToSlider()`, `sliderToMiterLimit()`, `miterLimitToSlider()`, `sliderToAlpha()`, `alphaToSlider()`
 
+## `src/core/text/`
+
+### `core/text/glyph_outliner.hpp` (47 lines)
+Text as paths, asked for through an interface: core/ never includes liteui.hpp, so the code that knows about fonts is handed in from ui/ (ui/text/liteui_glyph_outliner.hpp).
+
+Declares: `struct FontSpec`, `struct PlacedGlyph`, `struct TextOutlines`, `class GlyphOutliner`
+
+### `core/text/outline_builder.hpp` (89 lines)
+Turns the move / line / cubic / close steps of a font outline into Paths.
+
+Declares: `class OutlineBuilder`
+
 ## `src/core/tools/`
 
 ### `core/tools/anchor_point_tool.hpp` (166 lines)
@@ -781,7 +793,7 @@ The canvas pointer for guides: a press on a ruler pulls a guide out of it, a pre
 
 Declares: `class GuidePointer`
 
-### `ui/panels/info_bar.hpp` (74 lines)
+### `ui/panels/info_bar.hpp` (75 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.
 
 Declares: `class InfoBar`
@@ -850,6 +862,13 @@ Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
 Top of the right-hand column: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Type a number and press Enter to apply it (one undo step); Esc or a click elsewhere gives the old numbers back. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class TransformPanel`
+
+## `src/ui/text/`
+
+### `ui/text/liteui_glyph_outliner.hpp` (59 lines)
+The GlyphOutliner that asks liteui (Pango on Linux, DirectWrite on Windows). Use it on the UI thread.
+
+Declares: `class LiteUiGlyphOutliner`
 
 ## `src/ui/widgets/`
 

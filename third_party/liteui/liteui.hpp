@@ -1448,6 +1448,27 @@ struct TextBitmap {
 // Names of the installed font families, sorted, for a font picker.
 std::vector<std::string> fontFamilies();
 
+// LOCAL PATCH (LiteVector): the glyphs of a text as Bezier outlines.
+// One step of an outline. (x, y) is where it ends; c1 and c2 are the control
+// points of a Cubic. A Close has no coordinates.
+struct OutlineSegment {
+  enum class Kind { Move, Line, Cubic, Close };
+  Kind kind = Kind::Move;
+  double x = 0, y = 0;
+  double c1x = 0, c1y = 0, c2x = 0, c2y = 0;
+};
+
+// One glyph, in the coordinates of TextLayout (from the layout box's top-left,
+// y down). A letter is not always one glyph: a ligature covers several
+// characters, and a character with marks can be several glyphs.
+struct GlyphOutline {
+  size_t start = 0;   // byte offset of the first character it stands for
+  double x = 0, y = 0; // its origin: on the baseline, offsets included
+  double advance = 0; // how far the pen moves past it
+  std::vector<OutlineSegment> segments; // closed contours, to fill NonZero
+};
+
+
 class TextLayout {
 public:
   TextLayout() : TextLayout(std::string(), TextFont{}) {}
@@ -1487,6 +1508,12 @@ public:
   // exceed 64 megapixels.
   TextBitmap rasterize(Color color, float scale = 1.0f,
                        bool antialias = true) const;
+
+  // LOCAL PATCH (LiteVector): the text as Bezier outlines, placed as this
+  // layout places it. Glyphs that draw nothing (spaces, newlines, bitmap-only
+  // emoji) are left out, and so are underline and strikethrough, which are not
+  // glyphs. Call it on the UI thread.
+  std::vector<GlyphOutline> outlines() const;
 
 private:
   TextStyle style() const;
@@ -9431,6 +9458,161 @@ inline void listFontFamilies(std::vector<std::string> &names) {
   }
 }
 
+// LOCAL PATCH (LiteVector): see textOutlines.
+// Collects the figures DirectWrite describes, moved to the glyph's origin.
+struct OutlineSink final : ID2D1SimplifiedGeometrySink {
+  std::vector<OutlineSegment> *out = nullptr;
+  double ox = 0, oy = 0;
+
+  void add(OutlineSegment::Kind kind, D2D1_POINT_2F p) {
+    out->push_back({kind, ox + p.x, oy + p.y});
+  }
+  STDMETHOD(QueryInterface)(REFIID iid, void **object) override {
+    if (iid != __uuidof(IUnknown) &&
+        iid != __uuidof(ID2D1SimplifiedGeometrySink)) {
+      *object = nullptr;
+      return E_NOINTERFACE;
+    }
+    *object = this;
+    return S_OK;
+  }
+  STDMETHOD_(ULONG, AddRef)() override { return 1; } // lives on the stack
+  STDMETHOD_(ULONG, Release)() override { return 1; }
+  STDMETHOD_(void, SetFillMode)(D2D1_FILL_MODE) override {}
+  STDMETHOD_(void, SetSegmentFlags)(D2D1_PATH_SEGMENT) override {}
+  STDMETHOD_(void, BeginFigure)
+  (D2D1_POINT_2F start, D2D1_FIGURE_BEGIN) override {
+    add(OutlineSegment::Kind::Move, start);
+  }
+  STDMETHOD_(void, AddLines)
+  (const D2D1_POINT_2F *points, UINT32 count) override {
+    for (UINT32 i = 0; i < count; ++i)
+      add(OutlineSegment::Kind::Line, points[i]);
+  }
+  STDMETHOD_(void, AddBeziers)
+  (const D2D1_BEZIER_SEGMENT *b, UINT32 count) override {
+    for (UINT32 i = 0; i < count; ++i)
+      out->push_back({OutlineSegment::Kind::Cubic, ox + b[i].point3.x,
+                      oy + b[i].point3.y, ox + b[i].point1.x,
+                      oy + b[i].point1.y, ox + b[i].point2.x,
+                      oy + b[i].point2.y});
+  }
+  STDMETHOD_(void, EndFigure)(D2D1_FIGURE_END) override {
+    out->push_back({OutlineSegment::Kind::Close});
+  }
+  STDMETHOD(Close)() override { return S_OK; }
+};
+
+// Receives the glyph runs of a layout and asks each font for its outlines.
+struct OutlineRenderer final : IDWriteTextRenderer {
+  const std::vector<size_t> &byteAt; // UTF-16 unit -> UTF-8 byte
+  std::vector<GlyphOutline> glyphs;
+
+  explicit OutlineRenderer(const std::vector<size_t> &map) : byteAt(map) {}
+
+  STDMETHOD(QueryInterface)(REFIID iid, void **object) override {
+    if (iid != __uuidof(IUnknown) && iid != __uuidof(IDWritePixelSnapping) &&
+        iid != __uuidof(IDWriteTextRenderer)) {
+      *object = nullptr;
+      return E_NOINTERFACE;
+    }
+    *object = this;
+    return S_OK;
+  }
+  STDMETHOD_(ULONG, AddRef)() override { return 1; }
+  STDMETHOD_(ULONG, Release)() override { return 1; }
+  STDMETHOD(IsPixelSnappingDisabled)(void *, BOOL *disabled) override {
+    *disabled = TRUE;
+    return S_OK;
+  }
+  STDMETHOD(GetCurrentTransform)(void *, DWRITE_MATRIX *m) override {
+    *m = DWRITE_MATRIX{1, 0, 0, 1, 0, 0};
+    return S_OK;
+  }
+  STDMETHOD(GetPixelsPerDip)(void *, FLOAT *pixels) override {
+    *pixels = 1.0f;
+    return S_OK;
+  }
+  STDMETHOD(DrawGlyphRun)
+  (void *, FLOAT baselineX, FLOAT baselineY, DWRITE_MEASURING_MODE,
+   const DWRITE_GLYPH_RUN *run, const DWRITE_GLYPH_RUN_DESCRIPTION *text,
+   IUnknown *) override {
+    // The cluster map goes from characters to glyphs; turn it round.
+    constexpr UINT32 kNone = 0xFFFFFFFFu;
+    std::vector<UINT32> unitOf(run->glyphCount, kNone);
+    for (UINT32 t = text->stringLength; t-- > 0;)
+      if (text->clusterMap[t] < run->glyphCount)
+        unitOf[text->clusterMap[t]] = t;
+
+    const bool rtl = (run->bidiLevel & 1) != 0;
+    double pen = baselineX;
+    UINT32 unit = 0;
+    for (UINT32 i = 0; i < run->glyphCount; ++i) {
+      if (unitOf[i] != kNone)
+        unit = unitOf[i];
+      GlyphOutline g;
+      const size_t at = static_cast<size_t>(text->textPosition) + unit;
+      g.start = byteAt[std::min(at, byteAt.size() - 1)];
+      g.advance = run->glyphAdvances ? run->glyphAdvances[i] : 0.0f;
+      const DWRITE_GLYPH_OFFSET offset =
+          run->glyphOffsets ? run->glyphOffsets[i] : DWRITE_GLYPH_OFFSET{0, 0};
+      if (rtl)
+        pen -= g.advance; // right-to-left runs are drawn leftwards
+      g.x = pen + (rtl ? -offset.advanceOffset : offset.advanceOffset);
+      g.y = baselineY - static_cast<double>(offset.ascenderOffset);
+      if (!rtl)
+        pen += g.advance;
+
+      OutlineSink sink;
+      sink.out = &g.segments;
+      sink.ox = g.x;
+      sink.oy = g.y;
+      const HRESULT hr = run->fontFace->GetGlyphRunOutline(
+          run->fontEmSize, &run->glyphIndices[i], nullptr, nullptr, 1,
+          run->isSideways, FALSE, &sink);
+      if (SUCCEEDED(hr) && !g.segments.empty())
+        glyphs.push_back(std::move(g));
+    }
+    return S_OK;
+  }
+  STDMETHOD(DrawUnderline)
+  (void *, FLOAT, FLOAT, const DWRITE_UNDERLINE *, IUnknown *) override {
+    return S_OK;
+  }
+  STDMETHOD(DrawStrikethrough)
+  (void *, FLOAT, FLOAT, const DWRITE_STRIKETHROUGH *, IUnknown *) override {
+    return S_OK;
+  }
+  STDMETHOD(DrawInlineObject)
+  (void *, FLOAT, FLOAT, IDWriteInlineObject *, BOOL, BOOL,
+   IUnknown *) override {
+    return S_OK;
+  }
+};
+
+inline std::vector<GlyphOutline>
+glyphOutlines(const std::string &text, const TextFont &font,
+              const TextLayoutOptions &options, const TextStyle &style,
+              const std::vector<TextLine> &) { // DirectWrite places the lines
+  std::vector<size_t> byteAt;
+  for (size_t i = 0; i < text.size();) {
+    size_t len = 0;
+    const uint32_t cp = decodeUtf8(text, i, len);
+    for (int u = 0; u < (cp >= 0x10000 ? 2 : 1); ++u)
+      byteAt.push_back(i);
+    i += len;
+  }
+  byteAt.push_back(text.size());
+
+  OutlineRenderer renderer(byteAt);
+  IDWriteTextLayout *layout = makeEditorLayout(text, font, options, style);
+  const HRESULT hr = layout->Draw(nullptr, &renderer, 0.0f, 0.0f);
+  layout->Release();
+  if (FAILED(hr))
+    throw std::runtime_error("textOutlines: cannot walk the layout");
+  return std::move(renderer.glyphs);
+}
+
 #else // Linux — Pango/Cairo
 
 inline PangoFontDescription *makeFontDescription(const TextStyle &style,
@@ -9661,6 +9843,130 @@ inline void drawShapedText(const std::string &text, const TextFont &font,
   cairo_surface_destroy(surface);
 }
 
+// LOCAL PATCH (LiteVector): see textOutlines.
+// Appends the current path of `cr`, moved to (ox, oy) and scaled by `scale`.
+inline void appendOutline(cairo_t *cr, double ox, double oy, double scale,
+                          std::vector<OutlineSegment> &out) {
+  cairo_path_t *path = cairo_copy_path(cr);
+  OutlineSegment move; // held back until something is drawn from it
+  bool pending = false;
+  for (int i = 0; i < path->num_data; i += path->data[i].header.length) {
+    const cairo_path_data_t *d = &path->data[i];
+    const auto x = [&](int k) { return ox + d[k].point.x * scale; };
+    const auto y = [&](int k) { return oy + d[k].point.y * scale; };
+    if (d->header.type == CAIRO_PATH_MOVE_TO) {
+      move = {OutlineSegment::Kind::Move, x(1), y(1)};
+      pending = true;
+      continue;
+    }
+    if (d->header.type == CAIRO_PATH_CLOSE_PATH) {
+      if (!pending && !out.empty() &&
+          out.back().kind != OutlineSegment::Kind::Close)
+        out.push_back({OutlineSegment::Kind::Close});
+      continue;
+    }
+    if (pending)
+      out.push_back(move);
+    pending = false;
+    if (d->header.type == CAIRO_PATH_LINE_TO)
+      out.push_back({OutlineSegment::Kind::Line, x(1), y(1)});
+    else
+      out.push_back({OutlineSegment::Kind::Cubic, x(3), y(3), x(1), y(1), x(2),
+                     y(2)});
+  }
+  cairo_path_destroy(path);
+}
+
+// Positions come from the layout itself, at its own size, so they match the
+// caret. Only each glyph's shape is taken from a large copy of its font: cairo
+// keeps path points in 24.8 fixed point, too coarse for small type.
+inline std::vector<GlyphOutline>
+glyphOutlines(const std::string &text, const TextFont &font,
+              const TextLayoutOptions &options, const TextStyle &style,
+              const std::vector<TextLine> &lines) {
+  const double up = std::max(1.0, 256.0 / static_cast<double>(font.size));
+  const double down = 1.0 / up;
+  const double unit = PANGO_SCALE;
+
+  PangoLayout *layout = makeEditorLayout(text, font, options, style);
+  cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1);
+  cairo_t *cr = cairo_create(surface);
+  cairo_font_options_t *unhinted = cairo_font_options_create();
+  cairo_font_options_set_hint_metrics(unhinted, CAIRO_HINT_METRICS_OFF);
+  cairo_font_options_set_hint_style(unhinted, CAIRO_HINT_STYLE_NONE);
+
+  std::vector<GlyphOutline> glyphs;
+  PangoLayoutIter *iter = pango_layout_get_iter(layout);
+  size_t line = 0;
+  do {
+    const PangoLayoutRun *run = pango_layout_iter_get_run_readonly(iter);
+    if (!run) { // the end of a line
+      ++line;
+      continue;
+    }
+    if (line >= lines.size())
+      break;
+    PangoRectangle lineBox, runBox;
+    pango_layout_iter_get_line_extents(iter, nullptr, &lineBox);
+    pango_layout_iter_get_run_extents(iter, nullptr, &runBox);
+    cairo_scaled_font_t *scaled = pango_cairo_font_get_scaled_font(
+        reinterpret_cast<PangoCairoFont *>(run->item->analysis.font));
+    int pen = runBox.x - lineBox.x; // glyphs are stored left to right
+    for (int i = 0; i < run->glyphs->num_glyphs; ++i) {
+      const PangoGlyphInfo &info = run->glyphs->glyphs[i];
+      GlyphOutline g;
+      g.start =
+          static_cast<size_t>(run->item->offset + run->glyphs->log_clusters[i]);
+      g.x = lines[line].x + (pen + info.geometry.x_offset) / unit;
+      g.y = lines[line].baseline + info.geometry.y_offset / unit;
+      g.advance = info.geometry.width / unit;
+      pen += info.geometry.width;
+      if (info.glyph == PANGO_GLYPH_EMPTY || !scaled)
+        continue;
+      cairo_new_path(cr);
+      if (info.glyph & PANGO_GLYPH_UNKNOWN_FLAG) {
+        // No font has the character: the outline of Pango's "missing" box.
+        PangoGlyphString *one = pango_glyph_string_new();
+        pango_glyph_string_set_size(one, 1);
+        one->glyphs[0] = info;
+        one->glyphs[0].geometry.x_offset = 0;
+        one->glyphs[0].geometry.y_offset = 0;
+        one->log_clusters[0] = 0;
+        cairo_move_to(cr, 0, 0);
+        pango_cairo_glyph_string_path(cr, run->item->analysis.font, one);
+        pango_glyph_string_free(one);
+        appendOutline(cr, g.x, g.y, 1.0, g.segments);
+      } else {
+        // The same face and matrix (a slanted stand-in for italic), larger.
+        cairo_matrix_t m;
+        cairo_scaled_font_get_font_matrix(scaled, &m);
+        m.xx *= up, m.yx *= up, m.xy *= up, m.yy *= up;
+        cairo_set_font_face(cr, cairo_scaled_font_get_font_face(scaled));
+        cairo_set_font_matrix(cr, &m);
+        cairo_set_font_options(cr, unhinted);
+        const cairo_glyph_t glyph{info.glyph, 0, 0};
+        cairo_glyph_path(cr, &glyph, 1);
+        appendOutline(cr, g.x, g.y, down, g.segments);
+      }
+      if (cairo_status(cr) != CAIRO_STATUS_SUCCESS) {
+        // A glyph without an outline must not take the rest with it.
+        cairo_destroy(cr);
+        cr = cairo_create(surface);
+        continue;
+      }
+      if (!g.segments.empty())
+        glyphs.push_back(std::move(g));
+    }
+  } while (pango_layout_iter_next_run(iter));
+
+  pango_layout_iter_free(iter);
+  cairo_font_options_destroy(unhinted);
+  cairo_destroy(cr);
+  cairo_surface_destroy(surface);
+  g_object_unref(layout);
+  return glyphs;
+}
+
 inline void listFontFamilies(std::vector<std::string> &names) {
   PangoFontFamily **families = nullptr;
   int count = 0;
@@ -9737,6 +10043,11 @@ TextStyle TextLayout::style() const {
   style.underline = font_.underline;
   style.strikethrough = font_.strikethrough;
   return style;
+}
+
+// LOCAL PATCH (LiteVector).
+std::vector<GlyphOutline> TextLayout::outlines() const {
+  return glyphOutlines(text_, font_, options_, style(), lines_);
 }
 
 TextBitmap TextLayout::rasterize(Color color, float scale,

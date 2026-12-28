@@ -8,6 +8,8 @@ ctest --preset gcc-debug -L tools     # one group, by tag
 
 The tests are Catch2 cases, one `.inc` file per domain in `tests/cases/`, all included by `tests/litevectortests.cpp` (which also holds the shared helpers: `testRect`, `ToolRig`, `dragWith`, `clickWith`, `sameShapes`). They cover `core/`, `io/`, `workers/` and `state/`; nothing in them includes liteui, so no window is needed. The UI is covered by compiling against liteui and by [manual-tests.md](manual-tests.md).
 
+A second executable, `litevector_glyph_test` (`tests/platform/`, tag `glyphs`), links liteui and checks real font outlines. It opens no window but needs an installed sans font.
+
 | File | Tags | What it checks |
 |---|---|---|
 | `geometry.inc` | `geometry` `bounds` `affine` `bezier` | point and box arithmetic; transform composition and the rotation direction; Bézier evaluation, flattening within tolerance, exact curve bounds |
@@ -34,4 +36,5 @@ The tests are Catch2 cases, one `.inc` file per domain in `tests/cases/`, all in
 | `svg.inc` | `svg` | the document structure, strokes, fills, opacity, curves, order, export |
 | `app_state.inc`, `edit_commands.inc`, `state.inc`, `overlays.inc`, `file_jobs.inc` | `app` `edit` `state` `file_jobs` | tools and undo with the selection, the Edit and Object commands, dirty tracking, overlays, background file jobs |
 | `viewport.inc`, `view_geometry.inc`, `page.inc`, `hsv.inc`, `text_numbers.inc`, `workers.inc` | | the view, color maths, page presets, number text, the worker pool (inherited from LitePaint, unchanged) |
+| `text_outlines.inc` | `text` | font outline steps to paths: closing anchors, handles, smooth points, empty contours |
 | `layering.inc` | `layering` | include direction between layers, no liteui in `core/` `io/` `state/`, no file over 300 lines |

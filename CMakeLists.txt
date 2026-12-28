@@ -326,6 +326,18 @@ if(LITEVECTOR_TESTS)
         litevector_core litevector_warnings)
     litevector_enable_clang_tidy(litevector_boolean_stress)
 
+    # The glyph outlines need liteui and the platform's fonts, not a window.
+    add_executable(litevector_glyph_test
+        tests/platform/glyph_outline_test.cpp
+        src/liteui_impl.cpp)
+    target_link_libraries(litevector_glyph_test PRIVATE
+        litevector_core litevector_settings litevector_warnings Catch2::Catch2WithMain)
+    litevector_enable_clang_tidy(litevector_glyph_test)
+    catch_discover_tests(litevector_glyph_test
+        TEST_PREFIX "litevector_"
+        ADD_TAGS_AS_LABELS
+        PROPERTIES TIMEOUT 120)
+
     set(_catch_env "")
     litevector_enable_sanitizers(litevector_test _catch_env)
 

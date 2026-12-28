@@ -16,6 +16,7 @@ src/
 │   │                 dialogs); members of RootView. The canvas is six files: canvas_panel (view setup, drop), canvas_pointer (pointer handling),
 │   │                 canvas_paint (backdrop, page, scrollbars), shape_paint (one shape),
 │   │                 canvas_overlay (selection, anchors, handles, marquee), page_geometry
+│   ├── text/         the GlyphOutliner that asks liteui for font outlines
 │   ├── widgets/      reusable widgets, as plain functions returning a View (fill/stroke widget,
 │   │                 slider, swatch, toggle button, tool icons, menus)
 │   ├── file_commands.hpp, save_flow.hpp   the file commands (menus, shortcuts and dialog share them)
@@ -25,6 +26,7 @@ src/
 │                     PendingAction), which overlays are open (Overlays), status bar text, style
 │                     editing, the Edit/Object commands, file jobs; never includes liteui.hpp
 ├── core/             pure logic, never includes liteui.hpp
+│   ├── text/         the GlyphOutliner interface and the builder that turns font outlines into Paths
 │   ├── color/        Rgba8 (core's own color), Hsv and hex text, ColorPicker, RecentColors
 │   ├── geometry/     Point, Bounds, Affine, cubic Béziers, the shape builders (rect, ellipse, polygon, star)
 │   ├── document/     Path/Anchor, Shape and ShapeStyle, the node tree (node, Document, validate),
@@ -168,7 +170,7 @@ Free functions defined in a header must be `inline`.
 
 ## Tests
 
-Tests cover `core/`, `io/`, `workers/` and `state/`, because none of them include liteui. Any `.cpp` under those directories is compiled into both the app and the test executable, so it must not include `liteui.hpp`. The `src/ui/` headers have no unit tests: they are checked by compiling against `liteui.hpp` and by hand with `docs/manual-tests.md`, which is why logic that can be decided without a window (hit testing, handle maths, the tools, the style editing, the status text, the dirty tracking) lives in `core/` or `state/` and not in a panel.
+Tests cover `core/`, `io/`, `workers/` and `state/`, because none of them include liteui. Any `.cpp` under those directories is compiled into both the app and the test executable, so it must not include `liteui.hpp`. The `src/ui/` headers have no unit tests: they are checked by compiling against `liteui.hpp` and by hand with `docs/manual-tests.md`. One thing outside `core/` has tests of its own: `tests/platform/glyph_outline_test.cpp` is a second executable that links liteui and checks the glyph outlines against the platform's fonts, without a window. Since the panels have no unit tests, logic that can be decided without a window (hit testing, handle maths, the tools, the style editing, the status text, the dirty tracking) lives in `core/` or `state/` and not in a panel.
 
 ## Checks
 
