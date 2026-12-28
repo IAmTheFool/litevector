@@ -55,6 +55,7 @@ public:
         case ToolId::AnchorPoint: return "click a segment: add   click an anchor: delete   drag it: curve   Alt+click: smooth / corner";
         case ToolId::Eyedropper: return "click a shape: take its look   Shift: front color only";
         case ToolId::Scissors: return "click a path or an anchor to cut it there";
+        case ToolId::ShapeBuilder: return "select shapes first   drag across areas: merge   Alt+drag: remove   click: take one out";
         case ToolId::Hand: return "drag to move the view";
         case ToolId::Count: break;
         }

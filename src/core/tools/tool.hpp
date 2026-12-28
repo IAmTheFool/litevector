@@ -36,6 +36,7 @@ enum class ToolId
     Eyedropper,
     AnchorPoint,
     Scissors,
+    ShapeBuilder,
     Hand,
     Count, // not a tool: how many there are
 };

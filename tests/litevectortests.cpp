@@ -268,6 +268,7 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/live_shapes.inc"
 #include "cases/boolean_commands.inc"
 #include "cases/outline_stroke.inc"
+#include "cases/shape_builder.inc"
 #include "cases/transform_fields.inc"
 #include "cases/guides.inc"
 #include "cases/snapping.inc"

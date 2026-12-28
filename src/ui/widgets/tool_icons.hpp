@@ -259,6 +259,20 @@ inline void scissorsIcon(CanvasContext& c, float w, float h)
     }
 }
 
+// Two overlapping circles and the drag across them.
+inline void shapeBuilderIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.5f);
+    for (float x : {0.38f, 0.62f})
+    {
+        c.beginPath();
+        c.arc(w * x, h * 0.46f, w * 0.24f, 0, 6.2831853f);
+        c.stroke();
+    }
+    begin(c, kAccent, 2.0f);
+    line(c, w * 0.22f, h * 0.82f, w * 0.78f, h * 0.30f);
+}
+
 inline void handIcon(CanvasContext& c, float w, float h)
 {
     begin(c, kInk, 1.6f);

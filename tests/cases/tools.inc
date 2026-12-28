@@ -2,7 +2,7 @@
 
 TEST_CASE("The tool table has one row per tool, in enum order, with distinct letters", "[tools]")
 {
-    REQUIRE(kToolCount == 18);
+    REQUIRE(kToolCount == 19);
     REQUIRE(kAllTools.size() == kToolCount);
     for (std::size_t i = 0; i < kToolCount; ++i)
     {

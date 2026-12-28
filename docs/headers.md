@@ -387,6 +387,11 @@ Operations on the selection. Each one is a single undo step (or does nothing and
 
 Declares: `selectedShapes()`, `selectionBounds()`, `selectAll()`, `expandToShapes()`, `deleteShapes()`, `deleteAnchors()`, `transform()`, `flip()`, `rotate90()`, `arrange()`, `group()`, `makeClip()`, `canReleaseClip()`, `ungroup()`, `closePaths()`
 
+### `core/ops/shape_builder_ops.hpp` (261 lines)
+What the Shape Builder tool works with: the separate areas that the selected shapes cut each other into, and what happens to the shapes when some of those areas are merged or removed.
+
+Declares: `struct Region`, `sampled()`, `areaOf()`, `solid()`, `apply()`, `boxOf()`, `addRegions()`, `sources()`, `regionsOf()`, `regionAt()`, `applyRegions()`
+
 ### `core/ops/transform_ops.hpp` (136 lines)
 What the Transform panel does with the numbers typed in it: X, Y, width, height and angle of the selection, measured at one of nine reference points of its bounds. Each function turns a typed value into the Affine that makes it true; the caller applies that to the selection as one step (selops::transform).
 
@@ -461,6 +466,11 @@ Selects and transforms whole shapes (the black arrow).  click a shape        sel
 
 Declares: `class SelectTool`
 
+### `core/tools/shape_builder_tool.hpp` (132 lines)
+Drag across areas of the selected shapes to merge them into one; with Alt they are removed. A click takes one area out as a shape of its own. The area under the pointer is shaded.
+
+Declares: `class ShapeBuilderTool`
+
 ### `core/tools/shape_tool.hpp` (111 lines)
 Base of the rectangle, ellipse, line, polygon and star tools. While the pointer is down it keeps a live preview (a Shape the canvas draws on top of the picture); the document is not touched until release, when the shape becomes ONE undo step and is selected.  Shift  constrain (45-degree lines, squares, circles, upright polygons) Alt    draw from the center  The modifiers are read from every event, so the shape follows them while dragging, and the release event's modifiers decide the final shape. The style and the tool options are read at press time.
 
@@ -471,7 +481,7 @@ How near (screen units) counts as "on" something to snap to.
 
 Declares: `class SnapSession`
 
-### `core/tools/tool.hpp` (201 lines)
+### `core/tools/tool.hpp` (202 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
@@ -481,7 +491,7 @@ The settings of the shape tools, kept in ToolState and handed to a tool in the T
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (112 lines)
+### `core/tools/tool_registry.hpp` (114 lines)
 Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a letter.
 
 Declares: `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolKey()`
@@ -831,7 +841,7 @@ Third toolbar: the options of the active tool, a slider and its value for each (
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (94 lines)
+### `ui/panels/tool_strip.hpp` (95 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
@@ -898,10 +908,10 @@ A small text button that shows whether it is "on". `selected` is polled every fr
 
 Declares: `makeToggleButton()`
 
-### `ui/widgets/tool_icons.hpp` (272 lines)
+### `ui/widgets/tool_icons.hpp` (286 lines)
 The icon of each tool, drawn with the canvas path API in a w x h box (no image files). The table that pairs them with the tools is in ui/panels/tool_strip.hpp.
 
-Declares: `line()`, `begin()`, `arrow()`, `selectIcon()`, `directIcon()`, `penIcon()`, `pencilIcon()`, `rectIcon()`, `ellipseIcon()`, `lineIcon()`, `polygonIcon()`, `starIcon()`, `rotateIcon()`, `scaleIcon()`, `reflectIcon()`, `shearIcon()`, `gradientIcon()`, `eyedropperIcon()`, `anchorPointIcon()`, `scissorsIcon()`, `handIcon()`
+Declares: `line()`, `begin()`, `arrow()`, `selectIcon()`, `directIcon()`, `penIcon()`, `pencilIcon()`, `rectIcon()`, `ellipseIcon()`, `lineIcon()`, `polygonIcon()`, `starIcon()`, `rotateIcon()`, `scaleIcon()`, `reflectIcon()`, `shearIcon()`, `gradientIcon()`, `eyedropperIcon()`, `anchorPointIcon()`, `scissorsIcon()`, `shapeBuilderIcon()`, `handIcon()`
 
 ### `ui/widgets/topbar.hpp` (142 lines)
 The window's top bar. The window has no native title bar (App passes hideTitlebar = true), so LiteVector draws its own:  [ File Edit View   title ........ drag area ........ ][-][□][x]  makeTopBar(title, leading, onDragPress) leading      a View placed before the title: the menu headers onDragPress  runs when the empty drag area is pressed, e.g. to close an open menu  Add it as the FIRST child of the column root. Dragging the empty part moves the window; a quick second press toggles maximize. The top and right 6px of the bar are left free: they are the window's resize handles.
