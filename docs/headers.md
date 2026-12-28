@@ -288,10 +288,10 @@ The inputs of a boolean operation as edges between shared vertices. Once built, 
 
 Declares: `struct Edge`, `struct Graph`, `class VertexPool`
 
-### `core/geometry/boolean/intersect.hpp` (217 lines)
+### `core/geometry/boolean/intersect.hpp` (246 lines)
 Where two segments (cubics or straight lines) meet: the points where they cross or touch, and the stretch they share if they run along each other. A single segment that crosses itself is not looked for here: cut it into monotone pieces first and intersect those.
 
-Declares: `struct Hit`, `struct Overlap`, `struct Intersections`, `runsAlong()`, `findOverlap()`, `hull()`, `struct Part`, `halves()`, `struct Search`, `merged()`, `snapEnd()`, `intersect()`
+Declares: `struct Hit`, `struct Overlap`, `struct Intersections`, `runsAlong()`, `findOverlap()`, `hull()`, `struct Part`, `halves()`, `struct Search`, `atEnd()`, `addEndContacts()`, `merged()`, `snapEnd()`, `intersect()`
 
 ### `core/geometry/boolean/operand.hpp` (42 lines)
 What a boolean operation works on: two operands, each a set of paths read with its own fill rule.

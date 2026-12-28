@@ -133,8 +133,31 @@ struct Search
     }
 };
 
-// Several leaves find the same contact, above all where the curves only touch.
-// Two finds are one when the curves stay together between them.
+// Whether a find is at an end of either segment.
+inline bool atEnd(const Cubic& a, const Cubic& b, const Pair& p)
+{
+    const Point on = a.at(p.t), other = b.at(p.s);
+    return distance(on, a.p0) <= kSamePoint || distance(on, a.p3) <= kSamePoint ||
+           distance(other, b.p0) <= kSamePoint || distance(other, b.p3) <= kSamePoint;
+}
+
+// The ends of each segment that lie on the other.
+inline void addEndContacts(const Cubic& a, const Cubic& b, std::vector<Pair>& found)
+{
+    for (const double end : {0.0, 1.0})
+    {
+        if (const Pair p = closestOnCurve(b, a.at(end)); p.gap <= kSamePoint)
+            found.push_back({end, p.t, p.gap});
+        if (const Pair p = closestOnCurve(a, b.at(end)); p.gap <= kSamePoint)
+            found.push_back({p.t, end, p.gap});
+    }
+}
+
+// Several finds are of the same contact, above all where the curves only touch.
+// Two are one when the curves stay together between them. A contact at an end is
+// kept in preference to one along the way: where a curve leaves an end almost
+// along the other, every point there is within tolerance, and only the end is
+// the true one.
 inline std::vector<Pair> merged(const Cubic& a, const Cubic& b, std::vector<Pair> found)
 {
     std::sort(found.begin(), found.end(), [](const Pair& x, const Pair& y) { return x.t < y.t; });
@@ -145,8 +168,12 @@ inline std::vector<Pair> merged(const Cubic& a, const Cubic& b, std::vector<Pair
         const bool same = !out.empty() && closestOnCurve(b, a.at((last + p.t) / 2)).gap <= kSamePoint;
         last = p.t;
         if (!same)
+        {
             out.push_back(p);
-        else if (p.gap < out.back().gap)
+            continue;
+        }
+        const bool mine = atEnd(a, b, p), kept = atEnd(a, b, out.back());
+        if ((mine && !kept) || (mine == kept && p.gap < out.back().gap))
             out.back() = p;
     }
     return out;
@@ -191,6 +218,8 @@ inline std::optional<Intersections> intersect(const Cubic& first, const Cubic& s
     }
     if (search.budget < 0)
         return std::nullopt;
+    if (!out.overlap)
+        detail::addEndContacts(a, b, search.found);
 
     const bool evenA = first.isStraight(), evenB = second.isStraight();
     auto onFirst = [&](double t) { return evenA ? unevenT(t) : t; };

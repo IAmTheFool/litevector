@@ -317,6 +317,15 @@ if(LITEVECTOR_TESTS)
     litevector_enable_clang_tidy(litevector_test)
     source_group("cases" FILES ${LITEVECTOR_CASES})
 
+    # The boolean engine's stress test: long, so only built when asked for.
+    add_executable(litevector_boolean_stress EXCLUDE_FROM_ALL
+        tests/stress/boolean_stress.cpp)
+    target_include_directories(litevector_boolean_stress PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(litevector_boolean_stress PRIVATE
+        litevector_core litevector_warnings)
+    litevector_enable_clang_tidy(litevector_boolean_stress)
+
     set(_catch_env "")
     litevector_enable_sanitizers(litevector_test _catch_env)
 
