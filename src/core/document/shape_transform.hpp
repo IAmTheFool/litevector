@@ -29,11 +29,18 @@ inline void unplaceGradients(ShapeStyle& s)
                 g->start = g->end = Point{};
 }
 
+// The shape has a TextObject and its paths are still the ones made from it.
+inline bool isText(const Shape& s) { return s.text && !s.subpaths.empty() && s.text->outlines == outlineHash(s.subpaths); }
+
+// The shape's TextObject if isText(), else nothing.
+inline const TextObject* textOf(const Shape& s) { return isText(s) && s.text.has_value() ? &s.text.value() : nullptr; }
+
 // Applies the transform to every path of the shape and keeps its LiveShape (if any)
 // in step. Every edit that moves, scales, rotates or flips whole shapes goes here
 // rather than transforming `subpaths` by itself.
 inline void transformShape(Shape& s, const Affine& m)
 {
+    const bool wasText = isText(s);
     s.subpaths = transformed(s.subpaths, m);
     for (auto* paint : {&s.style.fill, &s.style.stroke})
         if (*paint)
@@ -41,6 +48,11 @@ inline void transformShape(Shape& s, const Affine& m)
                 transformGradient(*g, m);
     if (s.live)
         s.live->placement = m.after(s.live->placement);
+    if (wasText && s.text.has_value())
+    {
+        s.text->placement = m.after(s.text->placement);
+        s.text->outlines = outlineHash(s.subpaths);
+    }
 }
 
 namespace shape_detail

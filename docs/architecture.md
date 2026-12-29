@@ -36,7 +36,7 @@ src/
 │   ├── ops/          operations on the selection: anchors, join and cut, arrange/group/flip/rotate, clipboard, align
 │   ├── style/        defaults, palette, slider maths, ColorTarget
 │   ├── tools/        the Tool interface, Select, Direct Select, Pen, Rect, Ellipse, Line, Polygon,
-│   │                 Star, Rotate/Scale/Reflect/Shear, Anchor Point, Scissors, Pencil, Shape Builder, Hand, the tool registry (one table row per tool), ToolSet
+│   │                 Star, Rotate/Scale/Reflect/Shear, Anchor Point, Scissors, Pencil, Shape Builder, Text, Hand, the tool registry (one table row per tool), ToolSet
 │   ├── viewport/     Viewport (zoom, scroll, pan) and the scrollbar geometry it uses
 │   └── notice/       short-lived messages
 ├── io/               .litevector format, SVG export, file names, number text (core only)

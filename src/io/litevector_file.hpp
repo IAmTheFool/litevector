@@ -13,6 +13,7 @@
 #include <vector>
 #include "core/document/document_check.hpp"
 #include "core/document/drawing.hpp"
+#include "io/litevector_text.hpp"
 #include "io/text_numbers.hpp"
 
 // The .litevector file: the artboards and the tree of layers, groups and shapes as
@@ -201,6 +202,8 @@ inline void putNode(std::ostream& out, const Document& doc, const Node& n)
         textnum::putInt(out, static_cast<int>(blend));
         out.put(' ');
     }
+    if (const TextObject* text = shape ? textOf(*shape) : nullptr)
+        detail::putText(out, *text);
     out.put(isLayer(n.content) ? 'L' : (group ? (faded ? 'H' : 'G') : (shape && shape->clipping ? 'M' : 'S')));
     out.put(' ');
     textnum::putInt(out, n.info.visible ? 1 : 0);

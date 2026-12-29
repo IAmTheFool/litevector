@@ -7,6 +7,8 @@
 #include "state/style_editing.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/root_view.hpp"
+#include "ui/text/liteui_glyph_outliner.hpp"
+#include "ui/text_input.hpp"
 #include "ui/window_bindings.hpp"
 #include "workers/worker_pool.hpp"
 
@@ -28,11 +30,14 @@ public:
         ui_.setPollHandler(
             [this]
             {
+                textcmd::sync(state_); // a text being typed follows undo and the panels
                 styleedit::syncFromSelection(state_, state_); // the style follows what is selected
                 optionedit::syncFromSelection(state_, state_); // and so do the tool options
                 damage_.poll();
             });
+        state_.fonts = &fonts_;
         ui_.setRoot(rootView_.view());
+        installTextInput(ui_, state_, rootView_.menuState());
         state_.releaseFocus = [this] { ui_.clearFocus(); };
         installWindowBindings(ui_, state_, rootView_.menus(), rootView_.menuState());
 
@@ -64,6 +69,7 @@ private:
     // and the worker pool LAST, so it is joined FIRST. liteui requires every
     // thread that can call wake() to be gone before the window is destroyed, and
     // a running job (a save) is allowed to finish before the app exits.
+    LiteUiGlyphOutliner fonts_; // before state_, which points at it
     AppState state_;
     DamagePoller damage_; // before rootView_ and ui_: both use it, and it is destroyed after them
     RootView rootView_;

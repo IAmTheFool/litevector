@@ -3233,6 +3233,12 @@ public:
   // LOCAL PATCH (LiteVector): takes keyboard focus off whatever has it (a text
   // field after Enter or Esc), so keys reach the shortcuts again.
   void clearFocus();
+  // LOCAL PATCH (LiteVector): typing into something that is not a text field (the
+  // text on the canvas). While no text field has focus, `key` sees every key
+  // before the shortcuts and `text` gets the typed characters; each returns
+  // whether it took the event.
+  void setKeyGrab(std::function<bool(const KeyEvent &)> key,
+                  std::function<bool(uint32_t)> text);
   void requestRepaint();
   static LiteUI *current();
 
@@ -18344,6 +18350,17 @@ public:
     requestRepaint();
   }
   void clearFocus() { setFocus(nullptr); }
+  // LOCAL PATCH (LiteVector): see LiteUI::setKeyGrab.
+  void setKeyGrab(std::function<bool(const KeyEvent &)> key,
+                  std::function<bool(uint32_t)> text) {
+    grabKey_ = std::move(key);
+    grabText_ = std::move(text);
+  }
+  std::function<bool(const KeyEvent &)> grabKey_;
+  std::function<bool(uint32_t)> grabText_;
+  bool textFieldFocused() const {
+    return focusedView_ && focusedView_->onTextInput;
+  }
 
   void addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
     shortcuts_.push_back({mods, key, std::move(fn)});
@@ -18494,6 +18511,11 @@ private:
   // afterward, same idiom as dispatchClick/dispatchScroll, since a
   // handler may have mutated app state a Dynamic<> field reads from.
   bool dispatchKeyDown(KeyEvent e) {
+    // LOCAL PATCH (LiteVector): see LiteUI::setKeyGrab.
+    if (grabKey_ && !textFieldFocused() && grabKey_(e)) {
+      pollAndRelayout();
+      return true;
+    }
     // LOCAL PATCH (LiteVector): a focused text field gets the keys it edits
     // with BEFORE the app-wide shortcuts. Otherwise a shortcut on Backspace,
     // Delete, Enter or an arrow key takes it from the field. Ctrl+V pastes.
@@ -18542,6 +18564,11 @@ private:
   }
 
   bool dispatchTextInput(uint32_t codepoint) {
+    // LOCAL PATCH (LiteVector): see LiteUI::setKeyGrab.
+    if (grabText_ && !textFieldFocused() && grabText_(codepoint)) {
+      pollAndRelayout();
+      return true;
+    }
     if (focusedView_ && focusedView_->onTextInput) {
       focusedView_->onTextInput(codepoint);
       pollAndRelayout();
@@ -24571,6 +24598,10 @@ void LiteUI::addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
   p_->addShortcut(mods, key, std::move(fn));
 }
 void LiteUI::clearFocus() { p_->clearFocus(); }
+void LiteUI::setKeyGrab(std::function<bool(const KeyEvent &)> key,
+                        std::function<bool(uint32_t)> text) {
+  p_->setKeyGrab(std::move(key), std::move(text));
+}
 void LiteUI::requestRepaint() { p_->requestRepaint(); }
 LiteUI *LiteUI::current() { return liteui_currentFacade_; }
 void LiteUI::wake() { p_->wake(); }

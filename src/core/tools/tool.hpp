@@ -13,6 +13,7 @@
 #include "core/geometry/bounds.hpp"
 #include "core/geometry/point.hpp"
 #include "core/geometry/snap.hpp"
+#include "core/text/glyph_outliner.hpp"
 #include "core/tools/tool_options.hpp"
 
 // The tools the toolbox offers. Add a new tool before `Count`; the table in
@@ -37,6 +38,7 @@ enum class ToolId
     AnchorPoint,
     Scissors,
     ShapeBuilder,
+    Text,
     Hand,
     Count, // not a tool: how many there are
 };
@@ -110,6 +112,8 @@ struct ToolContext
     // The Eyedropper gives the look it picked here; state/ applies it. With
     // `frontOnly` only the paint of the front square is wanted.
     std::function<void(const ShapeStyle&, bool frontOnly)> adoptStyle = {};
+    const GlyphOutliner* fonts = nullptr; // for the Text tool; null: no text
+    FontSpec font = {};                   // the font new text gets
 
     // What counts as being on a shape right now (see HitMode).
     HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }
@@ -148,6 +152,8 @@ struct ToolOverlay
     std::vector<std::pair<Point, Point>> handles; // (anchor, handle tip): a line and a knob
     std::optional<Point> origin; // the point a Rotate/Scale/Reflect/Shear tool works around
     std::vector<SnapMark> snapMarks; // temporary alignment lines: what the pointer snapped to
+    std::optional<std::pair<Point, Point>> textCaret;     // the Text tool's caret
+    std::vector<std::array<Point, 4>> textSelection;      // and its selected parts, as quads
 };
 
 // A path under construction is drawn as an outline: no fill until it is a shape.

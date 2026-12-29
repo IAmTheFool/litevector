@@ -116,6 +116,32 @@ inline void toolOverlay(CanvasContext& ctx, const ToolOverlay& o, bool outlineMo
         handleLine(ctx, from, to, px);
     for (const Point& p : o.anchors)
         square(ctx, p, 6.0f, px, kWhite);
+    if (!o.textSelection.empty())
+    {
+        ctx.setFillColor(Color{40, 140, 255, 80});
+        for (const auto& quad : o.textSelection)
+        {
+            ctx.beginPath();
+            ctx.moveTo(toF(quad[0].x), toF(quad[0].y));
+            for (std::size_t i = 1; i < quad.size(); ++i)
+                ctx.lineTo(toF(quad[i].x), toF(quad[i].y));
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+    if (o.textCaret) // a dark line in a light one, to show on any colour
+    {
+        ctx.setLineCap(LineCap::Butt);
+        for (const auto& [color, width] : {std::pair{kWhite, 3.0f}, std::pair{Color{0, 0, 0, 255}, 1.0f}})
+        {
+            ctx.setStrokeColor(color);
+            ctx.setLineWidth(width * px);
+            ctx.beginPath();
+            ctx.moveTo(toF(o.textCaret->first.x), toF(o.textCaret->first.y));
+            ctx.lineTo(toF(o.textCaret->second.x), toF(o.textCaret->second.y));
+            ctx.stroke();
+        }
+    }
     if (o.marquee)
     {
         const Bounds& m = *o.marquee;
@@ -198,7 +224,8 @@ inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Draw
     ctx.save();
     ctx.translate(pg.ox, pg.oy);
     ctx.scale(pg.k, pg.k);
-    overlay_paint::selectionOutlines(ctx, d, sel, px);
+    if (!toolOv.textCaret) // while typing, outlines over the letters only get in the way
+        overlay_paint::selectionOutlines(ctx, d, sel, px);
     if (tool == ToolId::Select)
         overlay_paint::selectionBox(ctx, d, sel, px);
     else if (toolShowsAnchors(tool))

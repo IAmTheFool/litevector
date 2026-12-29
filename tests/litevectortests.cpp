@@ -101,6 +101,7 @@
 #include "core/viewport/ruler.hpp"
 #include "core/tools/transform_tools.hpp"
 #include "core/text/outline_builder.hpp"
+#include "state/text_commands.hpp"
 #include "state/transform_commands.hpp"
 #include "state/option_editing.hpp"
 #include "state/isolation_commands.hpp"
@@ -284,3 +285,4 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/workers.inc"
 #include "cases/file_jobs.inc"
 #include "cases/text_outlines.inc"
+#include "cases/text_tool.inc"

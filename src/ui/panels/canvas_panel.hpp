@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <tuple>
 #include "liteui.hpp"
+#include "state/text_commands.hpp"
 #include "core/tools/tool.hpp"
 #include "state/app_state.hpp"
 #include "state/file_jobs.hpp"
@@ -107,8 +108,11 @@ public:
         // A double-click on a group with the Selection tool works inside it.
         canvas_.onDoubleClick = [this](PointerEvent& e)
         {
-            if (state_.activeTool == ToolId::Select && e.button == MouseButton::Left && e.y >= rulerInset(state_) + kCrumbBar)
-                isocmd::enterAt(state_, state_.viewport.toDoc(e.x, e.y));
+            if (state_.activeTool != ToolId::Select || e.button != MouseButton::Left || e.y < rulerInset(state_) + kCrumbBar)
+                return;
+            const Point p = state_.viewport.toDoc(e.x, e.y);
+            if (!textcmd::editAt(state_, p))
+                isocmd::enterAt(state_, p);
         };
         canvas_.onPointerMove = [this](PointerEvent& e)
         {

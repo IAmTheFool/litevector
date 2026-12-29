@@ -16,6 +16,8 @@ struct ToolState
     std::size_t gradientStop = 0;                  // the stop the color picker changes
     ToolOptions options;                           // sides, points, corner radius: see core/tools/option_defs.hpp
     ToolSet tools;
+    const GlyphOutliner* fonts = nullptr; // set by App; null: no text
+    FontSpec font;                        // the font new text gets
     RecentColors recentColors; // colors applied, newest first
     Clipboard clipboard;
 

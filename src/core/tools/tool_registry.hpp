@@ -13,6 +13,7 @@
 #include "core/tools/scissors_tool.hpp"
 #include "core/tools/select_tool.hpp"
 #include "core/tools/shape_builder_tool.hpp"
+#include "core/tools/text_tool.hpp"
 #include "core/tools/tool.hpp"
 #include "core/tools/transform_tools.hpp"
 
@@ -56,6 +57,7 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::AnchorPoint, "Anchor Point", 'D', makeTool<AnchorPointTool>},
     {ToolId::Scissors, "Scissors", 'C', makeTool<ScissorsTool>},
     {ToolId::ShapeBuilder, "Shape Builder", 'B', makeTool<ShapeBuilderTool>},
+    {ToolId::Text, "Text", 'T', makeTool<TextTool>},
     {ToolId::Hand, "Hand", 'H', makeTool<HandTool>},
 }};
 

@@ -20,3 +20,7 @@ Anything that behaves oddly or is missing on purpose.
 | The color picker edits opaque colors only; the alpha channel is not editable (use Opacity). | The picker has no alpha slider. | Alpha slider. |
 | In the Layers panel you cannot drag a row to reorder it or move an object to another layer; the Up and Down buttons only move within the same parent. | Step 2.1 did buttons only. | Drag and drop of rows. |
 | In the headless software-GL test environment, an axis-aligned rectangle whose path does not start at its top left and run clockwise shows its outline but no fill (so a rectangle turned by exactly 90 degrees seems to vanish). Not seen on a real GPU yet: open `docs/fill-test.litevector`; if the three bottom/right rectangles are empty on your machine too, it is a liteui fill bug. | liteui fills paths on the GPU with a stencil technique. | Check on real hardware, then fix in liteui. |
+| Emoji that exist only as color pictures are invisible in text. | Text is drawn from outlines, and they have none. | Draw color glyphs as images. |
+| On Linux, input methods that compose (and dead keys) do not work on canvas text; plain keyboard layouts do. | liteui has no text-input protocol support. | Add `text-input-v3` to liteui. |
+| The Selection tool picks a text only on the letters' ink, not between them. | A text is picked like any compound path. | Pick by the layout box. |
+| Scaling a text does not change the size shown in the bar. | The scale is kept in the placement. | Show the effective size. |

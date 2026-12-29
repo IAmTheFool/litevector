@@ -1,4 +1,5 @@
 #pragma once
+#include "io/litevector_text.hpp"
 #include "io/litevector_file.hpp"
 #include "io/litevector_read_sections.hpp"
 #include "io/litevector_read_shape.hpp"
@@ -65,7 +66,16 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
         if (!t.readInt(blend) || blend < 1 || blend >= kBlendModeCount || !t.next(word) || word.size() != 1)
             return false;
         kind = word[0];
-        if (kind != 'S' && kind != 'M' && kind != 'G' && kind != 'H')
+        if (kind != 'S' && kind != 'M' && kind != 'G' && kind != 'H' && kind != 'T')
+            return false;
+    }
+    std::optional<TextObject> text;
+    if (kind == 'T') // what the shape that follows was typed as
+    {
+        if (!readText(t, text.emplace()) || !t.next(word) || word.size() != 1)
+            return false;
+        kind = word[0];
+        if (kind != 'S' && kind != 'M')
             return false;
     }
     if (!readFlag(t, out.info.visible) || !readFlag(t, out.info.locked) || !readName(t, out.info.name))
@@ -77,6 +87,11 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
             return false;
         s.clipping = kind == 'M';
         s.style.blend = static_cast<BlendMode>(blend);
+        if (text)
+        {
+            text->outlines = outlineHash(s.subpaths);
+            s.text = std::move(text);
+        }
         out.content = std::move(s);
     }
     else if (kind == 'L')

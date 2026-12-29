@@ -14,7 +14,7 @@ Declares: `main()`
 
 ## `src/app/`
 
-### `app/app.hpp` (72 lines)
+### `app/app.hpp` (78 lines)
 The application: owns the AppState, the worker pool, the root view and the window, and connects them (the once-per-frame poll that keeps the style in step with the selection and repaints stale canvases, finished background jobs, the close guard, shortcuts). main() makes one and calls run(). `openPath`, when given, is opened at start like File > Open.
 
 Declares: `class App`
@@ -113,7 +113,7 @@ The edits the Layers panel needs beyond structure_ops.hpp, in the same form: the
 
 Declares: `nextLayerName()`, `insertLayer()`, `removeLayer()`, `moveLayer()`, `rename()`, `setFlags()`, `setGuides()`, `setSwatches()`, `resize()`, `modifyAndRemove()`
 
-### `core/document/layer_rows.hpp` (64 lines)
+### `core/document/layer_rows.hpp` (74 lines)
 The document as the lines of the Layers panel: the top of the stack first, a layer or group followed by what is in it when it is open. Layers start open and groups closed; `toggled` holds the ids the user has flipped.
 
 Declares: `struct LayerRow`, `layerRows()`, `layerRowLabel()`, `visibleRows()`
@@ -171,7 +171,7 @@ One anchor of one path of one shape.
 
 Declares: `struct AnchorRef`, `class Selection`
 
-### `core/document/shape.hpp` (106 lines)
+### `core/document/shape.hpp` (110 lines)
 How the ends and the corners of a stroke look. The numbers are part of the .litevector format (version 1): never renumber.
 
 Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `enum class BlendMode`, `struct BlendModeInfo`, `blendInfo()`, `struct ShapeStyle`, `dashGapOf()`, `struct Shape`
@@ -181,10 +181,10 @@ The shapes of a drawing in drawing order, bottom first, as a read-only list that
 
 Declares: `class ShapeList`
 
-### `core/document/shape_transform.hpp` (74 lines)
+### `core/document/shape_transform.hpp` (83 lines)
 Moving a whole shape, and asking whether it still is what it was made from.
 
-Declares: `fitGradients()`, `unplaceGradients()`, `transformShape()`, `near()`, `isLive()`, `liveOf()`
+Declares: `fitGradients()`, `unplaceGradients()`, `isText()`, `transformShape()`, `near()`, `isLive()`, `liveOf()`
 
 ### `core/document/snap_targets.hpp` (49 lines)
 What there is to snap to in a document: the guides, the artboards' edges and centers, and the shown shapes (their box edges and centers, their anchors), except the ones in `exclude` (what is being moved).
@@ -206,9 +206,14 @@ The colors and gradients saved with a document. A swatch is a paint with no plac
 
 Declares: `asSwatch()`, `swatchIndex()`, `swatchesSane()`
 
+### `core/document/text_object.hpp` (42 lines)
+What a text shape was typed as. The shape's paths are the real geometry (they are painted, hit, exported and saved like any other), so a document looks the same where the font is missing. `outlines` is a fingerprint of those paths: once a point is edited it no longer matches, and the shape is just paths. Undo brings both back together.
+
+Declares: `struct TextObject`, `outlineHash()`
+
 ## `src/core/geometry/`
 
-### `core/geometry/affine.hpp` (52 lines)
+### `core/geometry/affine.hpp` (62 lines)
 A 2D affine transform, in the layout SVG and canvas use: x' = a*x + c*y + e        y' = b*x + d*y + f Applied to a point it moves it; applied to a vector (a handle offset) only the linear part a, b, c, d counts, so a translation leaves handles alone.
 
 Declares: `struct Affine`
@@ -406,15 +411,29 @@ Declares: `enum class ColorTarget`, `clampStrokeWidth()`, `clampOpacity()`, `cla
 
 ## `src/core/text/`
 
-### `core/text/glyph_outliner.hpp` (47 lines)
+### `core/text/font_spec.hpp` (15 lines)
+
+Declares: `struct FontSpec`
+
+### `core/text/glyph_outliner.hpp` (79 lines)
 Text as paths, asked for through an interface: core/ never includes liteui.hpp, so the code that knows about fonts is handed in from ui/ (ui/text/liteui_glyph_outliner.hpp).
 
-Declares: `struct FontSpec`, `struct PlacedGlyph`, `struct TextOutlines`, `class GlyphOutliner`
+Declares: `struct PlacedGlyph`, `struct TextOutlines`, `struct CaretBox`, `enum class CaretMove`, `class TextGeometry`, `class GlyphOutliner`
 
 ### `core/text/outline_builder.hpp` (89 lines)
 Turns the move / line / cubic / close steps of a font outline into Paths.
 
 Declares: `class OutlineBuilder`
+
+### `core/text/text_edit.hpp` (75 lines)
+What the Text tool needs besides its session.
+
+Declares: `enum class TextKey`, `cleanText()`, `textStyleFor()`, `textToDocument()`, `textAt()`
+
+### `core/text/text_shape.hpp` (26 lines)
+Making a shape's paths from its text.
+
+Declares: `setText()`
 
 ## `src/core/tools/`
 
@@ -493,7 +512,12 @@ How near (screen units) counts as "on" something to snap to.
 
 Declares: `class SnapSession`
 
-### `core/tools/tool.hpp` (202 lines)
+### `core/tools/text_tool.hpp` (293 lines)
+The Text tool: a click starts point text (or goes into the text under it), typing changes it, a drag selects. Every change is applied to the document at once, and the changes of one session are merged into one undo step: the tool takes its own last step back and makes the new one. When something else has changed the document in between (a color, say), a new step starts.
+
+Declares: `class TextTool`
+
+### `core/tools/tool.hpp` (208 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
@@ -503,7 +527,7 @@ The settings of the shape tools, kept in ToolState and handed to a tool in the T
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (114 lines)
+### `core/tools/tool_registry.hpp` (116 lines)
 Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a letter.
 
 Declares: `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolKey()`
@@ -552,12 +576,12 @@ Declares: `class ZoomView`
 
 Declares: `baseName()`
 
-### `io/litevector_file.hpp` (291 lines)
+### `io/litevector_file.hpp` (294 lines)
 The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W). A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
 
 Declares: `versionOf()`, `putChannels()`, `putPaint()`, `putName()`, `putPath()`, `putLive()`, `putShapeBody()`, `putNode()`, `writeDocument()`, `write()`
 
-### `io/litevector_read.hpp` (255 lines)
+### `io/litevector_read.hpp` (270 lines)
 Reading and saving .litevector files; the writer is in litevector_file.hpp.
 
 Declares: `struct Loaded`, `readName()`, `readNode()`, `readArtboard()`, `parse()`, `read()`, `saveAtomically()`, `save()`, `loadFile()`, `load()`
@@ -572,6 +596,11 @@ Reading one shape of a .litevector file: its flags, colors, paths and (see litev
 
 Declares: `readFlag()`, `readChannels()`, `readPaint()`, `readAnchor()`, `readPath()`, `readLive()`, `readShape()`
 
+### `io/litevector_text.hpp` (63 lines)
+The text of a text shape: a prefix before its S or M line, T <text> <family> <size> <weight> <italic> <a> <b> <c> <d> <e> <f> with both strings as "<length in bytes> <the bytes>". The paths follow on the shape's own lines as for any shape, so no font is needed to open a file.
+
+Declares: `putString()`, `putText()`, `readText()`
+
 ### `io/svg_export.hpp` (273 lines)
 SVG export: the page as the viewBox, each shape as one <path>, in drawing order. Colors are written as #rrggbb with separate fill-opacity and stroke-opacity (the shape's opacity times each color's alpha), which is how the canvas paints them. Shapes outside the page are written too; the viewBox crops them. Groups are not written, except as the <g> of a clipping mask, a see-through or a blended group. Numbers go through io/text_numbers.hpp, so the output is the same on every machine.
 
@@ -584,7 +613,7 @@ Declares: `putInt()`, `putSize()`, `putReal()`, `class TokenReader`
 
 ## `src/state/`
 
-### `state/app_state.hpp` (215 lines)
+### `state/app_state.hpp` (216 lines)
 Single source of truth for the app. UI code gets this by reference.  It is the four parts below, side by side, plus the view of the page and the few operations that need more than one part (open a file AND re-fit the view AND tell the user). The parts do not know about each other or about AppState, so each is testable alone and a function that needs only one can take it:  DocumentSession  the drawing, the selection, its name and path, unsaved changes ToolState        the style, tools, active tool, recent colors, clipboard UiState          the notice, dialogs that are open, the hover position PendingAction    an action waiting for the "Save changes?" answer BackgroundState  the file job running on a worker thread, if any (a member, `background`, not a base: its few names are not the state's)  AppState derives from the first three so `state.drawing`, `state.brush`, `state.notice` and so on stay as they are; PendingAction is a private member reached through guard() and friends. What the user is told about the state (status bar text) is in state/status_text.hpp, not here.
 
 Declares: `struct AppState`
@@ -634,7 +663,7 @@ Changing the tool options (the options bar) also changes the selected shapes tha
 
 Declares: `beginGesture()`, `endGesture()`, `set()`, `barTool()`, `syncFromSelection()`
 
-### `state/overlays.hpp` (70 lines)
+### `state/overlays.hpp` (71 lines)
 The popups and dialogs that can cover the window. The order IS the priority: a later one is shown over an earlier one (it matches their zIndex in the UI), takes the Escape key first, and counts as "on top".
 
 Declares: `enum class Overlay`, `class Overlays`
@@ -674,7 +703,12 @@ Where things are in the Swatches panel: a header with the "+" and "-" buttons at
 
 Declares: `enum class Part`, `struct Hit`, `cellX()`, `cellY()`, `height()`, `hit()`
 
-### `state/tool_state.hpp` (43 lines)
+### `state/text_commands.hpp` (100 lines)
+What the text bar, the keyboard and a double-click do, without UI.
+
+Declares: `tool()`, `editing()`, `type()`, `key()`, `sync()`, `editAt()`, `shownFont()`, `changeFont()`
+
+### `state/tool_state.hpp` (45 lines)
 What the user draws with: the look new shapes get, which of its two colors the palette changes, the tools and which one is active, the colors used recently, and the clipboard.
 
 Declares: `struct ToolState`
@@ -711,7 +745,7 @@ The file commands, shared by the buttons, the shortcuts and the "Save changes?" 
 
 Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`
 
-### `ui/root_view.hpp` (108 lines)
+### `ui/root_view.hpp` (111 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -720,6 +754,11 @@ Declares: `class RootView`
 Asks where to save and starts saving there (the write runs in the background, see state/file_jobs.hpp). False if nothing was started: the user cancelled the picker, or another file job is still running. Otherwise `onDone` runs when the write ended (the notice says whether it worked). The picker is modal and synchronous, so this is safe to call from a click handler.
 
 Declares: `saveWithPicker()`, `exportSvgWithPicker()`
+
+### `ui/text_input.hpp` (93 lines)
+The keyboard while a text is typed on the canvas: every key that edits it, and every typed character, goes to the text before any shortcut. Ctrl shortcuts that are not about the text (save, undo, zoom) still work.
+
+Declares: `appendUtf8()`, `key()`, `installTextInput()`
 
 ### `ui/to_float.hpp` (5 lines)
 Geometry is double; liteui draws in float. This is the one narrowing step, so it happens where a number is handed to the canvas and nowhere earlier.
@@ -748,7 +787,7 @@ The strip across the top of the canvas while a group is being edited from inside
 
 Declares: `struct Crumb`, `paintBreadcrumb()`, `crumbAt()`
 
-### `ui/panels/canvas_overlay.hpp` (210 lines)
+### `ui/panels/canvas_overlay.hpp` (237 lines)
 What is drawn over the picture: selection outlines, the Select tool's box and handles, the anchors and handles (Direct Selection, Anchor Point, Scissors), and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `gradientLine()`, `paintOverlays()`
@@ -758,7 +797,7 @@ Drawing code for the canvas panel: everything that calls CanvasContext.
 
 Declares: `toLayerBlend()`, `drawDropOverlay()`, `drawScrollbars()`, `struct CanvasExtras`, `paintPicture()`, `paintCanvas()`
 
-### `ui/panels/canvas_panel.hpp` (164 lines)
+### `ui/panels/canvas_panel.hpp` (168 lines)
 The canvas: fills everything under the toolbars, right of the tool strip. It sets up the view, paints it and accepts dropped files; the picture, the selection and the view live in AppState, and pointer handling is in canvas_pointer.hpp. Pinned in memory, because the callbacks capture `this`.  The wheel zooms about the pointer.  Repaint is by comparing revisions once per frame (the picture, the selection, the view, the tool's preview): the whole canvas is redrawn when any of them moved.
 
 Declares: `class CanvasPanel`
@@ -783,6 +822,11 @@ The "Save changes?" question as a modal dialog: a full-window Position::Absolute
 
 Declares: `class ConfirmDialog`
 
+### `ui/panels/font_picker.hpp` (119 lines)
+The list of installed fonts, a popup over the window (Overlay::FontPicker). A click on a name uses it and closes; a click outside or Esc only closes. The list is painted, so a system with hundreds of fonts costs no more than one with ten. Pinned in memory (no copy/move).
+
+Declares: `class FontPicker`
+
 ### `ui/panels/gradient_editor.hpp` (178 lines)
 The top of the color popup: Solid, Linear or Radial for the target paint, and for a gradient its stops. Press a stop to choose it (the picker below changes its color), drag it to move it, press the bar elsewhere to add one. Each press and drag is one undo step.
 
@@ -793,7 +837,7 @@ The canvas pointer for guides: a press on a ruler pulls a guide out of it, a pre
 
 Declares: `class GuidePointer`
 
-### `ui/panels/info_bar.hpp` (75 lines)
+### `ui/panels/info_bar.hpp` (76 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.
 
 Declares: `class InfoBar`
@@ -848,12 +892,17 @@ The document's swatches, above the Layers panel. Press a swatch to use it on the
 
 Declares: `class SwatchesPanel`
 
-### `ui/panels/tool_options_bar.hpp` (72 lines)
+### `ui/panels/text_options.hpp` (83 lines)
+The options bar while there is text to set: font, size, bold, italic. Shown with the Text tool, and with the Selection tool when a text is selected.
+
+Declares: `showsTextOptions()`, `makeTextOptions()`
+
+### `ui/panels/tool_options_bar.hpp` (74 lines)
 Third toolbar: the options of the active tool, a slider and its value for each (corner radius, polygon sides, star points and inner radius). Built from kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all the time and shows only while its tool is the active one, so the bar keeps its height. The values apply to shapes drawn from now on and to the selected shapes that were drawn with them (option_editing.hpp); with the Selection tool the bar shows the options of the selected shape.
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (95 lines)
+### `ui/panels/tool_strip.hpp` (96 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
@@ -865,7 +914,7 @@ Declares: `class TransformPanel`
 
 ## `src/ui/text/`
 
-### `ui/text/liteui_glyph_outliner.hpp` (59 lines)
+### `ui/text/liteui_glyph_outliner.hpp` (129 lines)
 The GlyphOutliner that asks liteui (Pango on Linux, DirectWrite on Windows). Use it on the UI thread.
 
 Declares: `class LiteUiGlyphOutliner`
@@ -927,10 +976,10 @@ A small text button that shows whether it is "on". `selected` is polled every fr
 
 Declares: `makeToggleButton()`
 
-### `ui/widgets/tool_icons.hpp` (286 lines)
+### `ui/widgets/tool_icons.hpp` (296 lines)
 The icon of each tool, drawn with the canvas path API in a w x h box (no image files). The table that pairs them with the tools is in ui/panels/tool_strip.hpp.
 
-Declares: `line()`, `begin()`, `arrow()`, `selectIcon()`, `directIcon()`, `penIcon()`, `pencilIcon()`, `rectIcon()`, `ellipseIcon()`, `lineIcon()`, `polygonIcon()`, `starIcon()`, `rotateIcon()`, `scaleIcon()`, `reflectIcon()`, `shearIcon()`, `gradientIcon()`, `eyedropperIcon()`, `anchorPointIcon()`, `scissorsIcon()`, `shapeBuilderIcon()`, `handIcon()`
+Declares: `line()`, `begin()`, `arrow()`, `textIcon()`, `selectIcon()`, `directIcon()`, `penIcon()`, `pencilIcon()`, `rectIcon()`, `ellipseIcon()`, `lineIcon()`, `polygonIcon()`, `starIcon()`, `rotateIcon()`, `scaleIcon()`, `reflectIcon()`, `shearIcon()`, `gradientIcon()`, `eyedropperIcon()`, `anchorPointIcon()`, `scissorsIcon()`, `shapeBuilderIcon()`, `handIcon()`
 
 ### `ui/widgets/topbar.hpp` (142 lines)
 The window's top bar. The window has no native title bar (App passes hideTitlebar = true), so LiteVector draws its own:  [ File Edit View   title ........ drag area ........ ][-][□][x]  makeTopBar(title, leading, onDragPress) leading      a View placed before the title: the menu headers onDragPress  runs when the empty drag area is pressed, e.g. to close an open menu  Add it as the FIRST child of the column root. Dragging the empty part moves the window; a quick second press toggles maximize. The top and right 6px of the bar are left free: they are the window's resize handles.

@@ -45,6 +45,16 @@ inline void arrow(CanvasContext& c, float w, float h, bool filled)
         c.stroke();
 }
 
+inline void textIcon(CanvasContext& c, float w, float h) // a capital T with serifs
+{
+    begin(c, kInk, 1.8f);
+    line(c, w * 0.22f, h * 0.20f, w * 0.78f, h * 0.20f);
+    line(c, w * 0.22f, h * 0.20f, w * 0.22f, h * 0.32f);
+    line(c, w * 0.78f, h * 0.20f, w * 0.78f, h * 0.32f);
+    line(c, w * 0.50f, h * 0.20f, w * 0.50f, h * 0.82f);
+    line(c, w * 0.38f, h * 0.82f, w * 0.62f, h * 0.82f);
+}
+
 inline void selectIcon(CanvasContext& c, float w, float h) { arrow(c, w, h, true); }
 inline void directIcon(CanvasContext& c, float w, float h) { arrow(c, w, h, false); }
 

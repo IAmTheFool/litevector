@@ -45,6 +45,7 @@ public:
         case ToolId::Rect:
         case ToolId::Ellipse: return "drag   Shift: square / circle   Alt: from the center";
         case ToolId::Line: return "drag   Shift: 45 degrees   Alt: from the middle";
+        case ToolId::Text: return "click: new text, or edit the text there   drag: select   Enter: new line   Esc: done";
         case ToolId::Polygon:
         case ToolId::Star: return "drag from the center   Shift: upright";
         case ToolId::Rotate: return "click: set the center   drag: rotate around it   Shift: 45 degree steps";

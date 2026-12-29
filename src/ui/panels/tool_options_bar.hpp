@@ -6,6 +6,7 @@
 #include "state/app_state.hpp"
 #include "state/option_editing.hpp"
 #include "ui/damage_poller.hpp"
+#include "ui/panels/text_options.hpp"
 #include "ui/widgets/bar.hpp"
 #include "ui/widgets/slider.hpp"
 
@@ -24,10 +25,11 @@ public:
         bar_.style.gap = 8;
         bar_.addChild(makeText([&state] { return std::string(toolName(optionedit::barTool(state, state))); }, Color{170, 170, 175}, 70));
         View none = makeText([] { return std::string("no options"); }, Color{110, 110, 115}, 100);
-        none.style.display = [&state] { return hasOptions(optionedit::barTool(state, state)) ? Display::None : Display::Flex; };
+        none.style.display = [&state] { return hasOptions(optionedit::barTool(state, state)) || showsTextOptions(state) ? Display::None : Display::Flex; };
         bar_.addChild(std::move(none));
         for (const OptionDef& def : kOptionDefs)
             bar_.addChild(makeOption(state, damage, def));
+        bar_.addChild(makeTextOptions(state, damage));
     }
     ToolOptionsBar(const ToolOptionsBar&) = delete;
     ToolOptionsBar& operator=(const ToolOptionsBar&) = delete;

@@ -7,6 +7,7 @@
 #include "core/document/node_id.hpp"
 #include "core/document/paint.hpp"
 #include "core/document/path.hpp"
+#include "core/document/text_object.hpp"
 
 // How the ends and the corners of a stroke look. The numbers are part of the
 // .litevector format (version 1): never renumber.
@@ -101,6 +102,9 @@ struct Shape
     // live_shape.hpp). Only meaningful while isLive(shape) (shape_transform.hpp).
     std::optional<LiveShape> live;
     bool clipping = false; // the mask of its group (clip.hpp)
+    // The text these paths were made from (text_object.hpp). Only meaningful
+    // while isText(shape).
+    std::optional<TextObject> text;
 
     friend bool operator==(const Shape&, const Shape&) = default;
 };

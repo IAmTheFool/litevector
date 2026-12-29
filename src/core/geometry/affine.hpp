@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include <optional>
 #include "core/geometry/point.hpp"
 
 // A 2D affine transform, in the layout SVG and canvas use:
@@ -25,6 +26,15 @@ struct Affine
     }
 
     friend constexpr bool operator==(const Affine&, const Affine&) = default;
+
+    // The transform that undoes this one; nothing when this one flattens.
+    std::optional<Affine> inverse() const
+    {
+        const double det = a * d - b * c;
+        if (det == 0 || !std::isfinite(1.0 / det))
+            return std::nullopt;
+        return Affine{d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det};
+    }
 
     static Affine translation(Point d) { return {1, 0, 0, 1, d.x, d.y}; }
 

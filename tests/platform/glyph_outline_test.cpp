@@ -138,3 +138,19 @@ TEST_CASE("Glyphs: nothing to draw and bad input", "[glyphs]")
     CHECK_NOTHROW(outline(std::string("A\0B", 3)));
     CHECK_NOTHROW(outline("\xF4\x8F\xBF\xBD")); // no font has it
 }
+
+TEST_CASE("Glyphs: the geometry agrees with the outlines", "[glyphs]")
+{
+    const LiteUiGlyphOutliner outliner;
+    const FontSpec font{"", 100, 400, false};
+    const auto geometry = outliner.geometry("HI\nI", font);
+    const TextOutlines laid = outliner.outline("HI\nI", font);
+    CHECK(geometry->firstBaseline() == Approx(laid.firstBaseline));
+    CHECK(geometry->caret(1).x == Approx(laid.glyphs[1].origin.x).margin(0.1));
+    CHECK(geometry->hit({0, 10}) == 0);
+    CHECK(geometry->move(0, CaretMove::Right, 0) == 1);
+    CHECK(geometry->move(0, CaretMove::Down, 0) == 3);
+    CHECK(geometry->move(0, CaretMove::LineEnd, 0) == 2);
+    CHECK(geometry->highlight(0, 2).size() == 1);
+    CHECK(outliner.geometry("", font)->caret(0).height > 50);
+}

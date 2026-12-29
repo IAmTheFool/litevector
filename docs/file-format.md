@@ -155,6 +155,8 @@ H <y>
 
 ### Blend modes
 
+A text shape has `T <text> <family> <size> <weight> <italic> <a> <b> <c> <d> <e> <f>` in front of its `S` or `M` line (after any `B <mode>`). Each string is its length in bytes, a space and the bytes; the text may hold newlines, an empty family is the default font, and `a`…`f` place the start of the first baseline in the document. The shape's paths follow as for any shape. A text whose points were edited is written without `T`: it is a plain path.
+
 A shape or group that does not use Normal has `B <mode>` in front of its line (`B 1 S 1 0 …`). `mode` is 1 multiply, 2 screen, 3 overlay, 4 darken, 5 lighten, 6 color-dodge, 7 color-burn, 8 hard-light, 9 soft-light, 10 difference, 11 exclusion.
 
 ### Swatches (optional trailing section)

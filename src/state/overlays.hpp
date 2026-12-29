@@ -10,13 +10,14 @@
 enum class Overlay : std::uint8_t
 {
     ColorPicker, // a popup: it closes on an outside click, shortcuts still work
+    FontPicker,  // a popup: the list of fonts
     NewDialog,   // a dialog: it needs an answer first
     RenameDialog, // the name of a layer or object
     PathDialog,   // the number for Simplify or Offset Path
     ConfirmSave, // the "Save changes?" question: shown over everything else
 };
 
-inline constexpr std::size_t kOverlayCount = 5;
+inline constexpr std::size_t kOverlayCount = 6;
 
 struct AppState;
 

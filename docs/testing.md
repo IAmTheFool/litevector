@@ -37,4 +37,5 @@ A second executable, `litevector_glyph_test` (`tests/platform/`, tag `glyphs`), 
 | `app_state.inc`, `edit_commands.inc`, `state.inc`, `overlays.inc`, `file_jobs.inc` | `app` `edit` `state` `file_jobs` | tools and undo with the selection, the Edit and Object commands, dirty tracking, overlays, background file jobs |
 | `viewport.inc`, `view_geometry.inc`, `page.inc`, `hsv.inc`, `text_numbers.inc`, `workers.inc` | | the view, color maths, page presets, number text, the worker pool (inherited from LitePaint, unchanged) |
 | `text_outlines.inc` | `text` | font outline steps to paths: closing anchors, handles, smooth points, empty contours |
+| `text_tool.inc` | `text` | typing, undo merging, caret and selection, font changes, moving against point edits, the file round trip |
 | `layering.inc` | `layering` | include direction between layers, no liteui in `core/` `io/` `state/`, no file over 300 lines |

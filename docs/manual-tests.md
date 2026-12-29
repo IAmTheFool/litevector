@@ -73,3 +73,11 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 - [ ] Pathfinder (step 7.1): draw two overlapping rectangles with different fills, select both, Pathfinder > Unite: one shape in the top one’s look. `Ctrl+Z` brings both back. Subtract: the bottom one with a bite out, in its own look. Intersect and Exclude likewise. A circle inside a square, Subtract: a ring. Two shapes apart, Intersect: the status bar says nothing would be left. With a line in the selection it asks for closed paths. Try it on a group, on two stars, and on the result of an earlier operation.
 - [ ] Pathfinder panel and Outline Stroke (step 7.2), above the Layers: the buttons are grey without something to work on and the Layers panel stays usable. The four operations match the menu. Outline Stroke on a rectangle with a fill and a 10 px stroke: the fill stays and a frame appears above it, both editable, one `Ctrl+Z`. Try a line with each cap, a star with each join, a dashed ellipse, a pencil scribble with a wide stroke, and Unite on two outlined strokes. Compare each with the stroke before (undo and redo).
 - [ ] Shape Builder (step 7.3, `B`): draw two circles and a rectangle overlapping in different colors and select all three. Moving the pointer shades one area at a time. Drag across several: they become one shape with the look where the drag began, one `Ctrl+Z`. `Alt`+drag shades red and removes. A click takes one area out. Hold `Alt` on Linux too: the window manager may take the drag. Try a shape inside another, a fast drag, zoomed in and out, and ten or more overlapping shapes (how long before the first shading?).
+
+## Text (step 8.2, `T`)
+
+- [ ] Click and type a line, press Enter, type another. Letters that are tool shortcuts (`v`, `p`, `t`) must go into the text. `Esc`, then one `Ctrl+Z` removes the whole text.
+- [ ] Arrows, Home, End, Shift+arrows, drag to select, `Ctrl+A/C/X/V` (also to and from another program). `Ctrl+S` while typing saves.
+- [ ] Change font, size, Bold, Italic and the fill color while typing, and on a selected text with the Selection tool.
+- [ ] Double-click a letter with the Selection tool. Rotate and scale a text, then edit it: it stays rotated and scaled.
+- [ ] Save, close, reopen: the text can still be edited. Type Nepali with your keyboard layout or IME.

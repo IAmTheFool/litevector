@@ -6,6 +6,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/document/node_name.hpp"
+#include "core/document/shape_transform.hpp"
 #include "core/document/document.hpp"
 
 // The document as the lines of the Layers panel: the top of the stack first, a
@@ -52,6 +54,14 @@ inline std::string layerRowLabel(const Node& n)
     const Shape* s = std::get_if<Shape>(&n.content);
     if (s && s->clipping)
         return "Clip path";
+    if (const TextObject* text = s ? textOf(*s) : nullptr) // what it says, on one line
+    {
+        std::string line = text->text;
+        for (char& c : line)
+            if (c == '\n')
+                c = ' ';
+        return "T  " + cleanName(line);
+    }
     return s && s->subpaths.size() > 1 ? "Compound path" : "Path";
 }
 
