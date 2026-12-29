@@ -26,5 +26,5 @@ Anything that behaves oddly or is missing on purpose.
 | Scaling a text does not change the size shown in the bar. | The scale is kept in the placement. | Show the effective size. |
 | Text in a shape is left aligned, one stretch per line; a shape with a hole or two arms uses only the widest. | No paragraph settings yet. | Add alignment and several stretches per line. |
 | For text on a path, the selection box and the bounds cover the path, not the letters. | Bounds come from the shape's own paths. | Use the letters for bounds. |
-| Pathfinder, Outline Stroke and the other path operations act on a frame text's path, not its letters. | The letters are not the shape's paths. | Step 8.4, Create Outlines. |
+| Pathfinder, Outline Stroke and the other path operations act on a frame text's path, not its letters. | The letters are not the shape's paths. | Use Create Outlines first. |
 | Where the text starts on a path is set by the first click and cannot be dragged. | No handle for it yet. | Add a start handle. |

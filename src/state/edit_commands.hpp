@@ -1,4 +1,5 @@
 #pragma once
+#include "core/ops/create_outlines_ops.hpp"
 #include "core/ops/align_ops.hpp"
 #include "core/ops/boolean_selection_ops.hpp"
 #include "core/ops/clipboard_ops.hpp"
@@ -106,6 +107,12 @@ inline void outlineStroke(AppState& s)
     case selops::OutlineOutcome::NoStroke: s.notice.set("Nothing selected has a stroke"); break;
     case selops::OutlineOutcome::Failed: s.notice.set("This stroke could not be outlined"); break;
     }
+}
+inline bool canCreateOutlines(const AppState& s) { return selops::canCreateOutlines(s.drawing, s.selection); }
+inline void createOutlines(AppState& s)
+{
+    s.finishTool(); // a text still being typed is done
+    selops::createOutlines(s.drawing, s.selection, s.fonts);
 }
 inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a); }
 inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }

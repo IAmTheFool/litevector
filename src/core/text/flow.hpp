@@ -115,6 +115,19 @@ inline AreaFlow flowArea(const GlyphOutliner& fonts, const std::string& text, co
     return out;
 }
 
+// The paths of a text, letter by letter. A mark with no width (an accent, a
+// vowel sign) stays with the letter before it.
+using Letters = std::vector<std::vector<Path>>;
+
+// Adds a glyph's paths, moved by `place`, to the letters.
+inline void addGlyph(Letters& letters, const PlacedGlyph& g, const Affine& place)
+{
+    if (g.advance > 0 || letters.empty())
+        letters.emplace_back();
+    for (const Path& p : g.paths)
+        letters.back().push_back(transformed(p, place));
+}
+
 // One line along a path: newlines read as spaces (the byte positions stay).
 inline std::string pathLine(std::string text)
 {
@@ -122,11 +135,11 @@ inline std::string pathLine(std::string text)
     return text;
 }
 
-inline std::vector<Path> flowOnPath(const GlyphOutliner& fonts, const std::string& text, const FontSpec& font,
+inline Letters flowOnPath(const GlyphOutliner& fonts, const std::string& text, const FontSpec& font,
                                     const Path& path, double start, bool& overflow)
 {
     overflow = false;
-    std::vector<Path> out;
+    Letters out;
     const PathSampler sampler(path);
     const TextOutlines laid = fonts.outline(pathLine(text), font);
     const double from = start * sampler.total();
@@ -150,8 +163,7 @@ inline std::vector<Path> flowOnPath(const GlyphOutliner& fonts, const std::strin
                         .after(Affine{at.dir.x, at.dir.y, -at.dir.y, at.dir.x, 0, 0})
                         .after(Affine::translation({-middle, -laid.firstBaseline}));
         }
-        for (const Path& p : g.paths)
-            out.push_back(transformed(p, place));
+        addGlyph(out, g, place);
     }
     return out;
 }
@@ -174,6 +186,26 @@ inline std::uint64_t frameKey(const Shape& s, const TextObject& t)
     return h;
 }
 
+// The letters of a frame text, laid into or along the shape's paths.
+inline Letters layFrame(const Shape& s, const TextObject& t, const GlyphOutliner& fonts, bool& overflow)
+{
+    if (t.flow == TextFlow::Path)
+        return flowOnPath(fonts, t.text, t.font, s.subpaths.front(), t.start, overflow);
+    const Affine turn = textTurn(t.placement);
+    const std::vector<Path> frame = turned(s.subpaths, turn.inverse().value_or(Affine{}));
+    const AreaFlow flow = flowArea(fonts, t.text, t.font, frame, s.fillRule);
+    overflow = flow.overflow;
+    Letters out;
+    for (const FlowLine& line : flow.lines)
+    {
+        const TextOutlines laid = fonts.outline(std::string_view(t.text).substr(line.start, line.end - line.start), t.font);
+        const Affine place = turn.after(Affine::translation({line.x, line.top}));
+        for (const PlacedGlyph& g : laid.glyphs)
+            addGlyph(out, g, place);
+    }
+    return out;
+}
+
 // Lays a frame text's letters out again if anything they depend on changed.
 inline bool reflow(Shape& s, const GlyphOutliner& fonts)
 {
@@ -185,22 +217,8 @@ inline bool reflow(Shape& s, const GlyphOutliner& fonts)
         return false;
     t.outlines = key;
     t.glyphs.clear();
-    if (t.flow == TextFlow::Path)
-    {
-        t.glyphs = flowOnPath(fonts, t.text, t.font, s.subpaths.front(), t.start, t.overflow);
-        return true;
-    }
-    const Affine turn = textTurn(t.placement);
-    const std::vector<Path> frame = turned(s.subpaths, turn.inverse().value_or(Affine{}));
-    const AreaFlow flow = flowArea(fonts, t.text, t.font, frame, s.fillRule);
-    t.overflow = flow.overflow;
-    for (const FlowLine& line : flow.lines)
-    {
-        const TextOutlines laid = fonts.outline(std::string_view(t.text).substr(line.start, line.end - line.start), t.font);
-        const Affine place = turn.after(Affine::translation({line.x, line.top}));
-        for (const PlacedGlyph& g : laid.glyphs)
-            for (const Path& p : g.paths)
-                t.glyphs.push_back(transformed(p, place));
-    }
+    for (std::vector<Path>& letter : layFrame(s, t, fonts, t.overflow))
+        for (Path& p : letter)
+            t.glyphs.push_back(std::move(p));
     return true;
 }

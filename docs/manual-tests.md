@@ -88,3 +88,9 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 - [ ] Click the edge of a circle and of a star, and type: the lines follow the shape.
 - [ ] Click a curve and type; Alt-click a circle. Move its points with Direct Selection: the letters follow.
 - [ ] Rotate a text box; undo; save, reopen and edit each kind; export SVG and compare.
+
+### Create Outlines (step 8.4)
+
+- [ ] Point text, a text box and path text: `Object > Create Outlines` (`Ctrl+Shift+O`). Nothing moves or changes color; the result is a group of letters.
+- [ ] Move points of a letter with Direct Selection. One `Ctrl+Z` per step brings the text back, still editable.
+- [ ] Try a text with 50% opacity, one with a gradient, and Nepali with vowel signs.

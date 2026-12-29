@@ -205,6 +205,9 @@ public:
 
     // ---- layers and names (see layer_ops.hpp); each is one undo step ----
     // A new layer above `above`. Returns its id.
+    template <class Make> // one step built from the document: make(document, nextId) returns a command or nothing
+    bool change(Make make) { commitEdit(); return runIfAny(make(std::as_const(document_), nextId_)); }
+
     NodeId addLayer(NodeId above)
     {
         commitEdit();
@@ -252,10 +255,7 @@ public:
     //
     // Undo and redo can change the size too, so whoever shows the page must
     // follow it: go through AppState::undo()/redo(), which re-sync the viewport.
-    void setSize(int width, int height)
-    {
-        runIfAny(structure::resize(document_, clampSize(width), clampSize(height)));
-    }
+    void setSize(int width, int height) { runIfAny(structure::resize(document_, clampSize(width), clampSize(height))); }
     bool undo()
     {
         if (!canUndo())

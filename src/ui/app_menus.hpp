@@ -129,6 +129,8 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     object.items.emplace_back("Release Compound Path", Key::N8, ctrlAlt, [&state] { editcmd::releaseCompound(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canReleaseCompound(state); });
     object.items.push_back(MenuItem::sep());
+    object.items.emplace_back("Create Outlines", Key::O, ctrlShift, [&state] { editcmd::createOutlines(state); },
+                              [&state, noDialog] { return noDialog() && editcmd::canCreateOutlines(state); });
     object.items.emplace_back("Join", Key::J, ctrl, [&state] { editcmd::join(state); }, onSelection);
     object.items.emplace_back("Simplify...", Key::Unknown, KeyModifiers{},
                               [&state] { pathcmd::open(state, pathcmd::Command::Simplify); }, onSelection);

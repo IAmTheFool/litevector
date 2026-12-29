@@ -362,6 +362,11 @@ Make and Release Compound Path on the selection (see compound_ops.hpp). The resu
 
 Declares: `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`
 
+### `core/ops/create_outlines_ops.hpp` (119 lines)
+Object > Create Outlines: each selected text becomes ordinary paths, a group with one compound path per letter, in the text's place. The outlines the document already holds are used as they are, so nothing moves; the fonts only say which paths make which letter. Where they cannot (a missing or different font), the text becomes one compound path.
+
+Declares: `lettersOf()`, `outlined()`, `texts()`, `canCreateOutlines()`, `createOutlines()`
+
 ### `core/ops/join_ops.hpp` (110 lines)
 Joining open paths (Object > Join). Each call is one undo step.  two end anchors selected       those two ends are joined (the ends of one path: it closes) two shapes with one open path  their nearest ends are joined otherwise                      every selected open path is closed  The joined path stays in the upper of the two shapes, which keeps its place and look; the other loses that path, and goes if it was its only one.
 
@@ -411,10 +416,10 @@ Declares: `enum class ColorTarget`, `clampStrokeWidth()`, `clampOpacity()`, `cla
 
 ## `src/core/text/`
 
-### `core/text/flow.hpp` (206 lines)
+### `core/text/flow.hpp` (224 lines)
 Frame text: breaking it into the lines a shape has room for, or setting it along a path. Lines break between words; a word wider than the whole frame breaks between characters. Text that does not fit is not shown (`overflow`).
 
-Declares: `textTurn()`, `struct FlowLine`, `struct AreaFlow`, `turned()`, `flowArea()`, `pathLine()`, `flowOnPath()`, `frameKey()`, `reflow()`
+Declares: `textTurn()`, `struct FlowLine`, `struct AreaFlow`, `turned()`, `flowArea()`, `addGlyph()`, `pathLine()`, `flowOnPath()`, `frameKey()`, `layFrame()`, `reflow()`
 
 ### `core/text/font_spec.hpp` (15 lines)
 
@@ -653,10 +658,10 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (118 lines)
+### `state/edit_commands.hpp` (125 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
-Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `align()`, `flip()`, `rotate90()`, `join()`
+Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
 ### `state/file_jobs.hpp` (172 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
@@ -750,7 +755,7 @@ Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (203 lines)
+### `ui/app_menus.hpp` (205 lines)
 The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `keyForLetter()`, `makeAppMenus()`

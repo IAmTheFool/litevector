@@ -39,4 +39,5 @@ A second executable, `litevector_glyph_test` (`tests/platform/`, tag `glyphs`), 
 | `text_outlines.inc` | `text` | font outline steps to paths: closing anchors, handles, smooth points, empty contours |
 | `text_tool.inc` | `text` | typing, undo merging, caret and selection, font changes, moving against point edits, the file round trip |
 | `text_frame.inc` | `text` | line breaking, shapes, text along a path, reflow and its undo, the `F` record |
+| `text_create_outlines.inc` | `text` | Object > Create Outlines: letters, undo, place in the order, missing fonts |
 | `layering.inc` | `layering` | include direction between layers, no liteui in `core/` `io/` `state/`, no file over 300 lines |
