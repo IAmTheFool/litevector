@@ -39,7 +39,7 @@ src/
 │   │                 Star, Rotate/Scale/Reflect/Shear, Anchor Point, Scissors, Pencil, Shape Builder, Text, Hand, the tool registry (one table row per tool), ToolSet
 │   ├── viewport/     Viewport (zoom, scroll, pan) and the scrollbar geometry it uses
 │   └── notice/       short-lived messages
-├── io/               .litevector format, SVG export, file names, number text (core only)
+├── io/               .litevector format, SVG import and export, file names, number text (core only)
 └── workers/          WorkerPool: background threads, jobs finish on the UI thread (standard library only)
 tests/                Catch2 tests, one .inc file per domain in cases/
 docs/                 this file, headers.md, testing.md, roadmap.md, file-format.md, known-issues.md, manual-tests.md

@@ -140,7 +140,7 @@ TEST_CASE("Async dropped files: the first that loads wins, like the plain versio
 
     AppState s;
     openDroppedAsync(s, {});
-    REQUIRE(s.notice.current() == "Drop a .litevector file, not text");
+    REQUIRE(s.notice.current() == "Drop a .litevector or .svg file, not text");
     openDroppedAsync(s, {"/nope/a.litevector", "/nope/b.litevector"});
     REQUIRE(s.notice.current() == "None of the 2 dropped files could be opened");
     openDroppedAsync(s, {"/nope/a.litevector", path, "/nope/c.litevector"});

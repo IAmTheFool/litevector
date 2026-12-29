@@ -139,7 +139,29 @@ drawing order. Colors are `#rrggbb` with separate `fill-opacity` and
 `stroke-opacity` (the shape's opacity times the color's alpha), which is how the
 canvas paints them. Curved segments are `C`, straight ones `L`, closed paths end in
 `Z`; a shape with several paths is one `<path>` with all of them, and says `fill-rule="evenodd"` when it uses that rule. Shapes outside the page are written; the viewBox crops them. Layers and groups are not
-written (the export is flat for now). SVG is an export only: there is no SVG import yet.
+written (the export is flat for now). 
+
+## SVG import
+
+Opening a `.svg` file reads it into a new, unsaved drawing (`src/io/svg_import/`).
+
+| In the SVG | In LiteVector |
+|---|---|
+| `width`, `height`, `viewBox` | one artboard (at most 8192 a side; larger pages are shrunk to fit) |
+| Inkscape layers | layers; other art goes into numbered layers |
+| `<g>`, `<a>`, nested `<svg>` | groups (empty ones are dropped) |
+| `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>` | plain paths with the transforms applied |
+| `<use>`, `<symbol>` | copies |
+| fill and stroke, attributes, `style`, simple `<style>` rules | the shape's style; a stroke is scaled by the transform's average scale |
+| linear and radial gradients | gradients in document units |
+| `clip-path` | a clipping mask |
+| `opacity`, `mix-blend-mode`, `display`, `visibility` | opacity, blend mode, hidden |
+
+Skipped and reported: text, images, filters, masks, markers, patterns,
+`foreignObject`, animation, CSS @-rules and selectors with combinators.
+Approximated and reported: elliptical or off-center radial gradients, spread
+methods, more than one dash and gap, dash offset, unevenly scaled strokes, a
+clip path made of several shapes. Compressed `.svgz` files are not read.
 
 ### Guides (optional trailing section)
 

@@ -8,6 +8,7 @@
 #include "ui/panels/canvas_panel.hpp"
 #include "ui/panels/color_popup.hpp"
 #include "ui/panels/confirm_dialog.hpp"
+#include "ui/panels/import_report_dialog.hpp"
 #include "ui/panels/font_picker.hpp"
 #include "ui/panels/new_document_dialog.hpp"
 #include "ui/panels/path_dialog.hpp"
@@ -33,7 +34,7 @@ public:
     RootView(AppState& state, DamagePoller& damage)
         : menus_(makeAppMenus(state))
         , menuState_(std::make_shared<MenuState>(menus_.size()))
-        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
@@ -76,6 +77,7 @@ public:
         root_.addChild(newDialog_.view()); // zIndex 150
         root_.addChild(rename_.view());    // zIndex 170
         root_.addChild(pathDialog_.view()); // zIndex 180
+        root_.addChild(importReport_.view());
         root_.addChild(confirm_.view()); // above the popup (zIndex 200)
     }
     RootView(const RootView&) = delete;
@@ -106,6 +108,7 @@ private:
     RenameDialog rename_;
     PathDialog pathDialog_;
     FontPicker fontPicker_;
+    ImportReportDialog importReport_;
     View body_;
     View root_;
 };

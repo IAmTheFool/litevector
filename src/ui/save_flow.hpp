@@ -11,7 +11,7 @@
 // synchronous, so this is safe to call from a click handler.
 inline bool saveWithPicker(AppState& state, JobDone onDone = {})
 {
-    auto path = saveFilePicker("Save Drawing", "untitled.litevector", {{"LiteVector", "*.litevector"}}, "litevector");
+    auto path = saveFilePicker("Save Drawing", saveName(state.title), {{"LiteVector", "*.litevector"}}, "litevector");
     if (!path)
         return false;
     return saveFileAsync(state, *path, std::move(onDone));

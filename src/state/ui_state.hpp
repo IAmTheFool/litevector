@@ -13,6 +13,9 @@ struct UiState
 {
     Notice notice;
 
+    // The lines of the import report dialog (Overlay::ImportReport).
+    std::string importReport;
+
     // View > Outline: every shape drawn as a hairline, no fills (Illustrator's
     // outline mode). A view setting: not part of the document.
     bool outlineMode = false;

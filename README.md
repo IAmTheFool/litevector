@@ -23,9 +23,9 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Object commands:** group and ungroup, four arrange commands (bring to front/forward, send backward/to back), six align commands, flip, rotate 90°, join, copy, cut, paste, paste in place, duplicate, arrow-key nudging.
 - **Outline view** (`Ctrl+Shift+Y`), zoom about the pointer, pan, scrollbars.
 - **Undo and redo**, one step per gesture: a whole drag or color-picker drag is one step.
-- **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) and **export SVG**. Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.
+- **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) and **open and export SVG**. Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.
 
-LiteVector is young: there are no layers, gradients, text, boolean operations or SVG/PNG import yet. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
+LiteVector is young: there is no PNG export, PDF export or multiple artboards yet. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
 
 ## Keys and mouse
 
@@ -106,7 +106,7 @@ Run one group by its tag, for example `ctest --preset gcc-debug -L tools`. Three
 
 ```
 src/core/    pure logic, no UI: geometry, paths, document, history, selection, tools, color, viewport
-src/io/      the .litevector format, SVG export
+src/io/      the .litevector format, SVG import and export
 src/state/   the application state: document, tools, style editing, edit commands, dialogs, status text
 src/app/     the App: wires the state, the root view and the window together
 src/ui/      everything that touches LiteUI: panels, widgets, popups, shortcuts

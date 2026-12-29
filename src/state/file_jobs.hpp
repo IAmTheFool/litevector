@@ -110,8 +110,8 @@ inline bool openFileAsync(AppState& s, const std::string& path, JobDone onDone =
     const unsigned gen = s.generation();
     s.notice.set("Opening " + baseName(path) + "...");
     s.background.run(
-        BackgroundState::Job::Opening, [path] { return litevector::loadFile(path); },
-        [&s, path, revision, gen, onDone = std::move(onDone)](workers::Outcome<std::optional<litevector::Loaded>> r)
+        BackgroundState::Job::Opening, [path] { return loadDocument(path); },
+        [&s, path, revision, gen, onDone = std::move(onDone)](workers::Outcome<std::optional<OpenedDocument>> r)
         {
             JobResult result = JobResult::Failed;
             if (!r || !*r)
@@ -123,10 +123,7 @@ inline bool openFileAsync(AppState& s, const std::string& path, JobDone onDone =
             }
             else
             {
-                s.adoptLoaded(std::move(**r), path);
-                s.resetLayersView();
-                s.syncViewportToDrawing();
-                s.notice.set("Opened " + s.title);
+                s.showOpened(std::move(**r), path);
                 result = JobResult::Ok;
             }
             if (onDone)
@@ -158,7 +155,7 @@ inline void openDroppedAsync(AppState& s, std::vector<std::string> paths)
 {
     if (paths.empty())
     {
-        s.notice.set("Drop a .litevector file, not text");
+        s.notice.set("Drop a .litevector or .svg file, not text");
         return;
     }
     filejobs::openDroppedFrom(s, std::make_shared<const std::vector<std::string>>(std::move(paths)), 0);

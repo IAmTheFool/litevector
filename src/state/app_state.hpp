@@ -148,15 +148,28 @@ struct AppState : DocumentSession, ToolState, UiState
 
     bool openFile(const std::string& path)
     {
-        if (loadFrom(path))
+        if (std::optional<OpenedDocument> opened = loadDocument(path))
         {
-            resetLayersView();
-            syncViewportToDrawing();
-            notice.set("Opened " + title);
+            showOpened(std::move(*opened), path);
             return true;
         }
         notice.set("Could not open " + baseName(path));
         return false;
+    }
+
+    // Makes a file that was read the document, and says what an import left out.
+    void showOpened(OpenedDocument&& opened, const std::string& path)
+    {
+        const std::string skipped = opened.skipped;
+        adoptOpened(std::move(opened), path);
+        resetLayersView();
+        syncViewportToDrawing();
+        notice.set("Opened " + title);
+        importReport = skipped;
+        if (skipped.empty())
+            closeOverlay(Overlay::ImportReport);
+        else
+            openOverlay(Overlay::ImportReport);
     }
 
     bool saveFile(const std::string& path)
@@ -185,7 +198,7 @@ struct AppState : DocumentSession, ToolState, UiState
     {
         if (paths.empty())
         {
-            notice.set("Drop a .litevector file, not text");
+            notice.set("Drop a .litevector or .svg file, not text");
             return;
         }
         for (const std::string& p : paths)

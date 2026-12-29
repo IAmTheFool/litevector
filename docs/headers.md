@@ -601,10 +601,15 @@ Declares: `class ZoomView`
 
 ## `src/io/`
 
-### `io/file_name.hpp` (9 lines)
+### `io/document_load.hpp` (31 lines)
+Reads a document to open, whichever kind of file it is: `.svg` is imported, everything else is a `.litevector` file.
+
+Declares: `struct OpenedDocument`, `loadDocument()`
+
+### `io/file_name.hpp` (33 lines)
 "C:\a\b\pic.litevector" or "/a/b/pic.litevector" -> "pic.litevector"
 
-Declares: `baseName()`
+Declares: `baseName()`, `isSvgName()`, `saveName()`
 
 ### `io/litevector_file.hpp` (276 lines)
 The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W). A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
@@ -641,9 +646,76 @@ Numbers in a text file, the same on every machine. The iostream operators follow
 
 Declares: `putInt()`, `putSize()`, `putReal()`, `class TokenReader`
 
+## `src/io/svg_import/`
+
+### `io/svg_import/basic_shapes.hpp` (73 lines)
+SVG's basic shapes as paths: ellipse, (rounded) rectangle, line and polygon.
+
+Declares: `ellipsePath()`, `rectPath()`, `polyPath()`
+
+### `io/svg_import/clip_path.hpp` (67 lines)
+An SVG clipPath as a LiteVector clipping mask: one shape, holding the paths of everything in the clipPath.
+
+Declares: `makeMask()`
+
+### `io/svg_import/color.hpp` (156 lines)
+CSS colours as SVG writes them: #rgb(a), #rrggbb(aa), rgb(), rgba(), hsl(), hsla(), the named colours and "transparent".
+
+Declares: `struct NamedColor`, `lowered()`, `toByte()`, `hexColor()`, `functionColor()`, `parseColor()`
+
+### `io/svg_import/context.hpp` (118 lines)
+What the walk over an SVG tree carries along: the file's ids and style rules, the viewport percentages refer to, the limits, the report, and the inherited style.
+
+Declares: `struct Context`, `urlTarget()`, `isPaintValue()`, `inherit()`, `computed()`, `prop()`, `opacityOf()`
+
+### `io/svg_import/import.hpp` (151 lines)
+SVG import: an SVG file as a LiteVector document, plus a report of what was left out or approximated. liteui has an SVG reader of its own, but it flattens the tree and drops gradients, and io/ may not include liteui; hence this one.
+
+Declares: `struct Imported`, `isLayerElement()`, `layers()`, `parse()`, `loadFile()`
+
+### `io/svg_import/paint.hpp` (180 lines)
+A fill or stroke value as a LiteVector paint. SVG gradients are placed in the shape's own coordinates or in fractions of its box; ours are in document units, so both are mapped there. Radial gradients stay circles (no focal point, no ellipse), and only "pad" spreading exists.
+
+Declares: `faded()`, `isSimilarity()`, `gradientChain()`, `gradientStops()`, `gradientPaint()`, `makePaint()`
+
+### `io/svg_import/path_data.hpp` (241 lines)
+SVG geometry as LiteVector paths: the builder and the `d` mini-language. Lines, cubics, quadratics and elliptical arcs all end up as anchors with cubic handles; a quadratic converts exactly, an arc to within 0.03%.
+
+Declares: `class PathBuilder`, `argumentCount()`, `parsePathData()`
+
+### `io/svg_import/report.hpp` (37 lines)
+What an import had to leave out or approximate, counted by kind.
+
+Declares: `class Report`
+
+### `io/svg_import/shape_element.hpp` (134 lines)
+One SVG shape element as a LiteVector shape. Transforms are baked into the points; a stroke is scaled by the transform's average scale.
+
+Declares: `isShapeElement()`, `elementPaths()`, `inRange()`, `strokeStyle()`, `makeShape()`
+
+### `io/svg_import/style.hpp` (175 lines)
+The part of CSS that SVG files use: presentation attributes, <style> rules with simple selectors (tag, .class, #id and combinations of them) and style="". Later wins in that order; among rules, the more specific one.
+
+Declares: `declarations()`, `class Stylesheet`
+
+### `io/svg_import/values.hpp` (142 lines)
+The small languages inside SVG attributes: numbers, lengths with units, number lists and transform lists. Numbers are read with std::from_chars, so the locale never matters.
+
+Declares: `trimmed()`, `struct Scanner`, `numberList()`, `length()`, `parseTransform()`
+
+### `io/svg_import/walk.hpp` (257 lines)
+The walk over the element tree. Each element becomes nothing, one node, or (past the depth limit) the nodes it would have held.
+
+Declares: `nameOf()`, `struct Effects`, `effectsOf()`, `convertChildren()`, `shapeBounds()`, `makeGroup()`, `convertShape()`, `convertUse()`, `viewBoxTransform()`, `convert()`
+
+### `io/svg_import/xml.hpp` (296 lines)
+A small XML reader for SVG import: elements, attributes, text, CDATA, comments, processing instructions, character references and the simple <!ENTITY> declarations that older Illustrator files put in their DOCTYPE. Anything malformed or unfinished is refused, never guessed at.
+
+Declares: `struct XmlNode`, `class XmlReader`
+
 ## `src/state/`
 
-### `state/app_state.hpp` (216 lines)
+### `state/app_state.hpp` (229 lines)
 Single source of truth for the app. UI code gets this by reference.  It is the four parts below, side by side, plus the view of the page and the few operations that need more than one part (open a file AND re-fit the view AND tell the user). The parts do not know about each other or about AppState, so each is testable alone and a function that needs only one can take it:  DocumentSession  the drawing, the selection, its name and path, unsaved changes ToolState        the style, tools, active tool, recent colors, clipboard UiState          the notice, dialogs that are open, the hover position PendingAction    an action waiting for the "Save changes?" answer BackgroundState  the file job running on a worker thread, if any (a member, `background`, not a base: its few names are not the state's)  AppState derives from the first three so `state.drawing`, `state.brush`, `state.notice` and so on stay as they are; PendingAction is a private member reached through guard() and friends. What the user is told about the state (status bar text) is in state/status_text.hpp, not here.
 
 Declares: `struct AppState`
@@ -653,7 +725,7 @@ How a background file job ended. Ok         it did what was asked. Failed     it
 
 Declares: `enum class JobResult`, `class BackgroundState`
 
-### `state/document_session.hpp` (100 lines)
+### `state/document_session.hpp` (108 lines)
 The document being edited and where it lives on disk: the picture, what is selected, its name and path, and whether it has unsaved changes. It knows nothing about the view or about messages to the user: AppState adds those around these operations.
 
 Declares: `struct DocumentSession`
@@ -663,7 +735,7 @@ The Edit and Object menu commands as functions of the state, so the menus, the s
 
 Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
-### `state/file_jobs.hpp` (172 lines)
+### `state/file_jobs.hpp` (169 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
 
 Declares: `refuseWhileBusy()`, `saveFileAsync()`, `exportSvgAsync()`, `saveToCurrentAsync()`, `openFileAsync()`, `openDroppedFrom()`, `openDroppedAsync()`, `openDroppedGuarded()`
@@ -693,7 +765,7 @@ Changing the tool options (the options bar) also changes the selected shapes tha
 
 Declares: `beginGesture()`, `endGesture()`, `set()`, `barTool()`, `syncFromSelection()`
 
-### `state/overlays.hpp` (71 lines)
+### `state/overlays.hpp` (73 lines)
 The popups and dialogs that can cover the window. The order IS the priority: a later one is shown over an earlier one (it matches their zIndex in the UI), takes the Escape key first, and counts as "on top".
 
 Declares: `enum class Overlay`, `class Overlays`
@@ -748,7 +820,7 @@ What the Transform panel does, as functions of the state (see core/ops/transform
 
 Declares: `frame()`, `apply()`, `applyText()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (117 lines)
+### `state/ui_state.hpp` (120 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
 
 Declares: `struct UiState`
@@ -770,12 +842,12 @@ Turns "has this canvas's picture gone stale?" checks into CanvasDamage.  A canva
 
 Declares: `class DamagePoller`
 
-### `ui/file_commands.hpp` (47 lines)
+### `ui/file_commands.hpp` (48 lines)
 The file commands, shared by the buttons, the shortcuts and the "Save changes?" dialog, so they all behave the same. The pickers are modal and synchronous, so they are safe to call from a click or key handler. Writing and reading the file then run in the background (state/file_jobs.hpp): a command returns as soon as the job is started, and `onDone` (optional) runs on the UI thread when the job is over.
 
 Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`
 
-### `ui/root_view.hpp` (111 lines)
+### `ui/root_view.hpp` (114 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -866,6 +938,11 @@ Declares: `shown()`, `row()`, `kindButton()`, `stopBar()`, `makeGradientEditor()
 The canvas pointer for guides: a press on a ruler pulls a guide out of it, a press on a guide (with a selection tool, and no shape under it) takes hold of it. The guide follows the pointer and is put in place, or taken away over a ruler, when the button is let go (see state/guide_commands.hpp). Checked before the tools see a press.
 
 Declares: `class GuidePointer`
+
+### `ui/panels/import_report_dialog.hpp` (67 lines)
+What an import left out or approximated, one kind per line, as a modal dialog (Overlay::ImportReport). OK or Esc closes it; the drawing is already open.
+
+Declares: `class ImportReportDialog`
 
 ### `ui/panels/info_bar.hpp` (76 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.

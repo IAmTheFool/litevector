@@ -30,7 +30,8 @@ inline void openCommand(AppState& state)
     state.guard(
         [&state]
         {
-            auto path = openFilePicker("Open Drawing", {{"LiteVector", "*.litevector"}});
+            auto path = openFilePicker("Open Drawing", {{"Drawings", "*.litevector;*.svg"}, {"LiteVector", "*.litevector"},
+                                                        {"SVG image", "*.svg"}});
             if (path) // empty if the user cancelled
                 openFileAsync(state, *path);
         });

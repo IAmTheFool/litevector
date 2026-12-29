@@ -6,7 +6,7 @@
 #include "core/document/edit_scope.hpp"
 #include "io/file_name.hpp"
 #include "core/document/selection.hpp"
-#include "io/litevector_read.hpp"
+#include "io/document_load.hpp"
 
 // The document being edited and where it lives on disk: the picture, what is selected,
 // its name and path, and whether it has unsaved changes. It knows nothing about the view
@@ -60,11 +60,19 @@ struct DocumentSession
     // changes (litevector::load leaves the drawing alone). Clean afterwards.
     bool loadFrom(const std::string& path)
     {
-        std::optional<litevector::Loaded> loaded = litevector::loadFile(path);
-        if (!loaded)
+        std::optional<OpenedDocument> opened = loadDocument(path);
+        if (!opened)
             return false;
-        adoptLoaded(std::move(*loaded), path);
+        adoptOpened(std::move(*opened), path);
         return true;
+    }
+
+    // As adoptLoaded. An imported file keeps its name but not its path, so that
+    // Save asks where to write and never puts .litevector text into an .svg.
+    void adoptOpened(OpenedDocument&& opened, const std::string& path)
+    {
+        adoptLoaded(std::move(opened.document), opened.imported ? std::string{} : path);
+        title = baseName(path);
     }
 
     // Makes a file that was read elsewhere (litevector::loadFile, maybe on a
