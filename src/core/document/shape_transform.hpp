@@ -30,7 +30,11 @@ inline void unplaceGradients(ShapeStyle& s)
 }
 
 // The shape has a TextObject and its paths are still the ones made from it.
-inline bool isText(const Shape& s) { return s.text && !s.subpaths.empty() && s.text->outlines == outlineHash(s.subpaths); }
+// (A frame text stays one however its frame is edited: the letters follow.)
+inline bool isText(const Shape& s)
+{
+    return s.text && !s.subpaths.empty() && (s.text->flow != TextFlow::Point || s.text->outlines == outlineHash(s.subpaths));
+}
 
 // The shape's TextObject if isText(), else nothing.
 inline const TextObject* textOf(const Shape& s) { return isText(s) && s.text.has_value() ? &s.text.value() : nullptr; }
@@ -50,8 +54,9 @@ inline void transformShape(Shape& s, const Affine& m)
         s.live->placement = m.after(s.live->placement);
     if (wasText && s.text.has_value())
     {
-        s.text->placement = m.after(s.text->placement);
-        s.text->outlines = outlineHash(s.subpaths);
+        s.text->placement = m.after(s.text->placement); // a frame text keeps its angle from this
+        if (s.text->flow == TextFlow::Point)
+            s.text->outlines = outlineHash(s.subpaths);
     }
 }
 

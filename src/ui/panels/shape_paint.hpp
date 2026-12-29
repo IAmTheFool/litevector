@@ -65,7 +65,8 @@ inline void setPaint(CanvasContext& ctx, const Shape& s, const Paint& paint, flo
 // Whether any path of the shape has two anchors, so that something can be drawn.
 inline bool drawable(const Shape& s)
 {
-    return std::any_of(s.subpaths.begin(), s.subpaths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
+    const std::vector<Path>& paths = drawnPaths(s);
+    return std::any_of(paths.begin(), paths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
 }
 
 inline FillRule toCanvasFillRule(ShapeFillRule r)
@@ -103,7 +104,7 @@ inline void tracePath(CanvasContext& ctx, const Path& path)
 inline void traceShape(CanvasContext& ctx, const Shape& s)
 {
     ctx.beginPath();
-    for (const Path& path : s.subpaths)
+    for (const Path& path : drawnPaths(s))
         addPath(ctx, path);
 }
 
@@ -132,7 +133,7 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
     if (s.style.fill)
     {
         setPaint(ctx, s, *s.style.fill, s.style.opacity * dim, false);
-        ctx.fill(toCanvasFillRule(s.fillRule));
+        ctx.fill(toCanvasFillRule(drawnFillRule(s)));
     }
     if (s.style.stroke)
     {

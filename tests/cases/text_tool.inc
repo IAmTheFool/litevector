@@ -43,7 +43,13 @@ public:
     public:
         Grid(std::string text, double size) : text_(std::move(text)), size_(size) {}
         double firstBaseline() const override { return size_ * 0.8; }
-        Bounds box() const override { return Bounds{0, 0, size_ * 10, size_ * static_cast<double>(1 + std::count(text_.begin(), text_.end(), '\n'))}; }
+        Bounds box() const override // as wide as its longest line
+        {
+            double widest = 0;
+            for (std::size_t i = 0; i <= text_.size(); ++i)
+                widest = std::max(widest, caret(i).x);
+            return Bounds{0, 0, widest, size_ * static_cast<double>(1 + std::count(text_.begin(), text_.end(), '\n'))};
+        }
         CaretBox caret(std::size_t at) const override
         {
             double x = 0, y = 0;

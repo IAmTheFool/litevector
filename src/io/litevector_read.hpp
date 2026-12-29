@@ -1,4 +1,5 @@
 #pragma once
+#include "core/text/flow.hpp"
 #include "io/litevector_text.hpp"
 #include "io/litevector_file.hpp"
 #include "io/litevector_read_sections.hpp"
@@ -66,13 +67,13 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
         if (!t.readInt(blend) || blend < 1 || blend >= kBlendModeCount || !t.next(word) || word.size() != 1)
             return false;
         kind = word[0];
-        if (kind != 'S' && kind != 'M' && kind != 'G' && kind != 'H' && kind != 'T')
+        if (kind != 'S' && kind != 'M' && kind != 'G' && kind != 'H' && kind != 'T' && kind != 'F')
             return false;
     }
     std::optional<TextObject> text;
-    if (kind == 'T') // what the shape that follows was typed as
+    if (kind == 'T' || kind == 'F') // what the shape that follows was typed as
     {
-        if (!readText(t, text.emplace()) || !t.next(word) || word.size() != 1)
+        if (!readText(t, text.emplace(), kind == 'F') || !t.next(word) || word.size() != 1)
             return false;
         kind = word[0];
         if (kind != 'S' && kind != 'M')
@@ -89,7 +90,9 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
         s.style.blend = static_cast<BlendMode>(blend);
         if (text)
         {
-            text->outlines = outlineHash(s.subpaths);
+            // Marks the letters as current, so they are not laid out again here
+            // (the font may be missing).
+            text->outlines = text->flow == TextFlow::Point ? outlineHash(s.subpaths) : frameKey(s, *text);
             s.text = std::move(text);
         }
         out.content = std::move(s);

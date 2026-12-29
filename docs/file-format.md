@@ -157,6 +157,8 @@ H <y>
 
 A text shape has `T <text> <family> <size> <weight> <italic> <a> <b> <c> <d> <e> <f>` in front of its `S` or `M` line (after any `B <mode>`). Each string is its length in bytes, a space and the bytes; the text may hold newlines, an empty family is the default font, and `a`…`f` place the start of the first baseline in the document. The shape's paths follow as for any shape. A text whose points were edited is written without `T`: it is a plain path.
 
+A text box, filled shape or text on a path has `F` in place of `T`: the same fields, then `<flow> <start> <overflow> <count>` and that many paths, which are the letters. `flow` is 1 (inside the shape) or 2 (along its first path), `start` is where along it, 0 to 1. The paths on the shape's own lines are then the frame.
+
 A shape or group that does not use Normal has `B <mode>` in front of its line (`B 1 S 1 0 …`). `mode` is 1 multiply, 2 screen, 3 overlay, 4 darken, 5 lighten, 6 color-dodge, 7 color-burn, 8 hard-light, 9 soft-light, 10 difference, 11 exclusion.
 
 ### Swatches (optional trailing section)

@@ -11,6 +11,20 @@ namespace textcmd
 {
 inline TextTool& tool(AppState& s) { return static_cast<TextTool&>(s.tools.get(ToolId::Text)); }
 
+// Gives the state its fonts, and keeps frame text laid out after every change.
+inline void useFonts(AppState& s, const GlyphOutliner& fonts)
+{
+    s.fonts = &fonts;
+    s.drawing.setDerive(
+        [&fonts](Document& doc)
+        {
+            for (const Shape* shape : allShapes(doc))
+                if (isFrameText(*shape))
+                    if (Shape* mine = findShape(doc, shape->id))
+                        reflow(*mine, fonts);
+        });
+}
+
 inline bool editing(AppState& s) { return tool(s).editing(); }
 
 inline void type(AppState& s, std::string_view text)

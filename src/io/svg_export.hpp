@@ -66,14 +66,15 @@ inline void putPathData(std::ostream& out, const Path& path)
 // as the canvas draws nothing for it.
 inline bool hasLine(const Shape& s)
 {
-    return std::any_of(s.subpaths.begin(), s.subpaths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
+    const std::vector<Path>& paths = drawnPaths(s);
+    return std::any_of(paths.begin(), paths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
 }
 
 // The path data of every path of the shape, one after the other.
 inline void putShapeData(std::ostream& out, const Shape& s)
 {
     bool first = true;
-    for (const Path& path : s.subpaths)
+    for (const Path& path : drawnPaths(s))
     {
         if (path.anchors.empty())
             continue;
@@ -175,7 +176,7 @@ inline void putShape(std::ostream& out, const Shape& shape, std::size_t index)
         putGradient(out, *st.stroke->gradient(), strokeId, st.opacity);
     out << "  <path d=\"";
     putShapeData(out, s);
-    out << "\"" << (s.fillRule == ShapeFillRule::EvenOdd ? " fill-rule=\"evenodd\"" : "") << ' ';
+    out << "\"" << (drawnFillRule(s) == ShapeFillRule::EvenOdd ? " fill-rule=\"evenodd\"" : "") << ' ';
     putPaintAttribute(out, "fill", st.fill, fillId, st.opacity);
     out << "\" ";
     putPaintAttribute(out, "stroke", st.stroke, strokeId, st.opacity);

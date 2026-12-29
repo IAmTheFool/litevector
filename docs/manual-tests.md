@@ -81,3 +81,10 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 - [ ] Change font, size, Bold, Italic and the fill color while typing, and on a selected text with the Selection tool.
 - [ ] Double-click a letter with the Selection tool. Rotate and scale a text, then edit it: it stays rotated and scaled.
 - [ ] Save, close, reopen: the text can still be edited. Type Nepali with your keyboard layout or IME.
+
+### Frame text (step 8.3)
+
+- [ ] Drag a box and type until it overflows: lines wrap, a red `+` appears. Drag a scale handle: the text reflows at the same size.
+- [ ] Click the edge of a circle and of a star, and type: the lines follow the shape.
+- [ ] Click a curve and type; Alt-click a circle. Move its points with Direct Selection: the letters follow.
+- [ ] Rotate a text box; undo; save, reopen and edit each kind; export SVG and compare.

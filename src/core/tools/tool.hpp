@@ -154,6 +154,7 @@ struct ToolOverlay
     std::vector<SnapMark> snapMarks; // temporary alignment lines: what the pointer snapped to
     std::optional<std::pair<Point, Point>> textCaret;     // the Text tool's caret
     std::vector<std::array<Point, 4>> textSelection;      // and its selected parts, as quads
+    bool textInFrame = false; // the text being typed has a path, which stays shown
 };
 
 // A path under construction is drawn as an outline: no fill until it is a shape.

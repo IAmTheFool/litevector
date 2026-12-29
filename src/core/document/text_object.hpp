@@ -15,12 +15,27 @@
 
 inline constexpr std::size_t kMaxTextBytes = 5000;
 
+// Point text: the paths ARE the letters. Area and Path text: the paths are the
+// frame the user edits, and `glyphs` (laid into it, or along it) is what shows.
+enum class TextFlow : std::uint8_t
+{
+    Point,
+    Area,
+    Path,
+};
+
 struct TextObject
 {
     std::string text; // UTF-8, lines separated by '\n'
     FontSpec font;
     Affine placement;           // from the text (start of the first baseline at 0, 0) to the document
-    std::uint64_t outlines = 0; // outlineHash of the paths made from the above; not saved
+    // Point: outlineHash of the paths made from the above. Area and Path: the key
+    // of everything `glyphs` was made from (flow.hpp). Not saved.
+    std::uint64_t outlines = 0;
+    TextFlow flow = TextFlow::Point;
+    double start = 0;         // Path: where the text begins, 0 to 1 along the path
+    std::vector<Path> glyphs; // Area and Path: the letters, in the document
+    bool overflow = false;    // Area and Path: some of the text did not fit
 
     friend bool operator==(const TextObject&, const TextObject&) = default;
 };

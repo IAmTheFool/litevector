@@ -35,7 +35,7 @@ public:
                 optionedit::syncFromSelection(state_, state_); // and so do the tool options
                 damage_.poll();
             });
-        state_.fonts = &fonts_;
+        textcmd::useFonts(state_, fonts_);
         ui_.setRoot(rootView_.view());
         installTextInput(ui_, state_, rootView_.menuState());
         state_.releaseFocus = [this] { ui_.clearFocus(); };

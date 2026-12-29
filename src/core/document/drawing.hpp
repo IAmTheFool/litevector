@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -60,6 +61,7 @@ public:
     // ---- adding and removing ----
     // Puts a shape on top inside `parent` (a layer or a group, else the first layer)
     // as one undo step and returns its new id (the id in `shape` is ignored).
+    void setDerive(std::function<void(Document&)> derive) { derive_ = std::move(derive); }
     NodeId addShape(Shape shape, NodeId parent = 0) { return addShapes({std::move(shape)}, parent).front(); }
     // Puts several shapes on top as ONE undo step (duplicate); returns their ids in order.
     std::vector<NodeId> addShapes(std::vector<Shape> shapes, NodeId parent = 0)
@@ -92,8 +94,7 @@ public:
     void clear()
     {
         std::vector<NodeId> all;
-        for (const Shape& s : shapes())
-            all.push_back(s.id);
+        for (const Shape& s : shapes()) all.push_back(s.id);
         removeShapes(all);
     }
 
@@ -274,7 +275,8 @@ public:
 
 private:
     static int clampSize(int v) { return std::clamp(v, kMinPageSize, kMaxPageSize); }
-    void touch() { ++revision_; }
+    void touch() { if (derive_) derive_(document_); ++revision_; } // derive_: text reflow
+    std::function<void(Document&)> derive_;
     bool runIfAny(std::unique_ptr<Command> cmd)
     {
         commitEdit(); // `cmd` adds, removes or replaces: a drag does not change what it read

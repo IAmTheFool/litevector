@@ -56,10 +56,10 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
                 return s.id;
             continue;
         }
-        const bool onFill = s.style.fill && pathsContain(s.subpaths, s.fillRule, p);
+        const bool onFill = s.style.fill && pathsContain(drawnPaths(s), drawnFillRule(s), p);
         const bool onStroke =
-            s.style.stroke && distanceToPaths(s.subpaths, p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
-        if (onFill || onStroke)
+            s.style.stroke && distanceToPaths(drawnPaths(s), p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
+        if (onFill || onStroke || (isFrameText(s) && onPathLine(s, p, tolerance))) // a frame also by its path
             return s.id;
     }
     // Nothing visible here: a shape with no paint can still be picked by its line,

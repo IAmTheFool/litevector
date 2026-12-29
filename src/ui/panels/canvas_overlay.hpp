@@ -59,7 +59,9 @@ inline void selectionOutlines(CanvasContext& ctx, const Drawing& d, const Select
     for (NodeId id : sel.shapeIds(d.document()))
         if (const Shape* s = d.find(id); s && pathsBounds(s->subpaths))
         {
-            traceShape(ctx, *s);
+            ctx.beginPath(); // its own path, which for a frame text is not the letters
+            for (const Path& path : s->subpaths)
+                addPath(ctx, path);
             ctx.stroke();
         }
 }
@@ -224,7 +226,21 @@ inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Draw
     ctx.save();
     ctx.translate(pg.ox, pg.oy);
     ctx.scale(pg.k, pg.k);
-    if (!toolOv.textCaret) // while typing, outlines over the letters only get in the way
+    for (const Shape* s : allShapes(d.document()))
+        if (isFrameText(*s) && s->text.has_value() && s->text->overflow && isVisible(d.document(), s->id))
+            if (const auto b = pathsBounds(s->subpaths)) // text that did not fit: a red plus
+            {
+                const auto x = toF(b->x1), y = toF(b->y1), r = 5 * px;
+                ctx.setStrokeColor(Color{220, 40, 40, 255});
+                ctx.setLineWidth(2 * px);
+                ctx.beginPath();
+                ctx.moveTo(x - r, y);
+                ctx.lineTo(x + r, y);
+                ctx.moveTo(x, y - r);
+                ctx.lineTo(x, y + r);
+                ctx.stroke();
+            }
+    if (!toolOv.textCaret || toolOv.textInFrame) // over typed letters, outlines only get in the way
         overlay_paint::selectionOutlines(ctx, d, sel, px);
     if (tool == ToolId::Select)
         overlay_paint::selectionBox(ctx, d, sel, px);

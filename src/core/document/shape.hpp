@@ -108,3 +108,17 @@ struct Shape
 
     friend bool operator==(const Shape&, const Shape&) = default;
 };
+
+// Whether the shape is a frame with text in or along it.
+inline bool isFrameText(const Shape& s) { return s.text.has_value() && s.text->flow != TextFlow::Point; }
+
+// What is painted, exported and clicked: the letters of a frame text, else the
+// shape's own paths.
+inline const std::vector<Path>& drawnPaths(const Shape& s)
+{
+    if (s.text.has_value() && s.text->flow != TextFlow::Point)
+        return s.text->glyphs;
+    return s.subpaths;
+}
+
+inline ShapeFillRule drawnFillRule(const Shape& s) { return isFrameText(s) ? ShapeFillRule::NonZero : s.fillRule; }

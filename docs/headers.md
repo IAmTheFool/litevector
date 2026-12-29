@@ -73,7 +73,7 @@ Whether a document keeps the rules of docs/document-model.md, as the first probl
 
 Declares: `validName()`, `validateDocument()`
 
-### `core/document/drawing.hpp` (298 lines)
+### `core/document/drawing.hpp` (300 lines)
 The picture: a document (layers, groups and shapes in a tree, and a page size) and the history of the edits made to it. shapes() lists the shapes in drawing order (the first is at the bottom); document() is the tree itself.  Every change bumps revision(), so a view repaints by comparing revisions instead of every handler remembering to set a dirty flag.  Every edit is one undo step (rule 17 of docs/architecture.md). A drag is made in two parts so it can show live and still be one step: beginEdit() names the shapes, editShape() replaces them as often as the pointer moves, commitEdit() records the whole drag. Replacing the whole document (setDocument, reset: New and Open) starts a fresh history. Drawing owns commands, so it moves but cannot be copied.
 
 Declares: `class Drawing`
@@ -171,20 +171,20 @@ One anchor of one path of one shape.
 
 Declares: `struct AnchorRef`, `class Selection`
 
-### `core/document/shape.hpp` (110 lines)
+### `core/document/shape.hpp` (124 lines)
 How the ends and the corners of a stroke look. The numbers are part of the .litevector format (version 1): never renumber.
 
-Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `enum class BlendMode`, `struct BlendModeInfo`, `blendInfo()`, `struct ShapeStyle`, `dashGapOf()`, `struct Shape`
+Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `enum class BlendMode`, `struct BlendModeInfo`, `blendInfo()`, `struct ShapeStyle`, `dashGapOf()`, `struct Shape`, `isFrameText()`, `drawnPaths()`, `drawnFillRule()`
 
 ### `core/document/shape_list.hpp` (66 lines)
 The shapes of a drawing in drawing order, bottom first, as a read-only list that looks like a vector of shapes: size(), [], front(), back(), begin(), end(). It holds pointers into the document, so it is valid until the next edit (as an iterator into a vector would be). Groups and layers are not in it; see Drawing::document().
 
 Declares: `class ShapeList`
 
-### `core/document/shape_transform.hpp` (83 lines)
+### `core/document/shape_transform.hpp` (91 lines)
 Moving a whole shape, and asking whether it still is what it was made from.
 
-Declares: `fitGradients()`, `unplaceGradients()`, `isText()`, `transformShape()`, `near()`, `isLive()`, `liveOf()`
+Declares: `fitGradients()`, `unplaceGradients()`, `isText()`, `textOf()`, `transformShape()`, `near()`, `isLive()`, `liveOf()`
 
 ### `core/document/snap_targets.hpp` (49 lines)
 What there is to snap to in a document: the guides, the artboards' edges and centers, and the shown shapes (their box edges and centers, their anchors), except the ones in `exclude` (what is being moved).
@@ -206,10 +206,10 @@ The colors and gradients saved with a document. A swatch is a paint with no plac
 
 Declares: `asSwatch()`, `swatchIndex()`, `swatchesSane()`
 
-### `core/document/text_object.hpp` (42 lines)
+### `core/document/text_object.hpp` (57 lines)
 What a text shape was typed as. The shape's paths are the real geometry (they are painted, hit, exported and saved like any other), so a document looks the same where the font is missing. `outlines` is a fingerprint of those paths: once a point is edited it no longer matches, and the shape is just paths. Undo brings both back together.
 
-Declares: `struct TextObject`, `outlineHash()`
+Declares: `enum class TextFlow`, `struct TextObject`, `outlineHash()`
 
 ## `src/core/geometry/`
 
@@ -411,9 +411,19 @@ Declares: `enum class ColorTarget`, `clampStrokeWidth()`, `clampOpacity()`, `cla
 
 ## `src/core/text/`
 
+### `core/text/flow.hpp` (206 lines)
+Frame text: breaking it into the lines a shape has room for, or setting it along a path. Lines break between words; a word wider than the whole frame breaks between characters. Text that does not fit is not shown (`overflow`).
+
+Declares: `textTurn()`, `struct FlowLine`, `struct AreaFlow`, `turned()`, `flowArea()`, `pathLine()`, `flowOnPath()`, `frameKey()`, `reflow()`
+
 ### `core/text/font_spec.hpp` (15 lines)
 
 Declares: `struct FontSpec`
+
+### `core/text/frame_spans.hpp` (88 lines)
+The room a shape leaves for one line of text: the widest stretch that is inside it over the whole height of the line.
+
+Declares: `struct Span`, `class FrameSpans`
 
 ### `core/text/glyph_outliner.hpp` (79 lines)
 Text as paths, asked for through an interface: core/ never includes liteui.hpp, so the code that knows about fonts is handed in from ui/ (ui/text/liteui_glyph_outliner.hpp).
@@ -425,15 +435,25 @@ Turns the move / line / cubic / close steps of a font outline into Paths.
 
 Declares: `class OutlineBuilder`
 
-### `core/text/text_edit.hpp` (75 lines)
+### `core/text/path_sampler.hpp` (76 lines)
+A path by distance along it: where a point `d` from the start is, and which way the path runs there.
+
+Declares: `class PathSampler`
+
+### `core/text/text_edit.hpp` (83 lines)
 What the Text tool needs besides its session.
 
-Declares: `enum class TextKey`, `cleanText()`, `textStyleFor()`, `textToDocument()`, `textAt()`
+Declares: `enum class TextKey`, `cleanText()`, `textStyleFor()`, `textAt()`, `pathAt()`, `startOn()`
 
-### `core/text/text_shape.hpp` (26 lines)
-Making a shape's paths from its text.
+### `core/text/text_shape.hpp` (35 lines)
+Making a shape's paths, or a frame's letters, from its text.
 
 Declares: `setText()`
+
+### `core/text/text_view.hpp` (282 lines)
+Where things are in a text being edited, in document coordinates: the one thing the Text tool needs to know about point, area and path text.
+
+Declares: `class TextView`, `quadOf()`, `class PointView`, `wordStep()`, `class AreaView`, `class OnPathView`, `makeTextView()`
 
 ## `src/core/tools/`
 
@@ -512,12 +532,17 @@ How near (screen units) counts as "on" something to snap to.
 
 Declares: `class SnapSession`
 
-### `core/tools/text_tool.hpp` (293 lines)
-The Text tool: a click starts point text (or goes into the text under it), typing changes it, a drag selects. Every change is applied to the document at once, and the changes of one session are merged into one undo step: the tool takes its own last step back and makes the new one. When something else has changed the document in between (a color, say), a new step starts.
+### `core/tools/text_tool.hpp` (298 lines)
+The Text tool: a click starts point text (or goes into the text under it), a drag on empty canvas makes a text box, a click on a closed path fills it with text, a click on an open path (or Alt-click on a closed one) types along it. Every change is applied to the document at once, and the changes of one session are merged into one undo step: the tool takes its own last step back and makes the new one. When something else has changed the document in between (a color, say), a new step starts.
 
 Declares: `class TextTool`
 
-### `core/tools/tool.hpp` (208 lines)
+### `core/tools/text_tool_keys.hpp` (53 lines)
+What the keys do in a text session. Included at the end of text_tool.hpp.
+
+Declares: `key()`
+
+### `core/tools/tool.hpp` (209 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
@@ -576,12 +601,12 @@ Declares: `class ZoomView`
 
 Declares: `baseName()`
 
-### `io/litevector_file.hpp` (294 lines)
+### `io/litevector_file.hpp` (276 lines)
 The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W). A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
 
-Declares: `versionOf()`, `putChannels()`, `putPaint()`, `putName()`, `putPath()`, `putLive()`, `putShapeBody()`, `putNode()`, `writeDocument()`, `write()`
+Declares: `versionOf()`, `putChannels()`, `putPaint()`, `putName()`, `putLive()`, `putShapeBody()`, `putNode()`, `writeDocument()`, `write()`
 
-### `io/litevector_read.hpp` (270 lines)
+### `io/litevector_read.hpp` (273 lines)
 Reading and saving .litevector files; the writer is in litevector_file.hpp.
 
 Declares: `struct Loaded`, `readName()`, `readNode()`, `readArtboard()`, `parse()`, `read()`, `saveAtomically()`, `save()`, `loadFile()`, `load()`
@@ -596,12 +621,12 @@ Reading one shape of a .litevector file: its flags, colors, paths and (see litev
 
 Declares: `readFlag()`, `readChannels()`, `readPaint()`, `readAnchor()`, `readPath()`, `readLive()`, `readShape()`
 
-### `io/litevector_text.hpp` (63 lines)
-The text of a text shape: a prefix before its S or M line, T <text> <family> <size> <weight> <italic> <a> <b> <c> <d> <e> <f> with both strings as "<length in bytes> <the bytes>". The paths follow on the shape's own lines as for any shape, so no font is needed to open a file.
+### `io/litevector_text.hpp` (114 lines)
+The text of a text shape: a prefix before its S or M line, T <text> <family> <size> <weight> <italic> <a> <b> <c> <d> <e> <f> with both strings as "<length in bytes> <the bytes>". A frame text has F instead, and after <f>: <flow> <start> <overflow> <count> and that many paths, its letters. The shape's own paths follow on its lines as for any shape, so no font is needed to open a file.
 
-Declares: `putString()`, `putText()`, `readText()`
+Declares: `putString()`, `putPath()`, `putText()`, `readText()`
 
-### `io/svg_export.hpp` (273 lines)
+### `io/svg_export.hpp` (274 lines)
 SVG export: the page as the viewBox, each shape as one <path>, in drawing order. Colors are written as #rrggbb with separate fill-opacity and stroke-opacity (the shape's opacity times each color's alpha), which is how the canvas paints them. Shapes outside the page are written too; the viewBox crops them. Groups are not written, except as the <g> of a clipping mask, a see-through or a blended group. Numbers go through io/text_numbers.hpp, so the output is the same on every machine.
 
 Declares: `putNumber()`, `putPoint()`, `putPathData()`, `hasLine()`, `putShapeData()`, `putHex()`, `capName()`, `joinName()`, `putGradient()`, `putPaintAttribute()`, `putShape()`, `putLayerStart()`, `putClipStart()`, `writeSvg()`, `write()`, `toString()`, `save()`
@@ -703,10 +728,10 @@ Where things are in the Swatches panel: a header with the "+" and "-" buttons at
 
 Declares: `enum class Part`, `struct Hit`, `cellX()`, `cellY()`, `height()`, `hit()`
 
-### `state/text_commands.hpp` (100 lines)
+### `state/text_commands.hpp` (116 lines)
 What the text bar, the keyboard and a double-click do, without UI.
 
-Declares: `tool()`, `editing()`, `type()`, `key()`, `sync()`, `editAt()`, `shownFont()`, `changeFont()`
+Declares: `tool()`, `useFonts()`, `editing()`, `type()`, `key()`, `sync()`, `editAt()`, `shownFont()`, `changeFont()`
 
 ### `state/tool_state.hpp` (45 lines)
 What the user draws with: the look new shapes get, which of its two colors the palette changes, the tools and which one is active, the colors used recently, and the clipboard.
@@ -787,7 +812,7 @@ The strip across the top of the canvas while a group is being edited from inside
 
 Declares: `struct Crumb`, `paintBreadcrumb()`, `crumbAt()`
 
-### `ui/panels/canvas_overlay.hpp` (237 lines)
+### `ui/panels/canvas_overlay.hpp` (253 lines)
 What is drawn over the picture: selection outlines, the Select tool's box and handles, the anchors and handles (Direct Selection, Anchor Point, Scissors), and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `gradientLine()`, `paintOverlays()`
@@ -872,7 +897,7 @@ The modal "Rename" dialog (Overlay::RenameDialog, zIndex 170) for the node in st
 
 Declares: `class RenameDialog`
 
-### `ui/panels/shape_paint.hpp` (149 lines)
+### `ui/panels/shape_paint.hpp` (150 lines)
 Drawing one shape with the canvas path API: the one place that turns the document's paths and styles into liteui calls. The caller has already set up the translate/scale that maps document units onto the canvas.
 
 Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `toCanvasGradient()`, `setPaint()`, `drawable()`, `toCanvasFillRule()`, `addPath()`, `tracePath()`, `traceShape()`, `drawShape()`

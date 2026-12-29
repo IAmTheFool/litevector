@@ -116,24 +116,6 @@ inline void putName(std::ostream& out, const std::string& name)
     out.write(name.data(), static_cast<std::streamsize>(name.size()));
 }
 
-inline void putPath(std::ostream& out, const Path& path)
-{
-    textnum::putInt(out, path.closed ? 1 : 0);
-    out.put(' ');
-    textnum::putSize(out, path.anchors.size());
-    out.put('\n');
-    for (const Anchor& a : path.anchors)
-    {
-        for (const double v : {a.pos.x, a.pos.y, a.in.x, a.in.y, a.out.x, a.out.y})
-        {
-            textnum::putReal(out, v);
-            out.put(' ');
-        }
-        textnum::putInt(out, a.smooth ? 1 : 0);
-        out.put('\n');
-    }
-}
-
 // 0 for a shape that is only a path; otherwise the kind (LiveKind) and its eleven
 // numbers: width height radius count innerPercent, then the placement a b c d e f.
 inline void putLive(std::ostream& out, const std::optional<LiveShape>& live)
