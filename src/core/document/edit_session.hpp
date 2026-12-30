@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <memory>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include "core/document/commands.hpp"
@@ -21,11 +22,13 @@ public:
     // open edit first.
     void begin(const Document& doc, const std::vector<NodeId>& ids)
     {
-        before_.clear();
-        groups_.clear();
+        discard();
         for (NodeId id : ids)
             if (const Shape* s = findShape(doc, id))
+            {
+                index_.emplace(id, before_.size());
                 before_.push_back(*s);
+            }
             else if (const Node* n = findNode(doc, id); n && isGroup(n->content))
                 groups_.push_back({id, std::get<Group>(n->content), {}});
         open_ = !before_.empty() || !groups_.empty();
@@ -47,8 +50,8 @@ public:
     // The shape as it was when the edit began, or null.
     const Shape* start(NodeId id) const
     {
-        const auto it = std::find_if(before_.begin(), before_.end(), [id](const Shape& s) { return s.id == id; });
-        return it == before_.end() ? nullptr : &*it;
+        const auto it = index_.find(id);
+        return it == index_.end() ? nullptr : &before_[it->second];
     }
 
     // The shape in the document that this edit may change, or null.
@@ -107,11 +110,13 @@ public:
     {
         open_ = false;
         before_.clear();
+        index_.clear();
         groups_.clear();
     }
 
 private:
     bool open_ = false;
     std::vector<Shape> before_; // the shapes as they were at begin()
+    std::unordered_map<NodeId, std::size_t> index_; // where each id is in before_
     std::vector<GroupLookCommand::Change> groups_; // `after` is filled in at commit()
 };
