@@ -123,17 +123,18 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, bool outline, 
             draw(*step.shape);
 }
 
-// Backdrop, page, shapes (bottom first, also outside the page: it is a pasteboard),
-// the selection and tool overlays, scrollbars.
-inline void paintCanvas(CanvasContext& ctx, const Viewport& vp, const Drawing& drawing, const CanvasExtras& x)
+// The canvas is two layers, one over the other, so that the artwork (slow with many
+// shapes) is only painted again when it or the view changes.
+
+// The lower layer: backdrop, page, grid and shapes (bottom first, also outside the
+// page: it is a pasteboard).
+inline void paintArtwork(CanvasContext& ctx, const Viewport& vp, const Drawing& drawing, const CanvasExtras& x)
 {
-    const float w = ctx.width(), h = ctx.height();
     ctx.setFillColor(Color{30, 30, 30});
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, ctx.width(), ctx.height());
 
     const PageGeometry pg = pageGeometry(vp);
     const ViewGeometry& g = pg.view;
-    const float k = pg.k, ox = pg.ox, oy = pg.oy;
     const Document& doc = drawing.document();
 
     ctx.save();
@@ -146,10 +147,26 @@ inline void paintCanvas(CanvasContext& ctx, const Viewport& vp, const Drawing& d
         paintGrid(ctx, pg, x.aids->gridSpacing, toF(g.availW), toF(g.availH));
 
     ctx.save(); // shapes, in document units
-    ctx.translate(ox, oy);
-    ctx.scale(k, k);
-    paintPicture(ctx, doc, x.outlineMode, 1.0f / k, x.isolation);
+    ctx.translate(pg.ox, pg.oy);
+    ctx.scale(pg.k, pg.k);
+    paintPicture(ctx, doc, x.outlineMode, 1.0f / pg.k, x.isolation);
     ctx.restore();
+    ctx.restore();
+}
+
+// The upper layer, transparent where it draws nothing: guides, artboard marks, the
+// selection and tool overlays, scrollbars, breadcrumb, rulers.
+inline void paintChrome(CanvasContext& ctx, const Viewport& vp, const Drawing& drawing, const CanvasExtras& x)
+{
+    const float w = ctx.width(), h = ctx.height();
+    const PageGeometry pg = pageGeometry(vp);
+    const ViewGeometry& g = pg.view;
+    const Document& doc = drawing.document();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, toF(g.availW), toF(g.availH));
+    ctx.clip();
 
     if (x.aids && x.aids->showGuides)
         paintGuides(ctx, pg, doc, x.aids->guideDrag, toF(g.availW), toF(g.availH));

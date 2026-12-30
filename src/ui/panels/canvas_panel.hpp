@@ -20,8 +20,10 @@
 //
 // The wheel zooms about the pointer.
 //
-// Repaint is by comparing revisions once per frame (the picture, the selection, the
-// view, the tool's preview): the whole canvas is redrawn when any of them moved.
+// Two canvases, one over the other: the artwork below, and above it everything
+// else, which also gets the input. Each is repainted when its own revisions
+// move (checked once per frame), so selecting or hovering does not repaint the
+// artwork.
 class CanvasPanel
 {
 public:
@@ -30,9 +32,12 @@ public:
         canvas_.isCanvas = true;
         // Sits in a row next to the tool strip: it takes the width that is
         // left, and stretches to the row's height.
-        canvas_.style.width = Size::fit();
-        canvas_.style.height = Size::fit();
-        canvas_.style.flexGrow = 1;
+        layers_.style.width = Size::fit();
+        layers_.style.height = Size::fit();
+        layers_.style.flexGrow = 1;
+        artwork_.isCanvas = true;
+        fillParent(artwork_);
+        fillParent(canvas_);
         canvas_.style.cursor = [this]
         {
             if (state_.viewport.drag() == ViewDrag::Pan)
@@ -60,22 +65,28 @@ public:
         };
         canvas_.onBlur = [this] { pointer_.setSpaceHeld(false); }; // a key-up can no longer arrive
 
-        canvas_.onPaint = [this](CanvasContext& ctx)
+        artwork_.onPaint = [this](CanvasContext& ctx)
         {
             const auto began = PaintLog::Clock::now();
             // The display scale is only known here, not in onLayout.
             state_.viewport.setDpr(ctx.devicePixelRatio());
-            seen_ = stamp();
-            ToolOverlay overlay;
-            pointer_.shownTool().overlay(overlay);
-            paintCanvas(ctx, state_.viewport, state_.drawing,
-                        CanvasExtras{state_.selection, state_.activeTool, overlay, state_.outlineMode, dropHover_,
-                                     state_.scope.isolation(state_.drawing.document()), &crumbs_, &state_, state_.target == ColorTarget::Stroke,
-                                     state_.activeArtboard()});
+            artworkSeen_ = artworkStamp();
+            const ToolOverlay none;
+            paintArtwork(ctx, state_.viewport, state_.drawing, extras(none));
             if (PaintLog::enabled())
                 paintLog_.painted(began, state_.drawing.shapes().size(), state_.viewport.zoom());
         };
-        canvas_.canvasDamage = damage.watch([this] { return PaintLog::enabled() || !seen_ || *seen_ != stamp(); });
+        artwork_.canvasDamage = damage.watch(
+            [this] { return PaintLog::enabled() || !artworkSeen_ || *artworkSeen_ != artworkStamp(); });
+        canvas_.onPaint = [this](CanvasContext& ctx)
+        {
+            state_.viewport.setDpr(ctx.devicePixelRatio());
+            seen_ = stamp();
+            ToolOverlay overlay;
+            pointer_.shownTool().overlay(overlay);
+            paintChrome(ctx, state_.viewport, state_.drawing, extras(overlay));
+        };
+        canvas_.canvasDamage = damage.watch([this] { return !seen_ || *seen_ != stamp(); });
         // Fires on every relayout (window resize included) with the final size.
         canvas_.onLayout = [this](float, float, float w, float h) { state_.viewport.setViewSize(w, h); };
 
@@ -144,11 +155,13 @@ public:
             setDropHover(false);
             openDroppedGuarded(state_, e.paths);
         };
+        layers_.addChild(artwork_);
+        layers_.addChild(canvas_);
     }
     CanvasPanel(const CanvasPanel&) = delete;
     CanvasPanel& operator=(const CanvasPanel&) = delete;
 
-    View& view() { return canvas_; }
+    View& view() { return layers_; }
 
 private:
     // Everything whose change needs a repaint, as one comparable value.
@@ -161,15 +174,47 @@ private:
                      state_.activeArtboard()};
     }
 
+    // What the artwork layer shows. All of it is in stamp() too.
+    using ArtworkStamp = std::tuple<unsigned, unsigned, bool, NodeId, bool, double>;
+    ArtworkStamp artworkStamp() const
+    {
+        return ArtworkStamp{state_.drawing.revision(), state_.viewport.revision(), state_.outlineMode,
+                            state_.scope.isolation(state_.drawing.document()), state_.showGrid,
+                            static_cast<double>(state_.gridSpacing)};
+    }
+
+    CanvasExtras extras(const ToolOverlay& overlay)
+    {
+        return CanvasExtras{state_.selection, state_.activeTool, overlay, state_.outlineMode, dropHover_,
+                            state_.scope.isolation(state_.drawing.document()), &crumbs_, &state_,
+                            state_.target == ColorTarget::Stroke, state_.activeArtboard()};
+    }
+
+    // Both layers cover the panel. zIndex -1 keeps them under menus and popups.
+    static void fillParent(View& v)
+    {
+        v.style.position = Position::Absolute;
+        v.style.left = 0.0f;
+        v.style.top = 0.0f;
+        v.style.right = 0.0f;
+        v.style.bottom = 0.0f;
+        v.style.width = Size::fit();
+        v.style.height = Size::fit();
+        v.style.zIndex = -1;
+    }
+
     void setDropHover(bool on) { dropHover_ = on; }
 
     AppState& state_;
     CanvasPointer pointer_;
     GuidePointer guides_;
-    View canvas_;
+    View layers_;  // holds the two canvases
+    View artwork_; // below
+    View canvas_;  // above: the rest of the picture, and all input
 
     std::vector<Crumb> crumbs_; // as last painted
     bool dropHover_ = false;
-    std::optional<Stamp> seen_; // what the last paint showed
+    std::optional<Stamp> seen_; // what the upper layer last showed
+    std::optional<ArtworkStamp> artworkSeen_;
     PaintLog paintLog_;
 };
