@@ -31,3 +31,10 @@ inline std::string saveName(const std::string& title)
         return title.substr(0, title.size() - 4) + ".litevector";
     return "untitled.litevector";
 }
+
+// The name to suggest for a PNG: "logo.svg" or "logo.litevector" -> "logo.png".
+inline std::string pngName(const std::string& title)
+{
+    const std::size_t dot = title.rfind('.');
+    return (dot == std::string::npos || dot == 0 ? std::string("untitled") : title.substr(0, dot)) + ".png";
+}

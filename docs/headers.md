@@ -407,6 +407,33 @@ What the Transform panel does with the numbers typed in it: X, Y, width, height 
 
 Declares: `enum class Ref`, `enum class Field`, `refPoint()`, `struct Frame`, `frameOf()`, `affineFor()`, `formatNumber()`, `parseNumber()`
 
+## `src/core/raster/`
+
+### `core/raster/blend.hpp` (66 lines)
+Premultiplied color and how one picture goes onto another, with the separable blend modes as the W3C "Compositing and Blending" text defines them (which is what SVG viewers and the canvas use).
+
+Declares: `struct Pixel`, `scaled()`, `over()`, `mixChannel()`, `blendOver()`
+
+### `core/raster/coverage.hpp` (153 lines)
+Which part of each pixel a set of polygons covers. Every pixel row is cut into kSubRows lines; along a line the covered stretches are exact. Overlapping polygons are resolved by the fill rule before anything is added up, so overlaps never come out darker or lighter.
+
+Declares: `struct Edge`, `struct Area`, `class Scanner`
+
+### `core/raster/render.hpp` (176 lines)
+The first artboard of a document as RGBA pixels, at any scale, without a window: what PNG export writes. The picture is made in horizontal bands, so the working memory of layers and clips does not grow with the picture.
+
+Declares: `struct Options`, `struct Size`, `struct Image`, `pixelSize()`, `class Band`, `byteOf()`, `render()`
+
+### `core/raster/scene.hpp` (165 lines)
+A document as a list of things to paint at one scale: the same steps, in the same order, as the canvas and the SVG export walk (paintSteps), with every shape already turned into pixel polygons and its paint.
+
+Declares: `class Source`, `struct Step`, `fillArea()`, `strokeArea()`, `addShape()`, `buildScene()`
+
+### `core/raster/stroker.hpp` (212 lines)
+A stroke as polygons: a quad along every piece of the flattened path, a wedge at every corner and a cap at every end, all turned the same way, so that a non-zero fill of them is their union. Works in pixel coordinates.
+
+Declares: `struct Vertex`, `struct Polyline`, `flattened()`, `dashed()`, `class Stroker`
+
 ## `src/core/style/`
 
 ### `core/style/style_defaults.hpp` (93 lines)
@@ -606,10 +633,10 @@ Reads a document to open, whichever kind of file it is: `.svg` is imported, ever
 
 Declares: `struct OpenedDocument`, `loadDocument()`
 
-### `io/file_name.hpp` (33 lines)
+### `io/file_name.hpp` (40 lines)
 "C:\a\b\pic.litevector" or "/a/b/pic.litevector" -> "pic.litevector"
 
-Declares: `baseName()`, `isSvgName()`, `saveName()`
+Declares: `baseName()`, `isSvgName()`, `saveName()`, `pngName()`
 
 ### `io/litevector_file.hpp` (276 lines)
 The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W). A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
@@ -765,7 +792,7 @@ Changing the tool options (the options bar) also changes the selected shapes tha
 
 Declares: `beginGesture()`, `endGesture()`, `set()`, `barTool()`, `syncFromSelection()`
 
-### `state/overlays.hpp` (73 lines)
+### `state/overlays.hpp` (75 lines)
 The popups and dialogs that can cover the window. The order IS the priority: a later one is shown over an earlier one (it matches their zIndex in the UI), takes the Escape key first, and counts as "on top".
 
 Declares: `enum class Overlay`, `class Overlays`
@@ -784,6 +811,11 @@ Declares: `cellX()`, `hit()`
 An action that waits for the user's answer to "Save changes?".  request() runs the action now when there is nothing to lose. Otherwise it holds it, and the answer calls proceed() (Save that worked, or Don't save) or cancel() (Cancel). A newer request replaces one that is still waiting: the last request wins, so closing the window is never swallowed by an earlier question.
 
 Declares: `class PendingAction`
+
+### `state/png_export.hpp` (76 lines)
+File > Export PNG: the scale typed in the dialog, and the background job that draws the picture and writes it. Writing the PNG needs liteui, which state/ may not include, so the UI hands the writer in.
+
+Declares: `parseScale()`, `sizeText()`, `exportPngAsync()`
 
 ### `state/status_text.hpp` (36 lines)
 What the status bar says about the state. Presentation, so it lives beside AppState and not in it: the state classes hold data and operations only.
@@ -820,14 +852,14 @@ What the Transform panel does, as functions of the state (see core/ops/transform
 
 Declares: `frame()`, `apply()`, `applyText()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (120 lines)
+### `state/ui_state.hpp` (125 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
 
 Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (205 lines)
+### `ui/app_menus.hpp` (212 lines)
 The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `keyForLetter()`, `makeAppMenus()`
@@ -847,7 +879,12 @@ The file commands, shared by the buttons, the shortcuts and the "Save changes?" 
 
 Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`
 
-### `ui/root_view.hpp` (114 lines)
+### `ui/png_writer.hpp` (22 lines)
+The PngWriter of the app: liteui's encoder, which writes to a temporary file and renames it, so a failed export leaves no half file.
+
+Declares: `writePng()`
+
+### `ui/root_view.hpp` (117 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -973,6 +1010,11 @@ Declares: `class PathDialog`
 The four boolean operations and Outline Stroke, above the Layers panel.
 
 Declares: `class PathfinderPanel`
+
+### `ui/panels/png_dialog.hpp` (151 lines)
+The modal dialog of File > Export PNG (Overlay::PngDialog): the scale, with the size it gives, and whether the page is left transparent. Export asks where to write; Cancel or Esc closes.
+
+Declares: `class PngDialog`
 
 ### `ui/panels/rename_dialog.hpp` (112 lines)
 The modal "Rename" dialog (Overlay::RenameDialog, zIndex 170) for the node in state.renameTarget. Enter or OK renames, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.

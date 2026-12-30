@@ -71,6 +71,13 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     file.items.emplace_back("Save As...", Key::S, ctrlShift, [&state] { saveAsCommand(state); }, noDialog);
     file.items.push_back(MenuItem::sep());
     file.items.emplace_back("Export SVG...", Key::E, ctrlShift, [&state] { exportSvgCommand(state); }, noDialog);
+    file.items.emplace_back("Export PNG...", Key::E, ctrlAlt,
+                            [&state]
+                            {
+                                state.closeOverlay(Overlay::ColorPicker);
+                                state.openOverlay(Overlay::PngDialog);
+                            },
+                            noDialog);
     file.items.push_back(MenuItem::sep());
     file.items.emplace_back("Exit", Key::Unknown, KeyModifiers{},
                             []

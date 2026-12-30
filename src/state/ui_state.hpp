@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include <set>
+#include <string>
 #include "core/document/node_id.hpp"
 #include "core/ops/transform_ops.hpp"
 #include "core/notice/notice.hpp"
@@ -13,12 +14,16 @@ struct UiState
 {
     Notice notice;
 
+    // Export PNG: the scale as last typed.
+    std::string pngScale = "1x";
+
     // The lines of the import report dialog (Overlay::ImportReport).
     std::string importReport;
 
     // View > Outline: every shape drawn as a hairline, no fills (Illustrator's
     // outline mode). A view setting: not part of the document.
     bool outlineMode = false;
+    bool pngTransparent = false; // Export PNG leaves the page out
 
     // The Layers panel: which rows were flipped from their usual open or closed,
     // how far it is scrolled, the node the Rename dialog is for, and a counter
