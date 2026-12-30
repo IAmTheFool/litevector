@@ -23,9 +23,9 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Object commands:** group and ungroup, four arrange commands (bring to front/forward, send backward/to back), six align commands, flip, rotate 90°, join, copy, cut, paste, paste in place, duplicate, arrow-key nudging.
 - **Outline view** (`Ctrl+Shift+Y`), zoom about the pointer, pan, scrollbars.
 - **Undo and redo**, one step per gesture: a whole drag or color-picker drag is one step.
-- **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) **open and export SVG** and **export PNG** (any scale, optionally transparent). Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.
+- **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) **open and export SVG**, **export PNG** (any scale, optionally transparent) and **export vector PDF** (one artboard, or all of them as pages). Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.
 
-LiteVector is young: there is no PDF export yet. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
+LiteVector is young. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
 
 ## Keys and mouse
 

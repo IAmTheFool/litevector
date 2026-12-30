@@ -4,7 +4,7 @@ Anything that behaves oddly or is missing on purpose.
 
 | Issue | Why | Plan |
 |---|---|---|
-| The whole canvas repaints on every change, however small. | Repaint is decided by comparing revision counters (rule 19); there is no per-region damage tracking yet. Fine for documents of a few thousand shapes. | Track a changed box per edit (shape bounds before and after) and use liteui's retained canvas. |
+| The whole canvas repaints on every change, however small. | Repaint is decided by comparing revision counters (rule 19); there is no per-region damage tracking yet. Slow for large ones: see [performance.md](performance.md). | Track a changed box per edit (shape bounds before and after) and use liteui's retained canvas. |
 | There is no clipping to the page: shapes outside it are drawn on the pasteboard, and the SVG export crops them with the `viewBox`. | Matches Illustrator's artboard behavior. | None; this is intended. |
 | The selection box, Align and snapping use the full bounds of a clip group, including what the mask cuts away. | Bounds are taken from every path. | Use the mask's bounds for a clip group. |
 | A clipping mask's own stroke and fill are not drawn. | The same as Illustrator when a mask is made. | Allow painting the mask. |
@@ -28,3 +28,4 @@ Anything that behaves oddly or is missing on purpose.
 | For text on a path, the selection box and the bounds cover the path, not the letters. | Bounds come from the shape's own paths. | Use the letters for bounds. |
 | Pathfinder, Outline Stroke and the other path operations act on a frame text's path, not its letters. | The letters are not the shape's paths. | Use Create Outlines first. |
 | Where the text starts on a path is set by the first click and cannot be dragged. | No handle for it yet. | Add a start handle. |
+| PDF export is RGB only, with no bleed or crop marks. | Documents have no CMYK colors or bleed setting. | Decide if print work needs them. |

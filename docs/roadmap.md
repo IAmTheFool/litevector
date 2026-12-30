@@ -25,7 +25,7 @@ What is done and what comes next. Each phase ends with a working, tested app; a 
 | 7 | Boolean features: unite, subtract, intersect, exclude, Pathfinder, outline stroke, Shape Builder | In progress (7.1, 7.2 done; 7.3 delivered, waiting for checks) |
 | 8 | Text: glyph outlines, point and area text, text on a path, Create Outlines | Not started |
 | 9 | Import and export: SVG import, PNG, multiple artboards, PDF | In progress |
-| 10 | Speed and polish: culling, autosave, system clipboard, installers | Not started |
+| 10 | Speed and polish: culling, autosave, system clipboard, installers | In progress |
 
 Phase 1 comes before the features on purpose: layers, holes, text and boolean results all need the new document model, and it is cheapest to change while the code is small.
 

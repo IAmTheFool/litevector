@@ -14,7 +14,7 @@ Declares: `main()`
 
 ## `src/app/`
 
-### `app/app.hpp` (79 lines)
+### `app/app.hpp` (82 lines)
 The application: owns the AppState, the worker pool, the root view and the window, and connects them (the once-per-frame poll that keeps the style in step with the selection and repaints stale canvases, finished background jobs, the close guard, shortcuts). main() makes one and calls run(). `openPath`, when given, is opened at start like File > Open.
 
 Declares: `class App`
@@ -412,6 +412,18 @@ What the Transform panel does with the numbers typed in it: X, Y, width, height 
 
 Declares: `enum class Ref`, `enum class Field`, `refPoint()`, `struct Frame`, `frameOf()`, `affineFor()`, `formatNumber()`, `parseNumber()`
 
+## `src/core/perf/`
+
+### `core/perf/frame_times.hpp` (47 lines)
+Collects what the canvas took to paint and how far apart the paints were, and gives a line of text for every batch (ui/paint_log.hpp writes them). A batch is 30 paints, or fewer when they are so slow that 5 seconds have gone.
+
+Declares: `class FrameTimes`
+
+### `core/perf/timing_stats.hpp` (25 lines)
+Summing up measured times, for the benchmark and the paint log.
+
+Declares: `struct Summary`, `summarize()`
+
 ## `src/core/raster/`
 
 ### `core/raster/blend.hpp` (66 lines)
@@ -643,10 +655,10 @@ Reads a document to open, whichever kind of file it is: `.svg` is imported, ever
 
 Declares: `struct OpenedDocument`, `loadDocument()`
 
-### `io/file_name.hpp` (76 lines)
+### `io/file_name.hpp` (81 lines)
 "C:\a\b\pic.litevector" or "/a/b/pic.litevector" -> "pic.litevector"
 
-Declares: `baseName()`, `isSvgName()`, `saveName()`, `pngName()`, `artboardPaths()`
+Declares: `baseName()`, `isSvgName()`, `saveName()`, `exportName()`, `pngName()`, `pdfName()`, `artboardPaths()`
 
 ### `io/litevector_file.hpp` (276 lines)
 The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W). A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
@@ -682,6 +694,23 @@ Declares: `putNumber()`, `putPoint()`, `putPathData()`, `hasLine()`, `putShapeDa
 Numbers in a text file, the same on every machine. The iostream operators follow the stream's locale: under one with digit grouping an int is written "1.056", under one with a decimal comma a float is read wrongly. Nothing here uses a locale: writing is std::to_chars and reading is std::from_chars on whole tokens, so what is written can always be read back.
 
 Declares: `putInt()`, `putSize()`, `putReal()`, `class TokenReader`
+
+## `src/io/pdf/`
+
+### `io/pdf/export.hpp` (199 lines)
+PDF export: one page per artboard, everything as paths. The walk is paintSteps, the same as the canvas, the SVG export and the PNG rasterizer. The artwork is written once, as a form that every page places at its own artboard, so all numbers in it are document units. A unit is a CSS pixel (1/96 inch) and a PDF point 1/72 inch, hence the 0.75. Text is already outlines in the document, so no fonts are written. No page color is painted.
+
+Declares: `point()`, `putPaths()`, `putStrokeStyle()`, `putShape()`, `putArtwork()`, `boxAround()`, `write()`, `toString()`, `save()`
+
+### `io/pdf/objects.hpp` (122 lines)
+The bones of a PDF file: numbered objects, the cross-reference table that says where each one starts, and content streams that remember which of those objects they use. Nothing here knows about documents or shapes.
+
+Declares: `num()`, `ref()`, `struct Content`, `class Objects`
+
+### `io/pdf/paint.hpp` (151 lines)
+Fills, strokes and gradients as PDF operators. Alpha goes into graphics states; a gradient is a shading pattern, and one whose stops differ in alpha also gets a soft mask: the same gradient painted in gray.
+
+Declares: `blendName()`, `rgb()`, `class Painter`
 
 ## `src/io/svg_import/`
 
@@ -777,10 +806,10 @@ The Edit and Object menu commands as functions of the state, so the menus, the s
 
 Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
-### `state/file_jobs.hpp` (170 lines)
+### `state/file_jobs.hpp` (193 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
 
-Declares: `refuseWhileBusy()`, `saveFileAsync()`, `exportSvgAsync()`, `saveToCurrentAsync()`, `openFileAsync()`, `openDroppedFrom()`, `openDroppedAsync()`, `openDroppedGuarded()`
+Declares: `refuseWhileBusy()`, `saveFileAsync()`, `exportSvgAsync()`, `exportPdfAsync()`, `saveToCurrentAsync()`, `openFileAsync()`, `openDroppedFrom()`, `openDroppedAsync()`, `openDroppedGuarded()`
 
 ### `state/group_opacity.hpp` (40 lines)
 The selected groups, when nothing but groups is selected: the Opacity slider then fades each as one picture instead of each shape in it.
@@ -874,7 +903,7 @@ Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (214 lines)
+### `ui/app_menus.hpp` (219 lines)
 The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `keyForLetter()`, `makeAppMenus()`
@@ -889,10 +918,15 @@ Turns "has this canvas's picture gone stale?" checks into CanvasDamage.  A canva
 
 Declares: `class DamagePoller`
 
-### `ui/file_commands.hpp` (48 lines)
+### `ui/file_commands.hpp` (51 lines)
 The file commands, shared by the buttons, the shortcuts and the "Save changes?" dialog, so they all behave the same. The pickers are modal and synchronous, so they are safe to call from a click or key handler. Writing and reading the file then run in the background (state/file_jobs.hpp): a command returns as soon as the job is started, and `onDone` (optional) runs on the UI thread when the job is over.
 
-Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`
+Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`, `exportPdfCommand()`
+
+### `ui/paint_log.hpp` (49 lines)
+Measuring the canvas (docs/performance.md). Off unless the environment variable LITEVECTOR_PAINT_LOG names a file. While on, the canvas repaints every frame, so that there is something to time without touching the app, and a line is added to the file for every 30 paints (or 5 seconds).
+
+Declares: `class PaintLog`
 
 ### `ui/png_writer.hpp` (22 lines)
 The PngWriter of the app: liteui's encoder, which writes to a temporary file and renames it, so a failed export leaves no half file.
@@ -904,10 +938,10 @@ Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
 
-### `ui/save_flow.hpp` (28 lines)
+### `ui/save_flow.hpp` (37 lines)
 Asks where to save and starts saving there (the write runs in the background, see state/file_jobs.hpp). False if nothing was started: the user cancelled the picker, or another file job is still running. Otherwise `onDone` runs when the write ended (the notice says whether it worked). The picker is modal and synchronous, so this is safe to call from a click handler.
 
-Declares: `saveWithPicker()`, `exportSvgWithPicker()`
+Declares: `saveWithPicker()`, `exportSvgWithPicker()`, `exportPdfWithPicker()`
 
 ### `ui/text_input.hpp` (93 lines)
 The keyboard while a text is typed on the canvas: every key that edits it, and every typed character, goes to the text before any shortcut. Ctrl shortcuts that are not about the text (save, undo, zoom) still work.
@@ -961,7 +995,7 @@ Drawing code for the canvas panel: everything that calls CanvasContext.
 
 Declares: `toLayerBlend()`, `drawDropOverlay()`, `drawScrollbars()`, `struct CanvasExtras`, `paintPicture()`, `paintCanvas()`
 
-### `ui/panels/canvas_panel.hpp` (170 lines)
+### `ui/panels/canvas_panel.hpp` (175 lines)
 The canvas: fills everything under the toolbars, right of the tool strip. It sets up the view, paints it and accepts dropped files; the picture, the selection and the view live in AppState, and pointer handling is in canvas_pointer.hpp. Pinned in memory, because the callbacks capture `this`.  The wheel zooms about the pointer.  Repaint is by comparing revisions once per frame (the picture, the selection, the view, the tool's preview): the whole canvas is redrawn when any of them moved.
 
 Declares: `class CanvasPanel`

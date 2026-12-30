@@ -6,6 +6,7 @@
 #include "state/option_editing.hpp"
 #include "state/style_editing.hpp"
 #include "ui/damage_poller.hpp"
+#include "ui/paint_log.hpp"
 #include "ui/root_view.hpp"
 #include "ui/text/liteui_glyph_outliner.hpp"
 #include "ui/text_input.hpp"
@@ -36,6 +37,11 @@ public:
                 optionedit::syncFromSelection(state_, state_); // and so do the tool options
                 damage_.poll();
             });
+        // Measuring: a timer asks for frame after frame. Not wake() from the poll
+        // handler: on Windows its posted messages come before WM_PAINT, so a wake
+        // that queues another one means the window never paints.
+        if (PaintLog::enabled())
+            ui_.addInterval(1, [] {});
         textcmd::useFonts(state_, fonts_);
         ui_.setRoot(rootView_.view());
         installTextInput(ui_, state_, rootView_.menuState());

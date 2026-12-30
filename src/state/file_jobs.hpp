@@ -8,6 +8,7 @@
 #include <vector>
 #include "io/file_name.hpp"
 #include "io/litevector_read.hpp"
+#include "io/pdf/export.hpp"
 #include "io/svg_export.hpp"
 #include "state/app_state.hpp"
 #include "state/background_state.hpp"
@@ -86,6 +87,28 @@ inline bool exportSvgAsync(AppState& s, const std::string& path, JobDone onDone 
     const std::size_t artboard = s.activeArtboard();
     s.background.run(
         BackgroundState::Job::Saving, [snap = std::move(snap), path, artboard] { return svg::save(snap, path, artboard); },
+        [&s, path, onDone = std::move(onDone)](workers::Outcome<bool> r)
+        {
+            const bool ok = r.value_or(false);
+            s.notice.set(ok ? "Exported " + baseName(path) : "Could not export " + baseName(path));
+            if (onDone)
+                onDone(ok ? JobResult::Ok : JobResult::Failed);
+        });
+    return true;
+}
+
+// File > Export PDF: like the SVG export. The active artboard, or every artboard
+// as a page of the one file.
+inline bool exportPdfAsync(AppState& s, const std::string& path, bool allArtboards, JobDone onDone = {})
+{
+    if (filejobs::refuseWhileBusy(s))
+        return false;
+    DrawingSnapshot snap = s.drawing.snapshot();
+    s.notice.set("Exporting " + baseName(path) + "...");
+    const std::optional<std::size_t> artboard =
+        allArtboards ? std::nullopt : std::optional<std::size_t>(s.activeArtboard());
+    s.background.run(
+        BackgroundState::Job::Saving, [snap = std::move(snap), path, artboard] { return pdf::save(snap, path, artboard); },
         [&s, path, onDone = std::move(onDone)](workers::Outcome<bool> r)
         {
             const bool ok = r.value_or(false);

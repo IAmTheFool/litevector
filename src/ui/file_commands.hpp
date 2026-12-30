@@ -46,3 +46,6 @@ inline void newCommand(AppState& state)
 
 // File > Export SVG (Ctrl+Shift+E).
 inline bool exportSvgCommand(AppState& state) { return exportSvgWithPicker(state); }
+
+// File > Export PDF.
+inline bool exportPdfCommand(AppState& state, bool allArtboards) { return exportPdfWithPicker(state, allArtboards); }

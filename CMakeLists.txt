@@ -326,6 +326,16 @@ if(LITEVECTOR_TESTS)
         litevector_core litevector_warnings)
     litevector_enable_clang_tidy(litevector_boolean_stress)
 
+    # Speed measurements on a 10,000-object drawing (docs/performance.md): not a
+    # test, so only built when asked for. Use a release preset.
+    add_executable(litevector_perf EXCLUDE_FROM_ALL
+        tests/perf/perf_bench.cpp)
+    target_include_directories(litevector_perf PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(litevector_perf PRIVATE
+        litevector_core litevector_warnings)
+    litevector_enable_clang_tidy(litevector_perf)
+
     # The glyph outlines need liteui and the platform's fonts, not a window.
     add_executable(litevector_glyph_test
         tests/platform/glyph_outline_test.cpp

@@ -78,6 +78,11 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                                 state.openOverlay(Overlay::PngDialog);
                             },
                             noDialog);
+    file.items.emplace_back("Export PDF...", Key::Unknown, KeyModifiers{},
+                            [&state] { exportPdfCommand(state, false); }, noDialog);
+    file.items.emplace_back("Export PDF, All Artboards...", Key::Unknown, KeyModifiers{},
+                            [&state] { exportPdfCommand(state, true); },
+                            [&state, noDialog] { return noDialog() && state.drawing.document().artboards.size() > 1; });
     file.items.push_back(MenuItem::sep());
     file.items.emplace_back("Exit", Key::Unknown, KeyModifiers{},
                             []

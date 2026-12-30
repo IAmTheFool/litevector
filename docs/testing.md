@@ -41,3 +41,5 @@ A second executable, `litevector_glyph_test` (`tests/platform/`, tag `glyphs`), 
 | `text_frame.inc` | `text` | line breaking, shapes, text along a path, reflow and its undo, the `F` record |
 | `text_create_outlines.inc` | `text` | Object > Create Outlines: letters, undo, place in the order, missing fonts |
 | `layering.inc` | `layering` | include direction between layers, no liteui in `core/` `io/` `state/`, no file over 300 lines |
+
+Speed is not tested; it is measured. `litevector_perf` and the paint log are described in [performance.md](performance.md). `cases/perf.inc` checks only the measuring tools.

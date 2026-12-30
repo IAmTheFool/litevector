@@ -11,6 +11,7 @@
 #include "ui/damage_poller.hpp"
 #include "ui/panels/canvas_paint.hpp"
 #include "ui/panels/canvas_pointer.hpp"
+#include "ui/paint_log.hpp"
 
 // The canvas: fills everything under the toolbars, right of the tool strip. It
 // sets up the view, paints it and accepts dropped files; the picture, the
@@ -61,6 +62,7 @@ public:
 
         canvas_.onPaint = [this](CanvasContext& ctx)
         {
+            const auto began = PaintLog::Clock::now();
             // The display scale is only known here, not in onLayout.
             state_.viewport.setDpr(ctx.devicePixelRatio());
             seen_ = stamp();
@@ -70,8 +72,10 @@ public:
                         CanvasExtras{state_.selection, state_.activeTool, overlay, state_.outlineMode, dropHover_,
                                      state_.scope.isolation(state_.drawing.document()), &crumbs_, &state_, state_.target == ColorTarget::Stroke,
                                      state_.activeArtboard()});
+            if (PaintLog::enabled())
+                paintLog_.painted(began, state_.drawing.shapes().size(), state_.viewport.zoom());
         };
-        canvas_.canvasDamage = damage.watch([this] { return !seen_ || *seen_ != stamp(); });
+        canvas_.canvasDamage = damage.watch([this] { return PaintLog::enabled() || !seen_ || *seen_ != stamp(); });
         // Fires on every relayout (window resize included) with the final size.
         canvas_.onLayout = [this](float, float, float w, float h) { state_.viewport.setViewSize(w, h); };
 
@@ -167,4 +171,5 @@ private:
     std::vector<Crumb> crumbs_; // as last painted
     bool dropHover_ = false;
     std::optional<Stamp> seen_; // what the last paint showed
+    PaintLog paintLog_;
 };

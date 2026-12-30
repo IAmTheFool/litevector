@@ -26,3 +26,12 @@ inline bool exportSvgWithPicker(AppState& state, JobDone onDone = {})
         return false;
     return exportSvgAsync(state, *path, std::move(onDone));
 }
+
+// The same for PDF, of the active artboard or of all of them.
+inline bool exportPdfWithPicker(AppState& state, bool allArtboards, JobDone onDone = {})
+{
+    auto path = saveFilePicker("Export PDF", pdfName(state.title), {{"PDF document", "*.pdf"}}, "pdf");
+    if (!path)
+        return false;
+    return exportPdfAsync(state, *path, allArtboards, std::move(onDone));
+}

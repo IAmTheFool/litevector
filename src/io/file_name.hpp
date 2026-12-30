@@ -34,12 +34,17 @@ inline std::string saveName(const std::string& title)
     return "untitled.litevector";
 }
 
-// The name to suggest for a PNG: "logo.svg" or "logo.litevector" -> "logo.png".
-inline std::string pngName(const std::string& title)
+// The title with another extension, or "untitled" with it when the title is not
+// a file name.
+inline std::string exportName(const std::string& title, std::string_view extension)
 {
     const std::size_t dot = title.rfind('.');
-    return (dot == std::string::npos || dot == 0 ? std::string("untitled") : title.substr(0, dot)) + ".png";
+    return (dot == std::string::npos || dot == 0 ? std::string("untitled") : title.substr(0, dot)) + std::string(extension);
 }
+
+// The name to suggest for a PNG: "logo.svg" or "logo.litevector" -> "logo.png".
+inline std::string pngName(const std::string& title) { return exportName(title, ".png"); }
+inline std::string pdfName(const std::string& title) { return exportName(title, ".pdf"); }
 
 // The files of "all artboards": "a/icons.png" and the names "Big", "Small" give
 // "a/icons-Big.png" and "a/icons-Small.png". Characters no file name can hold
