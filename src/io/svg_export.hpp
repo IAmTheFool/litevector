@@ -231,11 +231,14 @@ inline void putClipStart(std::ostream& out, const Shape& mask, std::size_t index
     out << "  <g clip-path=\"url(#" << id << ")\">\n";
 }
 
-inline void writeSvg(std::ostream& out, const Document& doc)
+// One artboard: its rectangle is the viewBox; art outside it is in the file
+// but not shown.
+inline void writeSvg(std::ostream& out, const Document& doc, std::size_t artboard)
 {
-    const int width = doc.width(), height = doc.height();
+    const Artboard& page = doc.artboards[artboardIndex(doc, artboard)];
+    const int width = page.width, height = page.height;
     out << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << width << "\" height=\"" << height
-        << "\" viewBox=\"0 0 " << width << ' ' << height << "\">\n";
+        << "\" viewBox=\"" << page.x << ' ' << page.y << ' ' << width << ' ' << height << "\">\n";
     std::size_t index = 0;
     for (const PaintStep& step : paintSteps(doc))
         if (step.kind == PaintStep::Kind::ClipBegin)
@@ -250,13 +253,13 @@ inline void writeSvg(std::ostream& out, const Document& doc)
 }
 } // namespace detail
 
-inline void write(std::ostream& out, const DrawingSnapshot& snap)
+inline void write(std::ostream& out, const DrawingSnapshot& snap, std::size_t artboard = 0)
 {
-    detail::writeSvg(out, snap.document);
+    detail::writeSvg(out, snap.document, artboard);
 }
-inline void write(std::ostream& out, const Drawing& d)
+inline void write(std::ostream& out, const Drawing& d, std::size_t artboard = 0)
 {
-    detail::writeSvg(out, d.document());
+    detail::writeSvg(out, d.document(), artboard);
 }
 
 inline std::string toString(const Drawing& d)
@@ -267,8 +270,8 @@ inline std::string toString(const Drawing& d)
 }
 
 // Writes the SVG atomically (temporary file, then rename). False on failure.
-inline bool save(const DrawingSnapshot& snap, const std::string& path)
+inline bool save(const DrawingSnapshot& snap, const std::string& path, std::size_t artboard = 0)
 {
-    return litevector::detail::saveAtomically(path, [&](std::ostream& out) { write(out, snap); });
+    return litevector::detail::saveAtomically(path, [&](std::ostream& out) { write(out, snap, artboard); });
 }
 } // namespace svg

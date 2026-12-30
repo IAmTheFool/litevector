@@ -14,7 +14,7 @@ Declares: `main()`
 
 ## `src/app/`
 
-### `app/app.hpp` (78 lines)
+### `app/app.hpp` (79 lines)
 The application: owns the AppState, the worker pool, the root view and the window, and connects them (the once-per-frame poll that keeps the style in step with the selection and repaints stale canvases, finished background jobs, the close guard, shortcuts). main() makes one and calls run(). `openPath`, when given, is opened at start like File > Open.
 
 Declares: `class App`
@@ -42,6 +42,11 @@ A plain 8-bit RGBA color. core/ never includes liteui.hpp, so it cannot use lite
 Declares: `struct Rgba8`
 
 ## `src/core/document/`
+
+### `core/document/artboard_ops.hpp` (122 lines)
+Artboards: the pages of a document. They are rectangles in document units, in a list; artwork does not belong to one. Any change to the list is one command, so adding, deleting, moving, resizing and renaming are each one undo step.
+
+Declares: `artboardBounds()`, `artboardArea()`, `artboardIndex()`, `artboardAt()`, `nextArtboardName()`, `artboardBeside()`, `validArtboardName()`, `class SetArtboardsCommand`, `setArtboardsCommand()`
 
 ### `core/document/clip.hpp` (115 lines)
 Clipping masks. A group with a shape marked `clipping` among its own children shows its other members only inside that shape, the mask. The mask's own paint is kept but not drawn. Should there be several, the bottom one is the mask.
@@ -74,7 +79,7 @@ Whether a document keeps the rules of docs/document-model.md, as the first probl
 Declares: `validName()`, `validateDocument()`
 
 ### `core/document/drawing.hpp` (300 lines)
-The picture: a document (layers, groups and shapes in a tree, and a page size) and the history of the edits made to it. shapes() lists the shapes in drawing order (the first is at the bottom); document() is the tree itself.  Every change bumps revision(), so a view repaints by comparing revisions instead of every handler remembering to set a dirty flag.  Every edit is one undo step (rule 17 of docs/architecture.md). A drag is made in two parts so it can show live and still be one step: beginEdit() names the shapes, editShape() replaces them as often as the pointer moves, commitEdit() records the whole drag. Replacing the whole document (setDocument, reset: New and Open) starts a fresh history. Drawing owns commands, so it moves but cannot be copied.
+The picture: a document (layers, groups and shapes in a tree, and a page size) and the history of the edits made to it. shapes() lists the shapes in drawing order (the first is at the bottom); document() is the tree itself. Every change bumps revision(), so a view repaints by comparing revisions instead of every handler remembering to set a dirty flag. Every edit is one undo step (rule 17 of docs/architecture.md). A drag is made in two parts so it can show live and still be one step: beginEdit() names the shapes, editShape() replaces them as often as the pointer moves, commitEdit() records the whole drag. Replacing the whole document (setDocument, reset: New and Open) starts a fresh history. Drawing owns commands, so it moves but cannot be copied.
 
 Declares: `class Drawing`
 
@@ -83,7 +88,7 @@ The default page (US Letter at 96 dpi), in document units. Shapes are stored in 
 
 Declares: `struct DrawingSnapshot`, `struct Placed`, `enum class ZMove`, `arrangedOrder()`
 
-### `core/document/edit_scope.hpp` (92 lines)
+### `core/document/edit_scope.hpp` (93 lines)
 Where the user is working: the group being edited from inside (the isolation root) and the layer new shapes go to. Session state like the selection (rule 20 of docs/architecture.md): not part of the document, not undone. It lives in DocumentSession and reaches tools through ToolContext.  Every question takes the document and checks the ids against it, so a group or layer that has been deleted, or locked or hidden, simply stops counting; prune() then forgets it. Nothing here needs to be kept in step with an edit by hand.
 
 Declares: `struct EditScope`
@@ -186,7 +191,7 @@ Moving a whole shape, and asking whether it still is what it was made from.
 
 Declares: `fitGradients()`, `unplaceGradients()`, `isText()`, `textOf()`, `transformShape()`, `near()`, `isLive()`, `liveOf()`
 
-### `core/document/snap_targets.hpp` (49 lines)
+### `core/document/snap_targets.hpp` (54 lines)
 What there is to snap to in a document: the guides, the artboards' edges and centers, and the shown shapes (their box edges and centers, their anchors), except the ones in `exclude` (what is being moved).
 
 Declares: `gatherSnapTargets()`
@@ -419,12 +424,12 @@ Which part of each pixel a set of polygons covers. Every pixel row is cut into k
 
 Declares: `struct Edge`, `struct Area`, `class Scanner`
 
-### `core/raster/render.hpp` (176 lines)
-The first artboard of a document as RGBA pixels, at any scale, without a window: what PNG export writes. The picture is made in horizontal bands, so the working memory of layers and clips does not grow with the picture.
+### `core/raster/render.hpp` (179 lines)
+One artboard of a document as RGBA pixels, at any scale, without a window: what PNG export writes. The picture is made in horizontal bands, so the working memory of layers and clips does not grow with the picture.
 
 Declares: `struct Options`, `struct Size`, `struct Image`, `pixelSize()`, `class Band`, `byteOf()`, `render()`
 
-### `core/raster/scene.hpp` (165 lines)
+### `core/raster/scene.hpp` (170 lines)
 A document as a list of things to paint at one scale: the same steps, in the same order, as the canvas and the SVG export walk (paintSteps), with every shape already turned into pixel polygons and its paint.
 
 Declares: `class Source`, `struct Step`, `fillArea()`, `strokeArea()`, `addShape()`, `buildScene()`
@@ -494,6 +499,11 @@ Adds, removes and converts anchors.  click a segment          adds an anchor the
 
 Declares: `class AnchorPointTool`
 
+### `core/tools/artboard_tool.hpp` (170 lines)
+The Artboard tool: drag on empty canvas to make an artboard, drag inside one to move it, drag a handle to resize it. A click makes it the active one. The artwork stays where it is. Nothing changes until the pointer is released, so each gesture is one undo step.
+
+Declares: `class ArtboardTool`
+
 ### `core/tools/box_tools.hpp` (112 lines)
 Puts the unit circle at `center`, with radius `r`, turned by `angle`.
 
@@ -559,7 +569,7 @@ Base of the rectangle, ellipse, line, polygon and star tools. While the pointer 
 
 Declares: `class ShapeTool`
 
-### `core/tools/snap_session.hpp` (80 lines)
+### `core/tools/snap_session.hpp` (81 lines)
 How near (screen units) counts as "on" something to snap to.
 
 Declares: `class SnapSession`
@@ -574,7 +584,7 @@ What the keys do in a text session. Included at the end of text_tool.hpp.
 
 Declares: `key()`
 
-### `core/tools/tool.hpp` (209 lines)
+### `core/tools/tool.hpp` (211 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
@@ -584,7 +594,7 @@ The settings of the shape tools, kept in ToolState and handed to a tool in the T
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (116 lines)
+### `core/tools/tool_registry.hpp` (118 lines)
 Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a letter.
 
 Declares: `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolKey()`
@@ -621,7 +631,7 @@ Scrollbar and pan dragging on top of ZoomView: what the pointer does to the view
 
 Declares: `enum class ViewDrag`, `class Viewport`
 
-### `core/viewport/zoom_view.hpp` (188 lines)
+### `core/viewport/zoom_view.hpp` (238 lines)
 Zoom, fit and scroll position of a page shown in a canvas. Pure arithmetic: no liteui, so it is unit-tested without a window. Viewport (viewport.hpp) adds scrollbar and pan dragging on top of this.  Units zoom      device pixels per document unit (1.0 = pixel-exact on any display) dpr       device pixels per logical unit, reported by the canvas on paint pxScale() logical units per document unit = zoom / dpr scroll*   top-left of the visible part, in zoomed-content logical units The scrollable content is the page plus kViewMargin on every side. An axis on which the content fits is centered and its scroll stays 0. The arithmetic that needs no state (where the bars are, how long a thumb is) is in view_geometry.hpp.
 
 Declares: `class ZoomView`
@@ -633,10 +643,10 @@ Reads a document to open, whichever kind of file it is: `.svg` is imported, ever
 
 Declares: `struct OpenedDocument`, `loadDocument()`
 
-### `io/file_name.hpp` (40 lines)
+### `io/file_name.hpp` (76 lines)
 "C:\a\b\pic.litevector" or "/a/b/pic.litevector" -> "pic.litevector"
 
-Declares: `baseName()`, `isSvgName()`, `saveName()`, `pngName()`
+Declares: `baseName()`, `isSvgName()`, `saveName()`, `pngName()`, `artboardPaths()`
 
 ### `io/litevector_file.hpp` (276 lines)
 The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W). A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
@@ -663,7 +673,7 @@ The text of a text shape: a prefix before its S or M line, T <text> <family> <si
 
 Declares: `putString()`, `putPath()`, `putText()`, `readText()`
 
-### `io/svg_export.hpp` (274 lines)
+### `io/svg_export.hpp` (277 lines)
 SVG export: the page as the viewBox, each shape as one <path>, in drawing order. Colors are written as #rrggbb with separate fill-opacity and stroke-opacity (the shape's opacity times each color's alpha), which is how the canvas paints them. Shapes outside the page are written too; the viewBox crops them. Groups are not written, except as the <g> of a clipping mask, a see-through or a blended group. Numbers go through io/text_numbers.hpp, so the output is the same on every machine.
 
 Declares: `putNumber()`, `putPoint()`, `putPathData()`, `hasLine()`, `putShapeData()`, `putHex()`, `capName()`, `joinName()`, `putGradient()`, `putPaintAttribute()`, `putShape()`, `putLayerStart()`, `putClipStart()`, `writeSvg()`, `write()`, `toString()`, `save()`
@@ -742,10 +752,15 @@ Declares: `struct XmlNode`, `class XmlReader`
 
 ## `src/state/`
 
-### `state/app_state.hpp` (229 lines)
+### `state/app_state.hpp` (246 lines)
 Single source of truth for the app. UI code gets this by reference.  It is the four parts below, side by side, plus the view of the page and the few operations that need more than one part (open a file AND re-fit the view AND tell the user). The parts do not know about each other or about AppState, so each is testable alone and a function that needs only one can take it:  DocumentSession  the drawing, the selection, its name and path, unsaved changes ToolState        the style, tools, active tool, recent colors, clipboard UiState          the notice, dialogs that are open, the hover position PendingAction    an action waiting for the "Save changes?" answer BackgroundState  the file job running on a worker thread, if any (a member, `background`, not a base: its few names are not the state's)  AppState derives from the first three so `state.drawing`, `state.brush`, `state.notice` and so on stay as they are; PendingAction is a private member reached through guard() and friends. What the user is told about the state (status bar text) is in state/status_text.hpp, not here.
 
 Declares: `struct AppState`
+
+### `state/artboard_commands.hpp` (60 lines)
+What the Artboard tool's options bar, the Delete key and the rename dialog do.
+
+Declares: `count()`, `add()`, `canRemove()`, `remove()`, `step()`, `rename()`, `positionText()`
 
 ### `state/background_state.hpp` (76 lines)
 How a background file job ended. Ok         it did what was asked. Failed     it could not (the notice says why). Discarded  it worked, but the document changed while it ran, so its result was thrown away rather than written over the newer work.
@@ -757,12 +772,12 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (125 lines)
+### `state/edit_commands.hpp` (131 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
 Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
-### `state/file_jobs.hpp` (169 lines)
+### `state/file_jobs.hpp` (170 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
 
 Declares: `refuseWhileBusy()`, `saveFileAsync()`, `exportSvgAsync()`, `saveToCurrentAsync()`, `openFileAsync()`, `openDroppedFrom()`, `openDroppedAsync()`, `openDroppedGuarded()`
@@ -782,7 +797,7 @@ Working inside a group (isolation mode), as functions of the state so the tests 
 
 Declares: `enterAt()`, `leave()`, `goTo()`
 
-### `state/layer_commands.hpp` (162 lines)
+### `state/layer_commands.hpp` (163 lines)
 What the Layers panel does, as functions of the state, so the panel only paints and reports clicks and the tests run the same code. Each edit is one undo step.  The buttons act on the selection when there is one, otherwise on the active layer (clicking a layer's row clears the selection).
 
 Declares: `target()`, `canRename()`, `pinActiveLayer()`, `clickRow()`, `toggleOpen()`, `addLayer()`, `remove()`, `move()`, `toggleVisible()`, `toggleLocked()`, `rename()`, `askRename()`, `confirmRename()`
@@ -812,12 +827,12 @@ An action that waits for the user's answer to "Save changes?".  request() runs t
 
 Declares: `class PendingAction`
 
-### `state/png_export.hpp` (76 lines)
+### `state/png_export.hpp` (129 lines)
 File > Export PNG: the scale typed in the dialog, and the background job that draws the picture and writes it. Writing the PNG needs liteui, which state/ may not include, so the UI hands the writer in.
 
-Declares: `parseScale()`, `sizeText()`, `exportPngAsync()`
+Declares: `parseScale()`, `fits()`, `sizeText()`, `exportPngAsync()`, `exportAllPngAsync()`
 
-### `state/status_text.hpp` (36 lines)
+### `state/status_text.hpp` (37 lines)
 What the status bar says about the state. Presentation, so it lives beside AppState and not in it: the state classes hold data and operations only.
 
 Declares: `zoomText()`, `cursorText()`, `statusText()`
@@ -852,14 +867,14 @@ What the Transform panel does, as functions of the state (see core/ops/transform
 
 Declares: `frame()`, `apply()`, `applyText()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (125 lines)
+### `state/ui_state.hpp` (127 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
 
 Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (212 lines)
+### `ui/app_menus.hpp` (214 lines)
 The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `keyForLetter()`, `makeAppMenus()`
@@ -921,6 +936,16 @@ First toolbar: the fill/stroke widget (click to pick a color), None and Swap, th
 
 Declares: `class AppearanceBar`
 
+### `ui/panels/artboard_options.hpp` (47 lines)
+The artboard "panel": the options bar's content while the Artboard tool is chosen. Which artboard is active, and what can be done with it.
+
+Declares: `makeArtboardOptions()`
+
+### `ui/panels/artboard_paint.hpp` (73 lines)
+The artboards on the canvas: the white pages under the artwork, and over it their names, the active one and, for the Artboard tool, its handles.
+
+Declares: `struct CanvasRect`, `onCanvas()`, `paintPages()`, `paintArtboardMarks()`
+
 ### `ui/panels/breadcrumb.hpp` (64 lines)
 The strip across the top of the canvas while a group is being edited from inside: Layer 1 > Group > Group                              Esc: leave Each name but the last can be pressed to step out to it. paintBreadcrumb() leaves in `crumbs` where each one is, for the pointer to find.
 
@@ -931,12 +956,12 @@ What is drawn over the picture: selection outlines, the Select tool's box and ha
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `gradientLine()`, `paintOverlays()`
 
-### `ui/panels/canvas_paint.hpp` (178 lines)
+### `ui/panels/canvas_paint.hpp` (173 lines)
 Drawing code for the canvas panel: everything that calls CanvasContext.
 
 Declares: `toLayerBlend()`, `drawDropOverlay()`, `drawScrollbars()`, `struct CanvasExtras`, `paintPicture()`, `paintCanvas()`
 
-### `ui/panels/canvas_panel.hpp` (168 lines)
+### `ui/panels/canvas_panel.hpp` (170 lines)
 The canvas: fills everything under the toolbars, right of the tool strip. It sets up the view, paints it and accepts dropped files; the picture, the selection and the view live in AppState, and pointer handling is in canvas_pointer.hpp. Pinned in memory, because the callbacks capture `this`.  The wheel zooms about the pointer.  Repaint is by comparing revisions once per frame (the picture, the selection, the view, the tool's preview): the whole canvas is redrawn when any of them moved.
 
 Declares: `class CanvasPanel`
@@ -981,7 +1006,7 @@ What an import left out or approximated, one kind per line, as a modal dialog (O
 
 Declares: `class ImportReportDialog`
 
-### `ui/panels/info_bar.hpp` (76 lines)
+### `ui/panels/info_bar.hpp` (77 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.
 
 Declares: `class InfoBar`
@@ -996,7 +1021,7 @@ The "New document" dialog: a modal overlay (full-window Position::Absolute layer
 
 Declares: `class NewDocumentDialog`
 
-### `ui/panels/page_geometry.hpp` (33 lines)
+### `ui/panels/page_geometry.hpp` (29 lines)
 Where the page sits on the canvas, in logical units: its top-left corner, the document-to-canvas scale and its size. One definition for the code that paints the page and the code that says which part of it changed, so the two cannot disagree by a pixel.
 
 Declares: `struct PageGeometry`, `pageGeometry()`
@@ -1011,12 +1036,12 @@ The four boolean operations and Outline Stroke, above the Layers panel.
 
 Declares: `class PathfinderPanel`
 
-### `ui/panels/png_dialog.hpp` (151 lines)
+### `ui/panels/png_dialog.hpp` (163 lines)
 The modal dialog of File > Export PNG (Overlay::PngDialog): the scale, with the size it gives, and whether the page is left transparent. Export asks where to write; Cancel or Esc closes.
 
 Declares: `class PngDialog`
 
-### `ui/panels/rename_dialog.hpp` (112 lines)
+### `ui/panels/rename_dialog.hpp` (121 lines)
 The modal "Rename" dialog (Overlay::RenameDialog, zIndex 170) for the node in state.renameTarget. Enter or OK renames, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
 
 Declares: `class RenameDialog`
@@ -1046,12 +1071,12 @@ The options bar while there is text to set: font, size, bold, italic. Shown with
 
 Declares: `showsTextOptions()`, `makeTextOptions()`
 
-### `ui/panels/tool_options_bar.hpp` (74 lines)
+### `ui/panels/tool_options_bar.hpp` (79 lines)
 Third toolbar: the options of the active tool, a slider and its value for each (corner radius, polygon sides, star points and inner radius). Built from kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all the time and shows only while its tool is the active one, so the bar keeps its height. The values apply to shapes drawn from now on and to the selected shapes that were drawn with them (option_editing.hpp); with the Selection tool the bar shows the options of the selected shape.
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (96 lines)
+### `ui/panels/tool_strip.hpp` (98 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
@@ -1069,6 +1094,11 @@ The GlyphOutliner that asks liteui (Pango on Linux, DirectWrite on Windows). Use
 Declares: `class LiteUiGlyphOutliner`
 
 ## `src/ui/widgets/`
+
+### `ui/widgets/artboard_icon.hpp` (17 lines)
+The Artboard tool's icon: crop marks. (The other icons are in tool_icons.hpp.)
+
+Declares: `artboardIcon()`
 
 ### `ui/widgets/bar.hpp` (17 lines)
 An empty dark horizontal bar of fixed height; panels fill it with children.

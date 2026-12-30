@@ -1,5 +1,5 @@
 #pragma once
-// The first artboard of a document as RGBA pixels, at any scale, without a
+// One artboard of a document as RGBA pixels, at any scale, without a
 // window: what PNG export writes. The picture is made in horizontal bands, so
 // the working memory of layers and clips does not grow with the picture.
 
@@ -22,6 +22,7 @@ struct Options
 {
     double scale = 1.0;
     bool transparent = false; // else the artwork sits on the white page
+    std::size_t artboard = 0;
 };
 
 struct Size
@@ -36,12 +37,12 @@ struct Image
 };
 
 // Nothing when the scale is out of range or the picture would be too large.
-inline std::optional<Size> pixelSize(const Document& doc, double scale)
+inline std::optional<Size> pixelSize(const Document& doc, double scale, std::size_t artboard = 0)
 {
-    if (!(scale >= kMinScale && scale <= kMaxScale))
+    if (!(scale >= kMinScale && scale <= kMaxScale) || artboard >= doc.artboards.size())
         return std::nullopt;
-    const double w = std::max(1.0, std::round(doc.width() * scale));
-    const double h = std::max(1.0, std::round(doc.height() * scale));
+    const double w = std::max(1.0, std::round(doc.artboards[artboard].width * scale));
+    const double h = std::max(1.0, std::round(doc.artboards[artboard].height * scale));
     if (w > kMaxSide || h > kMaxSide || w * h > static_cast<double>(kMaxPixels))
         return std::nullopt;
     return Size{static_cast<int>(w), static_cast<int>(h)};
@@ -144,10 +145,12 @@ inline std::uint8_t byteOf(float v) { return static_cast<std::uint8_t>(std::lrou
 
 inline std::optional<Image> render(const Document& doc, const Options& options)
 {
-    const std::optional<Size> size = pixelSize(doc, options.scale);
+    const std::optional<Size> size = pixelSize(doc, options.scale, options.artboard);
     if (!size)
         return std::nullopt;
-    const std::vector<Step> scene = buildScene(doc, options.scale);
+    const Artboard& page = doc.artboards[options.artboard];
+    const std::vector<Step> scene =
+        buildScene(doc, options.scale, Point{static_cast<double>(page.x), static_cast<double>(page.y)});
     Image image{size->width, size->height, {}};
     image.rgba.resize(static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 4);
     const int rows = std::clamp((1 << 20) / image.width, 1, 256);
@@ -161,8 +164,8 @@ inline std::optional<Image> render(const Document& doc, const Options& options)
         {
             if (!options.transparent) // the white page goes under the finished artwork
             {
-                const float page = 1.0f - p.a;
-                p = {p.r + page, p.g + page, p.b + page, 1.0f};
+                const float paper = 1.0f - p.a;
+                p = {p.r + paper, p.g + paper, p.b + paper, 1.0f};
             }
             const float undo = p.a > 0 ? 1.0f / p.a : 0.0f;
             image.rgba[out++] = detail::byteOf(p.r * undo);

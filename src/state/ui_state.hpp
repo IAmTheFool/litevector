@@ -23,6 +23,8 @@ struct UiState
     // View > Outline: every shape drawn as a hairline, no fills (Illustrator's
     // outline mode). A view setting: not part of the document.
     bool outlineMode = false;
+    bool renameArtboard = false; // the rename dialog names the active artboard, not a layer
+    bool pngAllArtboards = false;
     bool pngTransparent = false; // Export PNG leaves the page out
 
     // The Layers panel: which rows were flipped from their usual open or closed,

@@ -1,7 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
-#include "core/geometry/point.hpp"
+#include "core/geometry/bounds.hpp"
 #include "core/viewport/view_geometry.hpp"
 
 // Zoom, fit and scroll position of a page shown in a canvas. Pure arithmetic: no
@@ -48,8 +48,8 @@ public:
     {
         const ViewGeometry g = geometry();
         const double k = pxScale();
-        return {(x + scrollX_ - g.offX - kViewMargin) / k,
-                (y + scrollY_ - g.offY - kViewMargin) / k};
+        return {(x + scrollX_ - g.offX - kViewMargin) / k + originX_,
+                (y + scrollY_ - g.offY - kViewMargin) / k + originY_};
     }
 
     // ---- Zoom ---------------------------------------------------------------
@@ -107,13 +107,53 @@ public:
 
     // The page changed size (New, Open): the view fits the new page, like Fit.
     // Does nothing when the size is the same, so the user's zoom is kept.
+    // The document rectangle the view scrolls over starts at (originX, originY).
+    double originX() const { return originX_; }
+    double originY() const { return originY_; }
+
+    // One page of this size at the origin, fitted. Same size: the view is kept.
     void setDocSize(double w, double h)
     {
-        if (w == docW_ && h == docH_)
+        if (originX_ == 0 && originY_ == 0 && w == docW_ && h == docH_)
             return;
-        docW_ = w;
-        docH_ = h;
+        showArea(Bounds{0, 0, w, h}, Bounds{0, 0, w, h});
+    }
+
+    // A new document: the view scrolls over `area` and shows `focus` whole.
+    void showArea(const Bounds& area, const Bounds& focus)
+    {
+        originX_ = area.x0;
+        originY_ = area.y0;
+        docW_ = area.width();
+        docH_ = area.height();
+        focusOn(focus);
+    }
+
+    // Fits `focus` into the view, now or when the view gets a size.
+    void focusOn(const Bounds& focus)
+    {
+        focus_ = focus;
         requestFit();
+    }
+
+    // The area changed under the user's hands: what was on screen stays put, as
+    // far as the scroll limits allow.
+    void keepArea(const Bounds& area)
+    {
+        if (area.x0 == originX_ && area.y0 == originY_ && area.width() == docW_ && area.height() == docH_)
+            return;
+        const ViewGeometry a = geometry();
+        const double atX = a.offX - scrollX_ - originX_ * pxScale();
+        const double atY = a.offY - scrollY_ - originY_ * pxScale();
+        originX_ = area.x0;
+        originY_ = area.y0;
+        docW_ = area.width();
+        docH_ = area.height();
+        const ViewGeometry b = geometry();
+        scrollX_ = b.offX - originX_ * pxScale() - atX;
+        scrollY_ = b.offY - originY_ * pxScale() - atY;
+        clampScroll();
+        touch();
     }
 
     // ---- Canvas reports -------------------------------------------------------
@@ -168,16 +208,26 @@ protected:
             return;
         // The view is viewW x viewH logical units = viewW*dpr x viewH*dpr device
         // pixels, and zoom is in device pixels.
-        const double f = std::min({1.0,
-                                  (viewW_ - 2.0 * kViewMargin) * dpr_ / docW_,
-                                  (viewH_ - 2.0 * kViewMargin) * dpr_ / docH_});
+        const bool whole = !(focus_.width() > 0 && focus_.height() > 0); // nothing chosen
+        const double w = whole ? docW_ : focus_.width(), h = whole ? docH_ : focus_.height();
+        const double f = std::min({1.0, (viewW_ - 2.0 * kViewMargin) * dpr_ / w,
+                                   (viewH_ - 2.0 * kViewMargin) * dpr_ / h});
         zoom_ = std::max(kMinZoom, f);
         scrollX_ = scrollY_ = 0;
+        if (!whole) // the focus in the middle
+        {
+            const ViewGeometry g = geometry();
+            scrollX_ = (focus_.center().x - originX_) * pxScale() + kViewMargin + g.offX - g.availW / 2;
+            scrollY_ = (focus_.center().y - originY_) * pxScale() + kViewMargin + g.offY - g.availH / 2;
+            clampScroll();
+        }
         needFit_ = false;
         touch();
     }
 
     double docW_, docH_;
+    double originX_ = 0, originY_ = 0;
+    Bounds focus_{}; // what fit() shows; empty: the whole area
     double zoom_ = 1.0;
     double dpr_ = 1.0;
     bool dprKnown_ = false;

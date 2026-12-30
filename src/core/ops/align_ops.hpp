@@ -24,7 +24,7 @@ namespace alignops
 // one thing: its shapes move together. With two or more things selected they line
 // up with the box around all of them; a single one lines up with the page. One undo
 // step. False when nothing moved.
-inline bool align(Drawing& d, const Selection& sel, Alignment how)
+inline bool align(Drawing& d, const Selection& sel, Alignment how, std::size_t artboard = 0)
 {
     struct Unit
     {
@@ -50,7 +50,7 @@ inline bool align(Drawing& d, const Selection& sel, Alignment how)
     }
     if (units.empty())
         return false;
-    Bounds target{0, 0, static_cast<double>(d.width()), static_cast<double>(d.height())};
+    Bounds target = artboardBounds(d.document().artboards[artboardIndex(d.document(), artboard)]);
     if (units.size() > 1)
     {
         std::optional<Bounds> all;

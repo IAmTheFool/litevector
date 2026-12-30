@@ -25,7 +25,7 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Undo and redo**, one step per gesture: a whole drag or color-picker drag is one step.
 - **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) **open and export SVG** and **export PNG** (any scale, optionally transparent). Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.
 
-LiteVector is young: there is no PDF export or multiple artboards yet. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
+LiteVector is young: there is no PDF export yet. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
 
 ## Keys and mouse
 
@@ -48,6 +48,8 @@ LiteVector is young: there is no PDF export or multiple artboards yet. See the [
 | `Ctrl+N` `Ctrl+O` | new document, open |
 | `Ctrl+S` / `Ctrl+Shift+S` / `Ctrl+Shift+E` | save (asks only the first time) / save as / export SVG |
 | `Ctrl+Alt+E` | export PNG |
+| `F` | Artboard tool |
+| `Ctrl+0` / `Ctrl+Alt+0` | fit the artboard / all artboards |
 | `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) | undo / redo |
 | `Ctrl+=` `Ctrl+-` `Ctrl+1` `Ctrl+0` | zoom in, zoom out, 100%, fit |
 | `Ctrl+Shift+Y` | outline view |

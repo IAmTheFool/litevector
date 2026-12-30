@@ -10,16 +10,21 @@
 // centers, and the shown shapes (their box edges and centers, their anchors), except
 // the ones in `exclude` (what is being moved).
 inline constexpr std::size_t kMaxSnapPoints = 20000; // a huge drawing snaps to part of its anchors
+inline constexpr std::size_t kNoArtboard = static_cast<std::size_t>(-1);
 
-inline SnapTargets gatherSnapTargets(const Document& doc, const std::vector<NodeId>& exclude, const SnapSettings& settings)
+inline SnapTargets gatherSnapTargets(const Document& doc, const std::vector<NodeId>& exclude, const SnapSettings& settings,
+                                     std::size_t skipArtboard = kNoArtboard)
 {
     SnapTargets t;
     t.grid = settings.grid;
     if (settings.guides)
         for (const Guide& g : doc.guides)
             (g.vertical ? t.xs : t.ys).push_back(g.pos);
-    for (const Artboard& a : doc.artboards)
+    for (std::size_t i = 0; i < doc.artboards.size(); ++i)
     {
+        if (i == skipArtboard)
+            continue;
+        const Artboard& a = doc.artboards[i];
         for (double x : {static_cast<double>(a.x), a.x + a.width / 2.0, static_cast<double>(a.x + a.width)})
             t.xs.push_back(x);
         for (double y : {static_cast<double>(a.y), a.y + a.height / 2.0, static_cast<double>(a.y + a.height)})

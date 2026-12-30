@@ -122,13 +122,15 @@ inline Area strokeArea(const std::vector<Path>& paths, const ShapeStyle& style, 
     return area;
 }
 
-inline void addShape(std::vector<Step>& out, const Shape& shape, double scale)
+inline void addShape(std::vector<Step>& out, const Shape& shape, double scale, Point origin)
 {
-    const std::vector<Path>& paths = drawnPaths(shape);
-    if (std::none_of(paths.begin(), paths.end(), [](const Path& p) { return p.anchors.size() >= 2; }))
+    const std::vector<Path>& drawn = drawnPaths(shape);
+    if (std::none_of(drawn.begin(), drawn.end(), [](const Path& p) { return p.anchors.size() >= 2; }))
         return;
     Shape s = shape;
     fitGradients(s);
+    transformShape(s, Affine::translation(origin * -1.0)); // the artboard's corner becomes (0, 0)
+    const std::vector<Path> paths = transformed(drawn, Affine::translation(origin * -1.0));
     const bool blended = s.style.blend != BlendMode::Normal; // fill and stroke together
     if (blended)
         out.push_back({Step::Kind::LayerBegin, {}, {}, 1.0f, s.style.blend});
@@ -143,16 +145,19 @@ inline void addShape(std::vector<Step>& out, const Shape& shape, double scale)
 }
 } // namespace detail
 
-inline std::vector<Step> buildScene(const Document& doc, double scale)
+// `origin` is the document point that lands on the picture's top left pixel.
+inline std::vector<Step> buildScene(const Document& doc, double scale, Point origin = {})
 {
     std::vector<Step> out;
     for (const PaintStep& step : paintSteps(doc))
         switch (step.kind)
         {
-        case PaintStep::Kind::Shape: detail::addShape(out, *step.shape, scale); break;
+        case PaintStep::Kind::Shape: detail::addShape(out, *step.shape, scale, origin); break;
         case PaintStep::Kind::ClipBegin:
             out.push_back({Step::Kind::ClipBegin,
-                           detail::fillArea(step.shape->subpaths, step.shape->fillRule, scale), {}});
+                           detail::fillArea(transformed(step.shape->subpaths, Affine::translation(origin * -1.0)),
+                                            step.shape->fillRule, scale),
+                           {}});
             break;
         case PaintStep::Kind::ClipEnd: out.push_back({Step::Kind::ClipEnd, {}, {}}); break;
         case PaintStep::Kind::LayerBegin:

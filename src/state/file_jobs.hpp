@@ -83,8 +83,9 @@ inline bool exportSvgAsync(AppState& s, const std::string& path, JobDone onDone 
         return false;
     DrawingSnapshot snap = s.drawing.snapshot();
     s.notice.set("Exporting " + baseName(path) + "...");
+    const std::size_t artboard = s.activeArtboard();
     s.background.run(
-        BackgroundState::Job::Saving, [snap = std::move(snap), path] { return svg::save(snap, path); },
+        BackgroundState::Job::Saving, [snap = std::move(snap), path, artboard] { return svg::save(snap, path, artboard); },
         [&s, path, onDone = std::move(onDone)](workers::Outcome<bool> r)
         {
             const bool ok = r.value_or(false);

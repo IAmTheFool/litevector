@@ -40,11 +40,28 @@ struct AppState : DocumentSession, ToolState, UiState
     // The document point under the pointer (meaningful only if hoverValid()).
     Point hoverDoc() const { return viewport.toDoc(hoverX(), hoverY()); }
 
-    // The view always shows the drawing's page: call after anything that can
-    // change the page size.
-    void syncViewportToDrawing()
+    // The artboard that fit, align and export use.
+    std::size_t activeArtboard() const { return artboardIndex(drawing.document(), scope.artboard); }
+    const Artboard& currentArtboard() const { return drawing.document().artboards[activeArtboard()]; }
+
+    // Makes an artboard the active one and shows it whole.
+    void showArtboard(std::size_t index)
     {
-        viewport.setDocSize(static_cast<double>(drawing.width()), static_cast<double>(drawing.height()));
+        scope.artboard = artboardIndex(drawing.document(), index);
+        syncViewportToDrawing();
+        viewport.focusOn(artboardBounds(currentArtboard()));
+    }
+    void fitAllArtboards() { viewport.focusOn(artboardArea(drawing.document())); }
+
+    // The view scrolls over all artboards. Call after anything that can change
+    // them: it keeps what is on screen where it is.
+    void syncViewportToDrawing() { viewport.keepArea(artboardArea(drawing.document())); }
+
+    // For a document that was just made or opened: its first artboard, whole.
+    void showNewDocument()
+    {
+        scope.artboard = 0;
+        viewport.showArea(artboardArea(drawing.document()), artboardBounds(currentArtboard()));
     }
 
     // Undo and redo. They can change the page size (a Resize step), so the
@@ -141,7 +158,7 @@ struct AppState : DocumentSession, ToolState, UiState
     {
         resetDocument(width, height);
         resetLayersView(); // ids start again in a new document
-        syncViewportToDrawing();
+        showNewDocument();
         notice.set("New " + std::to_string(drawing.width()) + " x " + std::to_string(drawing.height()) +
                    " document");
     }
@@ -163,7 +180,7 @@ struct AppState : DocumentSession, ToolState, UiState
         const std::string skipped = opened.skipped;
         adoptOpened(std::move(opened), path);
         resetLayersView();
-        syncViewportToDrawing();
+        showNewDocument();
         notice.set("Opened " + title);
         importReport = skipped;
         if (skipped.empty())

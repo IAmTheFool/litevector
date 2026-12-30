@@ -15,11 +15,12 @@ class SnapSession
 {
 public:
     // `exclude`: shapes that are being moved and must not be snapped to.
-    void begin(const ToolContext& ctx, const std::vector<NodeId>& exclude = {})
+    void begin(const ToolContext& ctx, const std::vector<NodeId>& exclude = {},
+               std::size_t skipArtboard = kNoArtboard)
     {
         on_ = ctx.snap.enabled;
         tol_ = ctx.docDistance(kSnapTolerance);
-        targets_ = on_ ? gatherSnapTargets(ctx.drawing.document(), exclude, ctx.snap) : SnapTargets{};
+        targets_ = on_ ? gatherSnapTargets(ctx.drawing.document(), exclude, ctx.snap, skipArtboard) : SnapTargets{};
         setMarks({});
     }
 

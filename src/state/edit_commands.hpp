@@ -7,6 +7,7 @@
 #include "core/ops/join_ops.hpp"
 #include "core/ops/outline_stroke_ops.hpp"
 #include "core/ops/selection_ops.hpp"
+#include "state/artboard_commands.hpp"
 #include "state/app_state.hpp"
 #include "state/style_editing.hpp"
 
@@ -20,7 +21,10 @@ inline bool hasSelection(const AppState& s) { return !s.selection.empty(); }
 // Two or more things (a group counts as one) can be put in a group.
 inline bool canGroup(const AppState& s) { return s.selection.count() >= 2; }
 inline bool canPaste(const AppState& s) { return !s.clipboard.empty(); }
-inline bool canDelete(const AppState& s) { return hasSelection(s); }
+inline bool canDelete(const AppState& s)
+{
+    return s.activeTool == ToolId::Artboard ? artboardcmd::canRemove(s) : hasSelection(s);
+}
 
 inline void selectAll(AppState& s) { selops::selectAll(s.drawing, s.selection, s.scope.isolation(s.drawing.document())); }
 inline void deselect(AppState& s) { s.selection.clear(); }
@@ -30,7 +34,9 @@ inline void deselect(AppState& s) { s.selection.clear(); }
 // be the isolation root, so the scope is pruned too.
 inline void deleteSelection(AppState& s)
 {
-    if (toolShowsAnchors(s.activeTool) && !s.selection.anchors().empty())
+    if (s.activeTool == ToolId::Artboard)
+        artboardcmd::remove(s);
+    else if (toolShowsAnchors(s.activeTool) && !s.selection.anchors().empty())
         selops::deleteAnchors(s.drawing, s.selection);
     else
         selops::deleteShapes(s.drawing, s.selection);
@@ -114,7 +120,7 @@ inline void createOutlines(AppState& s)
     s.finishTool(); // a text still being typed is done
     selops::createOutlines(s.drawing, s.selection, s.fonts);
 }
-inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a); }
+inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a, s.activeArtboard()); }
 inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }
 inline void rotate90(AppState& s, bool clockwise) { selops::rotate90(s.drawing, s.selection, clockwise); }
 inline void join(AppState& s)

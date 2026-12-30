@@ -151,6 +151,7 @@ inline void askRename(AppState& s, NodeId id)
     if (!findNode(s.drawing.document(), id) || !isEditable(s.drawing.document(), id))
         return;
     s.renameTarget = id;
+    s.renameArtboard = false;
     s.openOverlay(Overlay::RenameDialog);
 }
 

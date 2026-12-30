@@ -39,6 +39,7 @@ enum class ToolId
     Scissors,
     ShapeBuilder,
     Text,
+    Artboard,
     Hand,
     Count, // not a tool: how many there are
 };
@@ -147,6 +148,7 @@ struct ToolContext
 struct ToolOverlay
 {
     std::optional<Shape> shape;      // a shape being made, painted like a real one
+    std::optional<Bounds> artboard;  // the artboard being made, moved or resized
     std::optional<Bounds> marquee;   // a dashed selection rectangle
     std::vector<Point> anchors;      // small squares (a path under construction)
     std::vector<std::pair<Point, Point>> handles; // (anchor, handle tip): a line and a knob

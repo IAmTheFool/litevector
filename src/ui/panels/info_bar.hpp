@@ -40,6 +40,7 @@ public:
         {
         case ToolId::Select: return "drag: move   handles: scale   outside a corner: rotate   Shift/Alt: constrain";
         case ToolId::DirectSelect: return "click an anchor, drag it or its handles   Alt+click: smooth / corner";
+        case ToolId::Artboard: return "drag: new artboard, or move one   handles: resize   Shift: square   Delete: remove";
         case ToolId::Pen: return "click: corner   drag: curve   click the first point to close   click a path's end: continue / join   Enter: finish";
         case ToolId::Pencil: return "drag: draw freehand   end near the start to close   Smoothness above: fewer anchors";
         case ToolId::Rect:

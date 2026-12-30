@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include "core/tools/artboard_tool.hpp"
 #include "core/tools/anchor_point_tool.hpp"
 #include "core/tools/box_tools.hpp"
 #include "core/tools/direct_select_tool.hpp"
@@ -58,6 +59,7 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Scissors, "Scissors", 'C', makeTool<ScissorsTool>},
     {ToolId::ShapeBuilder, "Shape Builder", 'B', makeTool<ShapeBuilderTool>},
     {ToolId::Text, "Text", 'T', makeTool<TextTool>},
+    {ToolId::Artboard, "Artboard", 'F', makeTool<ArtboardTool>},
     {ToolId::Hand, "Hand", 'H', makeTool<HandTool>},
 }};
 

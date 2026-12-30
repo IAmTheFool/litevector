@@ -5,6 +5,7 @@
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
 #include "ui/widgets/icon_button.hpp"
+#include "ui/widgets/artboard_icon.hpp"
 #include "ui/widgets/tool_icons.hpp"
 
 // The icon of every tool: one row per ToolId, in the same order.
@@ -34,6 +35,7 @@ inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::Scissors, tool_icons::scissorsIcon},
     {ToolId::ShapeBuilder, tool_icons::shapeBuilderIcon},
     {ToolId::Text, tool_icons::textIcon},
+    {ToolId::Artboard, tool_icons::artboardIcon},
     {ToolId::Hand, tool_icons::handIcon},
 }};
 

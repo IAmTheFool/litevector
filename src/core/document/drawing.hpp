@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 #include "core/color/rgba.hpp"
+#include "core/document/artboard_ops.hpp"
 #include "core/document/commands.hpp"
 #include "core/document/compound_ops.hpp"
 #include "core/document/document_build.hpp"
@@ -21,10 +22,8 @@
 // The picture: a document (layers, groups and shapes in a tree, and a page size)
 // and the history of the edits made to it. shapes() lists the shapes in drawing
 // order (the first is at the bottom); document() is the tree itself.
-//
 // Every change bumps revision(), so a view repaints by comparing revisions
 // instead of every handler remembering to set a dirty flag.
-//
 // Every edit is one undo step (rule 17 of docs/architecture.md). A drag is made
 // in two parts so it can show live and still be one step: beginEdit() names the
 // shapes, editShape() replaces them as often as the pointer moves, commitEdit()
@@ -256,6 +255,7 @@ public:
     // Undo and redo can change the size too, so whoever shows the page must
     // follow it: go through AppState::undo()/redo(), which re-sync the viewport.
     void setSize(int width, int height) { runIfAny(structure::resize(document_, clampSize(width), clampSize(height))); }
+    void setArtboards(std::vector<Artboard> list) { runIfAny(setArtboardsCommand(document_, std::move(list))); }
     bool undo()
     {
         if (!canUndo())

@@ -1,6 +1,5 @@
 #pragma once
 #include <cmath>
-#include "core/document/drawing.hpp"
 #include "core/viewport/viewport.hpp"
 #include "ui/to_float.hpp"
 
@@ -11,12 +10,11 @@
 struct PageGeometry
 {
     ViewGeometry view;
-    float ox = 0, oy = 0; // page origin on the canvas
+    float ox = 0, oy = 0; // where the document's (0, 0) is on the canvas
     float k = 1;          // logical units per document unit
-    float pw = 0, ph = 0; // page size on the canvas
 };
 
-inline PageGeometry pageGeometry(const Viewport& vp, const Drawing& drawing)
+inline PageGeometry pageGeometry(const Viewport& vp)
 {
     PageGeometry p;
     p.view = vp.geometry();
@@ -25,9 +23,7 @@ inline PageGeometry pageGeometry(const Viewport& vp, const Drawing& drawing)
     // lands exactly on the pixel grid at any display scale, including
     // fractional ones like 125% / 150%.
     const double d = vp.dpr();
-    p.ox = toF((std::floor(p.view.offX * d) - std::round(vp.scrollX() * d)) / d + kViewMargin);
-    p.oy = toF((std::floor(p.view.offY * d) - std::round(vp.scrollY() * d)) / d + kViewMargin);
-    p.pw = static_cast<float>(drawing.width()) * p.k;
-    p.ph = static_cast<float>(drawing.height()) * p.k;
+    p.ox = toF((std::floor(p.view.offX * d) - std::round(vp.scrollX() * d)) / d + kViewMargin - vp.originX() * vp.pxScale());
+    p.oy = toF((std::floor(p.view.offY * d) - std::round(vp.scrollY() * d)) / d + kViewMargin - vp.originY() * vp.pxScale());
     return p;
 }

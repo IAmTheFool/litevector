@@ -3,6 +3,7 @@
 #include <string>
 #include "liteui.hpp"
 #include "core/document/node_name.hpp"
+#include "state/artboard_commands.hpp"
 #include "state/layer_commands.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/button.hpp"
@@ -74,7 +75,13 @@ private:
     bool open() const { return state_.overlays().isOpen(Overlay::RenameDialog); }
     void confirm()
     {
-        layercmd::confirmRename(state_, field_->text);
+        if (state_.renameArtboard)
+        {
+            artboardcmd::rename(state_, field_->text);
+            state_.closeOverlay(Overlay::RenameDialog);
+        }
+        else
+            layercmd::confirmRename(state_, field_->text);
         state_.releaseFocus(); // the field is hidden now: keys must reach the shortcuts
     }
 
@@ -95,7 +102,9 @@ private:
                 {
                     seenOpenings_ = openings;
                     const Node* n = findNode(state_.drawing.document(), state_.renameTarget);
-                    field_->text = n ? n->info.name : std::string();
+                    field_->text = state_.renameArtboard ? state_.currentArtboard().name
+                                   : n                   ? n->info.name
+                                                         : std::string();
                     field_->cursor = field_->text.size();
                     field_->dirty = true;
                     field_->requestFocus = open();

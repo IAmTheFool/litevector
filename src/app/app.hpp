@@ -31,6 +31,7 @@ public:
             [this]
             {
                 textcmd::sync(state_); // a text being typed follows undo and the panels
+                state_.syncViewportToDrawing(); // the view follows the artboards
                 styleedit::syncFromSelection(state_, state_); // the style follows what is selected
                 optionedit::syncFromSelection(state_, state_); // and so do the tool options
                 damage_.poll();

@@ -68,7 +68,8 @@ public:
             pointer_.shownTool().overlay(overlay);
             paintCanvas(ctx, state_.viewport, state_.drawing,
                         CanvasExtras{state_.selection, state_.activeTool, overlay, state_.outlineMode, dropHover_,
-                                     state_.scope.isolation(state_.drawing.document()), &crumbs_, &state_, state_.target == ColorTarget::Stroke});
+                                     state_.scope.isolation(state_.drawing.document()), &crumbs_, &state_, state_.target == ColorTarget::Stroke,
+                                     state_.activeArtboard()});
         };
         canvas_.canvasDamage = damage.watch([this] { return !seen_ || *seen_ != stamp(); });
         // Fires on every relayout (window resize included) with the final size.
@@ -147,12 +148,13 @@ public:
 
 private:
     // Everything whose change needs a repaint, as one comparable value.
-    using Stamp = std::tuple<unsigned, unsigned, unsigned, unsigned, ToolId, bool, bool, NodeId, unsigned, ColorTarget>;
+    using Stamp = std::tuple<unsigned, unsigned, unsigned, unsigned, ToolId, bool, bool, NodeId, unsigned, ColorTarget, std::size_t>;
     Stamp stamp() const
     {
         return Stamp{state_.drawing.revision(),        state_.selection.revision(), state_.viewport.revision(),
                      state_.tools.previewRevision(), state_.activeTool,          state_.outlineMode,
-                     dropHover_,                 state_.scope.isolationRoot, state_.viewAidsStamp(), state_.target};
+                     dropHover_,                 state_.scope.isolationRoot, state_.viewAidsStamp(), state_.target,
+                     state_.activeArtboard()};
     }
 
     void setDropHover(bool on) { dropHover_ = on; }

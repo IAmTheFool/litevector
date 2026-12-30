@@ -61,10 +61,16 @@ public:
         presets.addChild(makeToggleButton(
             "Transparent", [this] { return state_.pngTransparent; },
             [this] { state_.pngTransparent = !state_.pngTransparent; }));
+        View which = makeRow();
+        which.addChild(makeToggleButton(
+            "All artboards", [this] { return state_.pngAllArtboards; },
+            [this] { state_.pngAllArtboards = !state_.pngAllArtboards; }));
 
         panel.addChild(std::move(field));
         panel.addChild(std::move(presets));
-        panel.addChild(makeText([this] { return pngexport::sizeText(state_.drawing.document(), field_->text); }, 13,
+        panel.addChild(std::move(which));
+        panel.addChild(makeText([this] { return pngexport::sizeText(state_.drawing.document(), field_->text, state_.activeArtboard(),
+                                                                state_.pngAllArtboards); }, 13,
                                 Color{170, 170, 175}));
 
         View buttons = makeRow();
@@ -94,15 +100,21 @@ private:
     void confirm()
     {
         const std::optional<double> scale = pngexport::parseScale(field_->text);
-        if (!scale || !raster::pixelSize(state_.drawing.document(), *scale))
+        if (!scale || !pngexport::fits(state_.drawing.document(), *scale, state_.activeArtboard(),
+                                       state_.pngAllArtboards))
             return;
         state_.pngScale = field_->text;
         state_.closeOverlay(Overlay::PngDialog);
         state_.releaseFocus(); // the field is hidden now: keys must reach the shortcuts
         const auto path =
             saveFilePicker("Export PNG", pngName(state_.title), {{"PNG image", "*.png"}}, "png");
-        if (path)
-            exportPngAsync(state_, *path, {*scale, state_.pngTransparent}, writePng);
+        if (!path)
+            return;
+        const raster::Options options{*scale, state_.pngTransparent, state_.activeArtboard()};
+        if (state_.pngAllArtboards)
+            exportAllPngAsync(state_, *path, options, writePng);
+        else
+            exportPngAsync(state_, *path, options, writePng);
     }
 
     static View makeRow()

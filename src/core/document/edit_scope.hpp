@@ -13,6 +13,7 @@
 struct EditScope
 {
     NodeId isolationRoot = 0; // 0: not inside a group
+    std::size_t artboard = 0; // the active one; read it through artboardIndex()
     NodeId activeLayer = 0;   // 0: the first layer
 
     // The group being edited from inside, or 0. A click then works on its direct

@@ -32,7 +32,7 @@ for older files); see rule 16 of `architecture.md`.
 
 | Field | Meaning | Range |
 |---|---|---|
-| `artboardCount` | artboards (pages); the app shows the first | 1 to 1024 |
+| `artboardCount` | artboards (pages) | 1 to 1024 |
 | `x y width height` | an artboard's position and size in document units | `x`, `y` within 10,000,000 of 0; size whole numbers, 1 to 8192 |
 | `layerCount` | layers at the top level | 1 or more; the file must hold exactly this many |
 | `L`, `G`, `H`, `S`, `M` | the kind of node: layer, group, shape, or a shape that is its group's clipping mask (written like `S`); `H` is a see-through group: like `G`, with its opacity (0 up to, not including, 1) before the child count | anything else rejects the file |

@@ -29,8 +29,9 @@ inline std::string statusText(const AppState& state)
 {
     const size_t n = state.drawing.shapes().size();
     const size_t picked = state.selection.shapeIds(state.drawing.document()).size(); // shapes, a group counts for its shapes
-    return std::string(state.dirty() ? "* " : "") + state.title + "  -  " + std::to_string(state.drawing.width()) +
-           " x " + std::to_string(state.drawing.height()) + " px  -  " + zoomText(state.viewport) + "  -  " +
+    return std::string(state.dirty() ? "* " : "") + state.title + "  -  " +
+           std::to_string(state.currentArtboard().width) + " x " + std::to_string(state.currentArtboard().height) +
+           " px  -  " + zoomText(state.viewport) + "  -  " +
            std::to_string(n) + (n == 1 ? " shape" : " shapes") +
            (picked > 0 ? " (" + std::to_string(picked) + " selected)" : "");
 }

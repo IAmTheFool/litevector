@@ -6,6 +6,7 @@
 #include "core/viewport/viewport.hpp"
 #include "ui/color_convert.hpp"
 #include "ui/panels/aids_paint.hpp"
+#include "ui/panels/artboard_paint.hpp"
 #include "ui/panels/breadcrumb.hpp"
 #include "ui/panels/canvas_overlay.hpp"
 #include "ui/panels/page_geometry.hpp"
@@ -81,6 +82,7 @@ struct CanvasExtras
     std::vector<Crumb>* crumbs = nullptr; // where paintBreadcrumb leaves the crumbs
     const UiState* aids = nullptr;        // rulers, guides and grid settings
     bool strokeTarget = false;            // the Gradient tool shows the stroke's line
+    std::size_t artboard = 0;             // the active one
 };
 
 // The picture, in document units, with its clip groups, see-through groups and
@@ -129,36 +131,29 @@ inline void paintCanvas(CanvasContext& ctx, const Viewport& vp, const Drawing& d
     ctx.setFillColor(Color{30, 30, 30});
     ctx.fillRect(0, 0, w, h);
 
-    const PageGeometry pg = pageGeometry(vp, drawing);
+    const PageGeometry pg = pageGeometry(vp);
     const ViewGeometry& g = pg.view;
-    const float k = pg.k, ox = pg.ox, oy = pg.oy, pw = pg.pw, ph = pg.ph;
+    const float k = pg.k, ox = pg.ox, oy = pg.oy;
+    const Document& doc = drawing.document();
 
-    // Everything is clipped to the visible area, so the page never draws over
-    // the scrollbars.
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, toF(g.availW), toF(g.availH));
     ctx.clip();
 
-    ctx.setFillColor(Color{0, 0, 0, 90}); // drop shadow
-    ctx.fillRect(ox + 3, oy + 3, pw, ph);
-    ctx.setFillColor(toColor(kPageColor));
-    ctx.fillRect(ox, oy, pw, ph);
-    ctx.setStrokeColor(Color{90, 90, 95});
-    ctx.setLineWidth(1);
-    ctx.strokeRect(ox, oy, pw, ph);
+    paintPages(ctx, pg, doc);
     if (x.aids && x.aids->showGrid)
         paintGrid(ctx, pg, x.aids->gridSpacing, toF(g.availW), toF(g.availH));
 
     ctx.save(); // shapes, in document units
     ctx.translate(ox, oy);
     ctx.scale(k, k);
-    const Document& doc = drawing.document();
     paintPicture(ctx, doc, x.outlineMode, 1.0f / k, x.isolation);
     ctx.restore();
 
     if (x.aids && x.aids->showGuides)
         paintGuides(ctx, pg, doc, x.aids->guideDrag, toF(g.availW), toF(g.availH));
+    paintArtboardMarks(ctx, pg, doc, x.artboard, x.tool == ToolId::Artboard, x.toolOverlay.artboard);
     paintOverlays(ctx, pg, drawing, x.selection, x.tool, x.toolOverlay, x.outlineMode, x.strokeTarget);
     ctx.restore();
 

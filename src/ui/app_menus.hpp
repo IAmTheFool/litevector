@@ -176,7 +176,9 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     view.items.emplace_back("Zoom In", Key::Equal, ctrl, [zoomBy] { zoomBy(kButtonZoomStep); });
     view.items.emplace_back("Zoom Out", Key::Minus, ctrl, [zoomBy] { zoomBy(1.0 / kButtonZoomStep); });
     view.items.emplace_back("Actual Size (100%)", Key::N1, ctrl, [&state] { state.viewport.zoomAboutCenter(1.0f); });
-    view.items.emplace_back("Fit to Window", Key::N0, ctrl, [&state] { state.viewport.requestFit(); });
+    view.items.emplace_back("Fit Artboard", Key::N0, ctrl,
+                            [&state] { state.showArtboard(state.activeArtboard()); });
+    view.items.emplace_back("Fit All Artboards", Key::N0, ctrlAlt, [&state] { state.fitAllArtboards(); });
     view.items.push_back(MenuItem::sep());
     view.items.emplace_back("Outline", Key::Y, ctrlShift, [&state] { state.outlineMode = !state.outlineMode; },
                             noDialog, [&state] { return state.outlineMode; });
