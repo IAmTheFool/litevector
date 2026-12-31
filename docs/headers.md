@@ -489,6 +489,11 @@ Text as paths, asked for through an interface: core/ never includes liteui.hpp, 
 
 Declares: `struct PlacedGlyph`, `struct TextOutlines`, `struct CaretBox`, `enum class CaretMove`, `class TextGeometry`, `class GlyphOutliner`
 
+### `core/text/number_input.hpp` (141 lines)
+What is typed into a number box, worked out: "12", "10mm", "2*(3+4)", "50%". Lengths come out in document units (px, 1/96 inch). Pure logic, no liteui.
+
+Declares: `class Parser`, `evaluate()`
+
 ### `core/text/outline_builder.hpp` (89 lines)
 Turns the move / line / cubic / close steps of a font outline into Paths.
 
@@ -1040,8 +1045,8 @@ Pointer and Space-key handling for the canvas: decides whether a press pans, dra
 
 Declares: `class CanvasPointer`
 
-### `ui/panels/color_alpha_row.hpp` (53 lines)
-The color popup's alpha row: how see-through the target color is, as a slider and a percentage. A drag is one undo step; with no color there is nothing to set.
+### `ui/panels/color_alpha_row.hpp` (64 lines)
+The color popup's alpha row: how see-through the target color is, as a slider and a number box. A drag is one undo step; with no color there is nothing to set.
 
 Declares: `makeAlphaRow()`
 
@@ -1125,12 +1130,12 @@ Drawing one shape with the canvas path API: the one place that turns the documen
 
 Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `toCanvasGradient()`, `setPaint()`, `drawable()`, `toCanvasFillRule()`, `addPath()`, `tracePath()`, `traceShape()`, `drawShape()`
 
-### `ui/panels/stroke_bar.hpp` (103 lines)
-Second toolbar: the stroke width and the opacity (sliders with their values), the line cap and the line join. Like the palette, each control changes the style new shapes get and every selected shape; the sliders do it as ONE undo step per drag.
+### `ui/panels/stroke_bar.hpp` (100 lines)
+Second toolbar: the stroke width and the opacity (a slider and a number box each), the line cap and the line join. Like the palette, each control changes the style new shapes get and every selected shape; the sliders do it as ONE undo step per drag.
 
 Declares: `class StrokeBar`
 
-### `ui/panels/stroke_style_bar.hpp` (67 lines)
+### `ui/panels/stroke_style_bar.hpp` (74 lines)
 Under the stroke bar (which is full at the default width): dash, gap and miter limit. As there, a change goes to new shapes and the selection, one undo step per drag.
 
 Declares: `class StrokeStyleBar`
@@ -1145,7 +1150,7 @@ The options bar while there is text to set: font, size, bold, italic. Shown with
 
 Declares: `showsTextOptions()`, `makeTextOptions()`
 
-### `ui/panels/tool_options_bar.hpp` (79 lines)
+### `ui/panels/tool_options_bar.hpp` (88 lines)
 Third toolbar: the options of the active tool, a slider and its value for each (corner radius, polygon sides, star points and inner radius). Built from kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all the time and shows only while its tool is the active one, so the bar keeps its height. The values apply to shapes drawn from now on and to the selected shapes that were drawn with them (option_editing.hpp); with the Selection tool the bar shows the options of the selected shape.
 
 Declares: `class ToolOptionsBar`
@@ -1208,6 +1213,16 @@ Declares: `struct MenuItem`, `struct Menu`, `struct MenuState`, `keyName()`, `sh
 Pull-down menus for the top bar, built out of ordinary Views:  headers  [File][Edit][View]     in the top bar (in flow) backdrop                        absolute, swallows the click that dismisses a menu one dropdown panel per menu     absolute, positioned under its header  Usage (see ui/root_view.hpp):  top bar:   makeTopBar("LiteVector", makeMenuHeaders(menus, st), [st] { st->close(); }) after the content:   addMenuOverlay(root, menus, st)       // so it draws on top window:    installMenuShortcuts(ui, menus)                 // accelerators  Press a header to open it, press again to close it; while one is open, hovering another header switches to it. Click an item to run it, click anywhere else (or press Esc, see window_bindings.hpp) to dismiss.  zIndex is global in liteui (see color_popup.hpp): the backdrop is 90 and the panels 100, below the popup and dialogs (100 added later, 150, 200).
 
 Declares: `makeSeparator()`, `makeItem()`, `makeMenuHeaders()`, `addMenuOverlay()`, `installMenuShortcuts()`
+
+### `ui/widgets/number_field.hpp` (143 lines)
+A number box: type a value or a sum ("10mm+2") and press Enter, step it with Up and Down (Shift: ten steps), or drag across it to scrub. Tab and Shift+Tab move along a NumberRing, leaving the box applies what was typed, Esc drops it.
+
+Declares: `makeNumberField()`
+
+### `ui/widgets/number_field_state.hpp` (215 lines)
+The editing state of a number box and what its keys do; the view is in number_field.hpp.
+
+Declares: `struct NumberSpec`, `struct NumberCalls`, `makeNumberRing()`, `struct State`, `tab()`, `key()`
 
 ### `ui/widgets/recent_colors_row.hpp` (49 lines)
 The "Recent" label and the row of the colors used lately, newest first. A slot is shown only while it holds a color; a click hands that color to `pick`. The colors are read live from `recent`, which must outlive the view.

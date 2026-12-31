@@ -30,6 +30,7 @@
 #include <typeinfo>
 #include <vector>
 
+#include "core/text/number_input.hpp"
 #include "core/document/commands.hpp"
 #include "core/document/document_check.hpp"
 #include "core/document/drawing.hpp"
@@ -247,6 +248,7 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/history.inc"
 #include "cases/selection.inc"
 #include "cases/hit_test.inc"
+#include "cases/number_input.inc"
 #include "cases/ops.inc"
 #include "cases/tools.inc"
 #include "cases/select_tools.inc"

@@ -8,6 +8,7 @@
 #include "state/text_commands.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/button.hpp"
+#include "ui/widgets/number_field.hpp"
 #include "ui/widgets/slider.hpp"
 
 inline constexpr double kBarMinFontSize = 6, kBarMaxFontSize = 400; // the slider's range
@@ -24,7 +25,7 @@ inline bool showsTextOptions(AppState& state)
     return false;
 }
 
-inline View makeTextOptions(AppState& state, DamagePoller& damage)
+inline View makeTextOptions(AppState& state, DamagePoller& damage, const NumberRing& ring)
 {
     const Color off{62, 62, 68}, hover{85, 85, 92}, on{0, 110, 200};
     View group;
@@ -53,16 +54,15 @@ inline View makeTextOptions(AppState& state, DamagePoller& damage)
         },
         [&state] { optionedit::beginGesture(state); }, [&state] { optionedit::endGesture(state); }));
 
-    Text size;
-    size.label = std::function<std::string()>(
-        [&state] { return std::to_string(std::lround(textcmd::shownFont(state).size)) + " px"; });
-    size.fontSize = 13;
-    size.color = Color{220, 220, 225};
-    View sizeBox;
-    sizeBox.style.width = Size::pixel(52);
-    sizeBox.style.flexShrink = 0;
-    sizeBox.addChild(size);
-    group.addChild(std::move(sizeBox));
+    const auto setSize = [&state](double v)
+    { textcmd::changeFont(state, [size = std::round(v)](FontSpec& f) { f.size = size; }); };
+    group.addChild(makeNumberField(damage, 58, ring, {kBarMinFontSize, kBarMaxFontSize, 1, "px"},
+                                   {.get = [&state] { return static_cast<double>(textcmd::shownFont(state).size); },
+                                    .set = setSize,
+                                    .begin = [&state] { optionedit::beginGesture(state); },
+                                    .end = [&state] { optionedit::endGesture(state); },
+                                    .release = [&state] { state.releaseFocus(); },
+                                    .shown = [&state] { return showsTextOptions(state); }}));
 
     View bold = makeButton("Bold", off, hover, [&state](PointerEvent&)
     {

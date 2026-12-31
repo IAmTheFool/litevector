@@ -7,10 +7,11 @@
 #include "state/style_editing.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/bar.hpp"
+#include "ui/widgets/number_field.hpp"
 #include "ui/widgets/slider.hpp"
 #include "ui/widgets/toggle_button.hpp"
 
-// Second toolbar: the stroke width and the opacity (sliders with their values), the
+// Second toolbar: the stroke width and the opacity (a slider and a number box each), the
 // line cap and the line join. Like the palette, each control changes the style new
 // shapes get and every selected shape; the sliders do it as ONE undo step per drag.
 class StrokeBar
@@ -24,14 +25,18 @@ public:
             damage, 120, [&state] { return widthToSlider(state.style.strokeWidth); },
             [&state](float t) { styleedit::setStrokeWidth(state, state, sliderToWidth(t)); },
             [&state] { styleedit::beginGesture(state); }, [&state] { styleedit::endGesture(state); }));
-        addValue([&state] { return numberText(state.style.strokeWidth); }, 34);
+        addNumber(state, damage, 58, {kMinStrokeWidth, kMaxStrokeWidth, 0.5, "px"},
+                  [&state] { return static_cast<double>(state.style.strokeWidth); },
+                  [&state](double v) { styleedit::setStrokeWidth(state, state, static_cast<float>(v)); });
         addGap(10);
         addLabel("Opacity", 52);
         bar_.addChild(makeSlider(
             damage, 110, [&state] { return opacityToSlider(styleedit::shownOpacity(state, state)); },
             [&state](float t) { styleedit::setOpacity(state, state, sliderToOpacity(t)); },
             [&state] { styleedit::beginGesture(state); }, [&state] { styleedit::endGesture(state); }));
-        addValue([&state] { return std::to_string(static_cast<int>(std::lround(styleedit::shownOpacity(state, state) * 100.0f))) + "%"; }, 40);
+        addNumber(state, damage, 48, {static_cast<double>(kMinOpacity) * 100.0, 100, 1, "%"},
+                  [&state] { return std::round(static_cast<double>(styleedit::shownOpacity(state, state)) * 100.0); },
+                  [&state](double v) { styleedit::setOpacity(state, state, static_cast<float>(v / 100.0)); });
         addGap(10);
         addLabel("Cap", 28);
         addCap(state, "Butt", StrokeCap::Butt);
@@ -49,12 +54,6 @@ public:
     View& view() { return bar_; }
 
 private:
-    // "2", "2.5": whole numbers without a point, halves with one.
-    static std::string numberText(float v)
-    {
-        const float r = std::round(v * 2.0f) / 2.0f;
-        return r == std::floor(r) ? std::to_string(static_cast<int>(r)) : std::to_string(static_cast<int>(std::floor(r))) + ".5";
-    }
     void addGap(float w)
     {
         View gap;
@@ -74,18 +73,15 @@ private:
         box.addChild(t);
         bar_.addChild(std::move(box));
     }
-    // A value that follows the style, in a fixed-width box so the bar does not jitter.
-    void addValue(std::function<std::string()> value, float width)
+    void addNumber(AppState& state, DamagePoller& damage, float width, NumberSpec spec, std::function<double()> get,
+                   std::function<void(double)> set)
     {
-        View box;
-        box.style.width = Size::pixel(width);
-        box.style.flexShrink = 0;
-        Text t;
-        t.label = std::move(value);
-        t.fontSize = 13;
-        t.color = Color{220, 220, 225};
-        box.addChild(t);
-        bar_.addChild(std::move(box));
+        bar_.addChild(makeNumberField(damage, width, ring_, std::move(spec),
+                                      {.get = std::move(get),
+                                       .set = std::move(set),
+                                       .begin = [&state] { styleedit::beginGesture(state); },
+                                       .end = [&state] { styleedit::endGesture(state); },
+                                       .release = [&state] { state.releaseFocus(); }}));
     }
     void addCap(AppState& state, const char* name, StrokeCap cap)
     {
@@ -99,5 +95,6 @@ private:
             name, [&state, join] { return state.style.join == join; },
             [&state, join] { styleedit::setJoin(state, state, join); }, std::string("Line join: ") + name));
     }
+    NumberRing ring_ = makeNumberRing();
     View bar_;
 };

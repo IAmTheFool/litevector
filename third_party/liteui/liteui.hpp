@@ -2889,6 +2889,10 @@ public:
   // — a plain container/box should never steal focus from whatever the
   // user was actually typing into.
   bool focusable = false;
+  // LOCAL PATCH (LiteVector): while focused, this view gets every key before
+  // the app-wide shortcuts (a number box: unit letters, Tab, arrows, Escape).
+  // Ctrl shortcuts other than A, C, V and X still work.
+  bool ownsKeys = false;
   // Tooltip text shown after hovering this view for LiteUI's configured
   // delay. Empty (default) = no tooltip. Plain field, not Dynamic<> —
   // looked up once when the tooltip shows, not re-evaluated every frame.
@@ -18526,6 +18530,15 @@ private:
   bool dispatchKeyDown(KeyEvent e) {
     // LOCAL PATCH (LiteVector): see LiteUI::setKeyGrab.
     if (grabKey_ && !textFieldFocused() && grabKey_(e)) {
+      pollAndRelayout();
+      return true;
+    }
+    // LOCAL PATCH (LiteVector): see View::ownsKeys.
+    if (focusedView_ && focusedView_->ownsKeys && focusedView_->onKeyDown &&
+        !e.mods.alt && !e.mods.super &&
+        (!e.mods.ctrl || e.key == Key::A || e.key == Key::C ||
+         e.key == Key::V || e.key == Key::X)) {
+      focusedView_->onKeyDown(e);
       pollAndRelayout();
       return true;
     }

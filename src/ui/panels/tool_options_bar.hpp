@@ -1,5 +1,4 @@
 #pragma once
-#include <cmath>
 #include <string>
 #include "liteui.hpp"
 #include "core/tools/tool_registry.hpp"
@@ -9,6 +8,7 @@
 #include "ui/panels/artboard_options.hpp"
 #include "ui/panels/text_options.hpp"
 #include "ui/widgets/bar.hpp"
+#include "ui/widgets/number_field.hpp"
 #include "ui/widgets/slider.hpp"
 
 // Third toolbar: the options of the active tool, a slider and its value for each
@@ -31,9 +31,10 @@ public:
                            ? Display::None
                            : Display::Flex; };
         bar_.addChild(std::move(none));
+        const NumberRing ring = makeNumberRing();
         for (const OptionDef& def : kOptionDefs)
-            bar_.addChild(makeOption(state, damage, def));
-        bar_.addChild(makeTextOptions(state, damage));
+            bar_.addChild(makeOption(state, damage, ring, def));
+        bar_.addChild(makeTextOptions(state, damage, ring));
         bar_.addChild(makeArtboardOptions(state));
     }
     ToolOptionsBar(const ToolOptionsBar&) = delete;
@@ -55,8 +56,8 @@ private:
         return box;
     }
 
-    // "Sides", a slider and the value, shown while the option's tool is active.
-    static View makeOption(AppState& state, DamagePoller& damage, const OptionDef& def)
+    // "Sides", a slider and a number box, shown while the option's tool is active.
+    static View makeOption(AppState& state, DamagePoller& damage, const NumberRing& ring, const OptionDef& def)
     {
         View group;
         group.style.direction = FlexDirection::Row;
@@ -69,9 +70,17 @@ private:
             damage, 160, [&state, &def] { return static_cast<float>(optionFraction(state.options, def)); },
             [&state, &def](float t) { optionedit::set(state, state, def, def.min + static_cast<double>(t) * (def.max - def.min)); },
             [&state] { optionedit::beginGesture(state); }, [&state] { optionedit::endGesture(state); }));
-        group.addChild(makeText(
-            [&state, &def] { return std::to_string(static_cast<int>(std::lround(def.get(state.options)))) + def.unit; },
-            Color{220, 220, 225}, 52));
+        std::string unit = def.unit; // " px" in the table, "px" to the box
+        if (!unit.empty() && unit.front() == ' ')
+            unit.erase(0, 1);
+        group.addChild(makeNumberField(
+            damage, 58, ring, {def.min, def.max, 1, unit},
+            {.get = [&state, &def] { return def.get(state.options); },
+             .set = [&state, &def](double v) { optionedit::set(state, state, def, v); },
+             .begin = [&state] { optionedit::beginGesture(state); },
+             .end = [&state] { optionedit::endGesture(state); },
+             .release = [&state] { state.releaseFocus(); },
+             .shown = [&state, &def] { return optionedit::barTool(state, state) == def.tool; }}));
         return group;
     }
 

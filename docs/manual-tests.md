@@ -105,3 +105,13 @@ On a machine that has never built LiteVector:
 - [ ] PNG export (step 9.2): draw shapes with a gradient, a dashed round-cap stroke, a group at 50% opacity, a Multiply shape, a clipping mask and outlined text. File > Export PNG at 1x and 3x: the picture matches the canvas and the size matches the dialog. Transparent leaves the page out (check in an image viewer that shows transparency). A wrong or too large scale keeps the dialog open and says why; Esc closes it. The app stays usable while a large export runs.
 - [ ] PDF export (step 9.4): use the same drawing as for PNG, with two artboards. File > Export PDF: one page, the active artboard. Export PDF, All Artboards: a page each, in order. Open both in two viewers (a browser and Acrobat or SumatraPDF): they match the canvas, and stay sharp at 800% zoom. The page size in the document properties matches (Letter is 8.5 x 11 in). Try a file name with non-ASCII letters, and overwrite a PDF that is open in a viewer: it either works or says "Could not export".
 - [ ] Artboards (step 9.3): choose the Artboard tool (`F`). Drag on empty canvas to make one; move it and resize it by each handle; edges snap to other artboards. Rename, `<` `>`, New, Delete and the Delete key work, and Ctrl+Z / Ctrl+Y step through every change without the view jumping far. Align a single object: it goes to the active artboard. Export SVG and PNG give the active artboard only; "All artboards" writes one file each. Save, reopen: same artboards. Scroll and zoom with artboards left of and above the first; rulers and guides still line up.
+
+## Number boxes
+
+1. Draw a rectangle, click the Stroke box, type `2mm` and press Enter: the stroke is 7.56 px and one Undo removes it.
+2. Type `10+5` and click the canvas: the value is applied. Type something else and press Esc: nothing changes.
+3. Press Up and Down, with and without Shift: the value steps and the shape does not move.
+4. Drag across a box: the value scrubs, and one Undo reverts the whole drag.
+5. Tab and Shift+Tab move between the boxes of a bar, skipping hidden tool options.
+6. While typing `mm`, `in` or `pt`, the tool does not change.
+7. Check the Alpha box in the color popup: Esc leaves the box first, then closes the popup.
