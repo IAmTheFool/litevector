@@ -46,6 +46,8 @@
 #include "core/document/selection.hpp"
 #include "core/document/shape.hpp"
 #include "core/geometry/affine.hpp"
+#include "core/workspace/dock_layout.hpp"
+#include "core/workspace/dock_place.hpp"
 #include "core/perf/frame_times.hpp"
 #include "core/perf/timing_stats.hpp"
 #include "perf/big_document.hpp"
@@ -308,3 +310,4 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/preferences.inc"
 #include "state/system_clipboard.hpp"
 #include "cases/system_clipboard.inc"
+#include "cases/dock.inc"

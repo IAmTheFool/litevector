@@ -14,10 +14,12 @@
 struct Preferences
 {
     static constexpr std::size_t kMaxRecent = 6;
+    static constexpr std::size_t kMaxDockLines = 32;
 
     std::vector<std::string> recent; // newest first
     bool rulers = true, guides = true, grid = false, snap = true;
     double gridSpacing = 10;
+    std::vector<std::string> dock; // the panel layout, as DockLayout::lines() wrote it
 
     std::string text() const
     {
@@ -26,6 +28,8 @@ struct Preferences
             << "\ngridSpacing=" << gridSpacing << '\n';
         for (const std::string& path : recent)
             out << "recent=" << path << '\n';
+        for (const std::string& line : dock)
+            out << "dock=" << line << '\n';
         return out.str();
     }
 
@@ -59,6 +63,8 @@ struct Preferences
                 if (double d = 0; number >> d && d >= 1 && d <= 10000)
                     p.gridSpacing = d;
             }
+            else if (name == "dock" && p.dock.size() < kMaxDockLines)
+                p.dock.push_back(value);
             else if (name == "recent" && !value.empty() && p.recent.size() < kMaxRecent)
                 p.recent.push_back(value);
         }

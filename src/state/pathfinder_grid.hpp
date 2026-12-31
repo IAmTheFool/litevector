@@ -5,7 +5,7 @@
 // the tests agree.
 namespace pathfindergrid
 {
-inline constexpr float kWidth = 220, kHeight = 96, kHeader = 22;
+inline constexpr float kWidth = 220, kHeight = 80, kHeader = 6;
 inline constexpr float kLeft = 6, kCell = 52, kCellHeight = 44;
 inline constexpr float kOutlineTop = kHeader + kCellHeight + 4, kOutlineHeight = 22;
 inline constexpr int kOperations = 4; // Unite, Subtract, Intersect, Exclude

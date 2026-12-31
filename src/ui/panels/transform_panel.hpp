@@ -8,7 +8,7 @@
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/number_field.hpp"
 
-// Top of the right-hand column: X, Y, width, height and angle of the selection, and
+// The Transform panel: X, Y, width, height and angle of the selection, and
 // the nine points (the grid) that X, Y, the stretch and the turn are measured at.
 // Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo
 // step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees,
@@ -25,12 +25,6 @@ public:
         panel_.style.padding = EdgeInsets{8, 8, 8, 8};
         panel_.style.gap = 6;
         panel_.style.backgroundColor = Color{52, 52, 56};
-
-        Text title;
-        title.label = std::string("Transform");
-        title.fontSize = 14;
-        title.color = Color{240, 240, 242};
-        panel_.addChild(title);
 
         View top = row();
         top.addChild(makeGrid(damage));
@@ -56,6 +50,9 @@ public:
     TransformPanel& operator=(const TransformPanel&) = delete;
 
     View& view() { return panel_; }
+
+    // Three rows and their spacing: the tallest is the reference grid.
+    static constexpr float kHeight = 8 + 58 + 6 + 26 + 6 + 22 + 8;
 
 private:
     static constexpr float kCell = 14, kGap = 4, kGrid = 3 * kCell + 4 * kGap; // the grid is kGrid square

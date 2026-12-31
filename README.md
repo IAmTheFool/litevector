@@ -10,6 +10,7 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Direct Selection tool:** select and drag single anchors, pull Bézier handles (a smooth anchor keeps its handles in line, `Alt` breaks them), `Alt`-click an anchor to turn a corner smooth and back, `Delete` removes anchors.
 - **Anchor Point tool:** click a segment to add an anchor (the curve keeps its shape), click an anchor to delete it, drag from it to pull new handles, `Alt`-click to switch corner and smooth.
 - **Text:** the Text tool (`T`) types point text, text boxes, text inside a shape or along a path, all editable, in any installed font.
+- **Panels:** tab, collapse, float and dock them by dragging; the Window menu shows and resets them. The layout is kept between runs.
 - **Combine shapes:** the Pathfinder panel unites, subtracts, intersects and excludes, and outlines strokes; the Shape Builder (`B`) merges or removes overlapping areas by dragging.
 - **Continue, join and cut:** start the Pen on the end of an open path to extend it, `Ctrl+J` joins two paths, and the Scissors tool cuts a path anywhere.
 - **Gradients:** linear and radial fill and stroke, with editable stops in the color picker and a Gradient tool (`M`) to place them.

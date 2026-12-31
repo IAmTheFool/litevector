@@ -234,6 +234,28 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                                 [&state, id] { state.selectTool(id); }, noOverlay,
                                 [&state, id] { return state.activeTool == id; });
 
+    // One item per panel, straight from the panel table, checked while it is in front.
+    Menu window{"Window", {}};
+    for (const PanelInfo& info : kPanelInfos)
+        window.items.emplace_back(info.title, Key::Unknown, KeyModifiers{},
+                                  [&state, id = info.id]
+                                  {
+                                      state.releaseFocus(); // a number box must not stay focused while hidden
+                                      state.dock.toggle(id);
+                                      ++state.dockRevision;
+                                  },
+                                  noOverlay, [&state, id = info.id] { return state.dock.isFront(id); });
+    window.items.push_back(MenuItem::sep());
+    window.items.emplace_back("Reset Panel Layout", Key::Unknown, KeyModifiers{},
+                              [&state]
+                              {
+                                  state.releaseFocus();
+                                  state.dock = DockLayout();
+                                  ++state.dockRevision;
+                              },
+                              noOverlay);
+
     return {std::move(file), std::move(edit), std::move(object), std::move(pathfinder), std::move(align),
-            std::move(blend), std::move(view), std::move(tool)};
+            std::move(blend), std::move(view), std::move(tool),
+            std::move(window)};
 }

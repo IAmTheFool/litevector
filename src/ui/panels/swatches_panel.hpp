@@ -9,7 +9,7 @@
 #include "ui/damage_poller.hpp"
 #include "ui/panels/shape_paint.hpp"
 
-// The document's swatches, above the Layers panel. Press a swatch to use it on
+// The document's swatches. Press a swatch to use it on
 // the front square; "+" saves what that square holds, "-" deletes the outlined
 // swatch.
 class SwatchesPanel
@@ -65,7 +65,6 @@ private:
         ctx.setTextAlign(TextAlign::Start);
         ctx.setTextBaseline(TextBaseline::Middle);
         ctx.setFillColor(Color{225, 225, 228});
-        ctx.fillText("Swatches", kLeft + 2, kHeader / 2);
         button(ctx, kAddX, true, swatchcmd::canAdd(state_, state_));
         button(ctx, kRemoveX, false, current.has_value());
         if (swatches.empty())

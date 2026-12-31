@@ -34,6 +34,7 @@ public:
         s.snapEnabled = p.snap;
         s.gridSpacing = p.gridSpacing;
         s.recentFiles = p.recent;
+        s.dock = DockLayout::parse(p.dock);
         written_ = p.text();
     }
 
@@ -52,7 +53,7 @@ public:
         }
         if (file_.empty())
             return;
-        const Preferences p{s.recentFiles, s.showRulers, s.showGuides, s.showGrid, s.snapEnabled, s.gridSpacing};
+        const Preferences p{s.recentFiles, s.showRulers, s.showGuides, s.showGrid, s.snapEnabled, s.gridSpacing, s.dock.lines()};
         std::string text = p.text();
         if (text == written_)
             return;

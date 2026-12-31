@@ -8,7 +8,7 @@
 #include "state/pathfinder_grid.hpp"
 #include "ui/damage_poller.hpp"
 
-// The four boolean operations and Outline Stroke, above the Layers panel.
+// The four boolean operations and Outline Stroke.
 class PathfinderPanel
 {
 public:
@@ -72,8 +72,6 @@ private:
         ctx.setFont("", 13);
         ctx.setTextAlign(TextAlign::Start);
         ctx.setTextBaseline(TextBaseline::Middle);
-        ctx.setFillColor(text);
-        ctx.fillText("Pathfinder", kLeft + 2, kHeader / 2);
         constexpr std::array<const char*, 4> kNames{"Unite", "Subtract", "Intersect", "Exclude"};
         ctx.setFont("", 11);
         ctx.setTextAlign(TextAlign::Center);

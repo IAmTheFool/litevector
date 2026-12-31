@@ -7,6 +7,7 @@
 #include "core/ops/transform_ops.hpp"
 #include "core/raster/render.hpp"
 #include "core/notice/notice.hpp"
+#include "core/workspace/dock_layout.hpp"
 #include "state/overlays.hpp"
 
 // State that only matters to what is on screen: the message line, which popups
@@ -43,6 +44,19 @@ struct UiState
         renameTarget = 0;
         ++layersRevision;
     }
+
+    // The panels: where each is (saved between runs), and the drag of a tab or
+    // strip, which changes the layout only on release.
+    DockLayout dock;
+    struct DockDrag
+    {
+        bool pressed = false, dragging = false;
+        DockSource source;
+        float startX = 0, startY = 0; // where the press was, window coordinates
+        float x = 0, y = 0;           // the pointer now, in the dock's coordinates
+        float grabX = 0, grabY = 0;   // the press within the strip
+    } dockDrag;
+    unsigned dockRevision = 0; // moves when the tab strips have to repaint
 
     // Which command the number dialog is for, and what was last entered for each.
     enum class PathCommand

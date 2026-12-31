@@ -38,6 +38,7 @@ src/
 │   ├── tools/        the Tool interface, Select, Direct Select, Pen, Rect, Ellipse, Line, Polygon,
 │   │                 Star, Rotate/Scale/Reflect/Shear, Anchor Point, Scissors, Pencil, Shape Builder, Text, Hand, the tool registry (one table row per tool), ToolSet
 │   ├── raster/       the artboard as pixels, for PNG export: coverage, strokes, blend modes (no window)
+│   ├── workspace/    the panel table, the dock layout and where its parts are
 │   ├── viewport/     Viewport (zoom, scroll, pan) and the scrollbar geometry it uses
 │   └── notice/       short-lived messages
 ├── io/               .litevector format, SVG import and export, PDF export, file names, number text (core only)
@@ -61,7 +62,7 @@ third_party/liteui/   liteui.hpp, its CMake wrapper, vendored Wayland protocols
 ├──────┴──────────────────────────────────────────────────┤
 ├ status bar ─────────────────────────────────────────────┤  28   title * size zoom shapes (selected) | cursor | hint
 └─────────────────────────────────────────────────────────┘
-overlays, absolute, above everything:  menu backdrop (90) < menu dropdowns (100) < color popup (100, panel 101) < New dialog (150) < "Save changes?" (200)
+overlays, absolute, above everything:  docked panels (1) < floating panels (10 and up) < dock drop marker (80) < menu backdrop (90) < menu dropdowns (100) < color popup (100, panel 101) < New dialog (150) < "Save changes?" (200)
 ```
 
 ## Where state lives
@@ -152,7 +153,7 @@ The document is a tree of layers, groups and shapes (rule 24); the design and th
 | To add | Where | Also |
 |--------|-------|------|
 | Feature logic | `src/core/<domain>/` | test cases in `tests/cases/<domain>.inc` and one `#include` in `tests/litevectortests.cpp` |
-| A panel | `src/ui/panels/<name>.hpp`, as a member of `RootView` | a field in the `state/` part that fits (`UiState` for what only matters on screen) if it needs state |
+| A dockable panel | `src/ui/panels/<name>.hpp`, as a member of `RootView`; a value in `PanelId` and **one row** in `kPanelInfos` (`core/workspace/panel_registry.hpp`); its view in the list `RootView` gives `DockView`, in the same order; its height in `DockView::heights` | a place in `DockLayout`'s usual arrangement; a `state/` field if it needs state; tests |
 | A reusable widget | `src/ui/widgets/<name>.hpp`, a function returning `View` | follow `makeToggleButton`. A widget that repaints when something changes takes a `DamagePoller&` and sets `v.canvasDamage = damage.watch(...)` (rule 19) |
 | A tool | a `Tool` subclass in `src/core/tools/`, a value in `enum class ToolId` (before `Count`), and **one row** in `kToolInfos` (`tool_registry.hpp`: id, name, letter, factory), in enum order | **one row** in `kToolIcons` (`ui/panels/tool_strip.hpp`) and its icon in `ui/widgets/tool_icons.hpp`, and a hint in `InfoBar::hintFor`. The tool strip, tooltip, letter shortcut and `ToolSet` come from the tables; the compiler rejects a missing or misordered row or a reused letter. A shape tool derives from `ShapeTool` and only writes `make()` |
 | An edit that changes the document | a `Command` in `src/core/document/commands.hpp` (or `structure_commands.hpp` for ones that change the shape of the tree) and a named operation on `Drawing` (or a function in `core/ops/`) that runs it through the history | cases in `tests/cases/history.inc` (after `apply`, `revert` and `apply` again the document must be identical), `drawing.inc` and `document_tree.inc`, which checks `validateDocument` after every step; see rules 17 and 24 |

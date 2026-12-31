@@ -8,6 +8,7 @@
 #include "ui/panels/canvas_panel.hpp"
 #include "ui/panels/color_popup.hpp"
 #include "ui/panels/confirm_dialog.hpp"
+#include "ui/panels/dock_view.hpp"
 #include "ui/panels/import_report_dialog.hpp"
 #include "ui/panels/font_picker.hpp"
 #include "ui/panels/new_document_dialog.hpp"
@@ -36,7 +37,7 @@ public:
     RootView(AppState& state, DamagePoller& damage, Autosave& autosave)
         : menus_(makeAppMenus(state))
         , menuState_(std::make_shared<MenuState>(menus_.size()))
-        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
@@ -49,22 +50,14 @@ public:
         root_.addChild(styleBar_.view());
         root_.addChild(optionsBar_.view());
 
-        // Under the bars: the tool strip on the left, the layers on the right, the canvas between.
+        // Under the bars: the tool strip on the left, the canvas, then the dock's column.
+        // The panels themselves are placed by the dock (ui/panels/dock_view.hpp).
         body_.style.direction = FlexDirection::Row;
         body_.style.width = Size::full();
         body_.style.flexGrow = 1;
         body_.addChild(toolStrip_.view());
         body_.addChild(canvas_.view());
-        // The right-hand column: Transform, the swatches, Pathfinder, the layers.
-        side_.style.direction = FlexDirection::Column;
-        side_.style.width = Size::pixel(220);
-        side_.style.flexShrink = 0;
-        layers_.view().style.flexGrow = 1;
-        side_.addChild(transform_.view());
-        side_.addChild(swatches_.view());
-        side_.addChild(pathfinder_.view());
-        side_.addChild(layers_.view());
-        body_.addChild(side_);
+        body_.addChild(dock_.view());
         root_.addChild(body_);
 
         // The status bar sits at the very bottom, under the body.
@@ -108,7 +101,7 @@ private:
     LayersPanel layers_;
     SwatchesPanel swatches_;
     PathfinderPanel pathfinder_;
-    View side_;
+    DockView dock_; // after the panels: its constructor copies their views
     RenameDialog rename_;
     PathDialog pathDialog_;
     FontPicker fontPicker_;

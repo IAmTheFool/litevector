@@ -25,6 +25,7 @@ A second executable, `litevector_glyph_test` (`tests/platform/`, tag `glyphs`), 
 | `anchor_point_tool.inc` | `anchorpoint` | the nearest point on a curve, adding an anchor without changing the shape, deleting, converting, cancel |
 | `path_editing.inc` | `pathops` `join` `scissors` `continue` | reversing, joining and cutting paths, the Scissors tool, continuing and joining with the Pen |
 | `gradient.inc` | `gradient` | placing and transforming gradients, stops, styleedit, the Gradient tool, file and SVG |
+| `dock.inc` | `dock` | the panel table, moving, hiding and saving panels, their places and drop targets |
 | `swatches.inc` | `swatch` `eyedropper` | swatches: undo, limit, gradients, the file section; the Eyedropper; the panel layout |
 | `clip.inc` | `clip` `opacity` `blend` | clipping masks, group opacity and blend modes: make and release, picking, the slider, clipboard, file and SVG |
 | `pencil_tool.inc` | `curvefit` `pencil` | fitting curves to a stroke, the Pencil tool |

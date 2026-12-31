@@ -9,7 +9,7 @@
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/button.hpp"
 
-// The panel right of the canvas: the layers and what is in them, top of the stack
+// The Layers panel: the layers and what is in them, top of the stack
 // first, with buttons to add, delete, move and rename. The list is one canvas
 // that paints only the rows in view. Press a row to select it (Ctrl or Shift
 // adds), its triangle to open or close it, the eye to show or hide it, the lock
@@ -24,15 +24,6 @@ public:
         panel_.style.width = Size::pixel(kWidth);
         panel_.style.flexShrink = 0;
         panel_.style.backgroundColor = Color{45, 45, 48};
-
-        Text title;
-        title.label = std::string("Layers");
-        title.fontSize = 14;
-        title.color = Color{240, 240, 242};
-        View head;
-        head.style.padding = EdgeInsets{6, 8, 6, 8};
-        head.addChild(title);
-        panel_.addChild(std::move(head));
 
         panel_.addChild(makeList(damage));
         panel_.addChild(makeButtons());

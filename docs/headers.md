@@ -663,6 +663,23 @@ Zoom, fit and scroll position of a page shown in a canvas. Pure arithmetic: no l
 
 Declares: `class ZoomView`
 
+## `src/core/workspace/`
+
+### `core/workspace/dock_layout.hpp` (266 lines)
+Which panel is where: groups of tabbed panels, each docked in the right-hand column (top to bottom, in list order) or floating (later ones on top). Every panel is in exactly one group. A hidden panel keeps its place, so showing it again puts it back.
+
+Declares: `struct DockGroup`, `struct DockSource`, `struct DockTarget`, `class DockLayout`
+
+### `core/workspace/dock_place.hpp` (197 lines)
+Where the dock's groups, tabs and buttons are, and where a dragged panel would land, so that the views, painting, pressing and the tests agree. All in logical units from the top left of the area between the bars and the status bar.
+
+Declares: `struct Place`, `hasColumn()`, `columnWidth()`, `place()`, `struct Tab`, `tabStrip()`, `struct HeaderHit`, `hitHeader()`, `struct Drop`, `dropAt()`
+
+### `core/workspace/panel_registry.hpp` (42 lines)
+The panels of the dock, one table row each (like the tool table). A new panel is a new PanelId, a row here, and its view in ui/root_view.hpp.
+
+Declares: `enum class PanelId`, `struct PanelInfo`, `panelInfo()`, `panelFromKey()`
+
 ## `src/io/`
 
 ### `io/document_load.hpp` (31 lines)
@@ -700,7 +717,7 @@ The text of a text shape: a prefix before its S or M line, T <text> <family> <si
 
 Declares: `putString()`, `putPath()`, `putText()`, `readText()`
 
-### `io/preferences_file.hpp` (80 lines)
+### `io/preferences_file.hpp` (86 lines)
 The settings kept between runs, as "name=value" lines. Unknown names and bad values are ignored, so a damaged or newer file never stops the app.
 
 Declares: `struct Preferences`
@@ -891,7 +908,7 @@ File > Export PNG: the scale typed in the dialog, and the background job that dr
 
 Declares: `parseScale()`, `fits()`, `sizeText()`, `exportPngAsync()`, `exportAllPngAsync()`
 
-### `state/preferences.hpp` (67 lines)
+### `state/preferences.hpp` (68 lines)
 Carries the settings between the file and the state: load() at start, then sync() once per frame, which notes opened and saved files and writes the file when something changed.
 
 Declares: `class PreferencesStore`
@@ -936,14 +953,14 @@ What the Transform panel does, as functions of the state (see core/ops/transform
 
 Declares: `frame()`, `apply()`, `struct Drag`, `beginDrag()`, `dragTo()`, `endDrag()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (139 lines)
+### `state/ui_state.hpp` (153 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
 
 Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (239 lines)
+### `ui/app_menus.hpp` (261 lines)
 The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `keyForLetter()`, `makeAppMenus()`
@@ -973,7 +990,7 @@ The PngWriter of the app: liteui's encoder, which writes to a temporary file and
 
 Declares: `writePng()`
 
-### `ui/root_view.hpp` (120 lines)
+### `ui/root_view.hpp` (113 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -1060,6 +1077,16 @@ The "Save changes?" question as a modal dialog: a full-window Position::Absolute
 
 Declares: `class ConfirmDialog`
 
+### `ui/panels/dock_paint.hpp` (61 lines)
+One group's tab strip: the tabs, the arrow that collapses and the cross that hides. Where each part is comes from core/workspace/dock_place.hpp.
+
+Declares: `paintDockStrip()`
+
+### `ui/panels/dock_view.hpp` (299 lines)
+The dock: the column right of the canvas and the floating panels. Nothing is ever added to or taken out of the view tree: there is one tab strip per possible group and one frame per panel, all absolute children of the column, and the layout (state.dock) says where each is and whether it shows. See core/workspace/dock_place.hpp for the geometry.  Press a tab to bring its panel forward, the arrow to collapse the group, the cross to hide the panel in front. Drag a tab to move one panel, or the empty part of a strip to move the group: onto another strip to tab them, into the column to dock, anywhere else to float. Pinned in memory: the callbacks capture `this`.
+
+Declares: `class DockView`
+
 ### `ui/panels/font_picker.hpp` (119 lines)
 The list of installed fonts, a popup over the window (Overlay::FontPicker). A click on a name uses it and closes; a click outside or Esc only closes. The list is painted, so a system with hundreds of fonts costs no more than one with ten. Pinned in memory (no copy/move).
 
@@ -1085,8 +1112,8 @@ The status bar at the bottom: the document line on the left (title, size, zoom, 
 
 Declares: `class InfoBar`
 
-### `ui/panels/layers_panel.hpp` (296 lines)
-The panel right of the canvas: the layers and what is in them, top of the stack first, with buttons to add, delete, move and rename. The list is one canvas that paints only the rows in view. Press a row to select it (Ctrl or Shift adds), its triangle to open or close it, the eye to show or hide it, the lock to lock or unlock it, double-click to rename. Pinned in memory: the callbacks capture `this`.
+### `ui/panels/layers_panel.hpp` (287 lines)
+The Layers panel: the layers and what is in them, top of the stack first, with buttons to add, delete, move and rename. The list is one canvas that paints only the rows in view. Press a row to select it (Ctrl or Shift adds), its triangle to open or close it, the eye to show or hide it, the lock to lock or unlock it, double-click to rename. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class LayersPanel`
 
@@ -1105,8 +1132,8 @@ The modal dialog of Object > Simplify and Offset Path (Overlay::PathDialog, zInd
 
 Declares: `class PathDialog`
 
-### `ui/panels/pathfinder_panel.hpp` (124 lines)
-The four boolean operations and Outline Stroke, above the Layers panel.
+### `ui/panels/pathfinder_panel.hpp` (122 lines)
+The four boolean operations and Outline Stroke.
 
 Declares: `class PathfinderPanel`
 
@@ -1140,8 +1167,8 @@ Under the stroke bar (which is full at the default width): dash, gap and miter l
 
 Declares: `class StrokeStyleBar`
 
-### `ui/panels/swatches_panel.hpp` (125 lines)
-The document's swatches, above the Layers panel. Press a swatch to use it on the front square; "+" saves what that square holds, "-" deletes the outlined swatch.
+### `ui/panels/swatches_panel.hpp` (124 lines)
+The document's swatches. Press a swatch to use it on the front square; "+" saves what that square holds, "-" deletes the outlined swatch.
 
 Declares: `class SwatchesPanel`
 
@@ -1160,8 +1187,8 @@ The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
 
-### `ui/panels/transform_panel.hpp` (186 lines)
-Top of the right-hand column: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.
+### `ui/panels/transform_panel.hpp` (183 lines)
+The Transform panel: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class TransformPanel`
 
