@@ -70,14 +70,13 @@ public:
             const auto began = PaintLog::Clock::now();
             // The display scale is only known here, not in onLayout.
             state_.viewport.setDpr(ctx.devicePixelRatio());
-            artworkSeen_ = artworkStamp();
             const ToolOverlay none;
-            paintArtwork(ctx, state_.viewport, state_.drawing, extras(none));
+            paintArtwork(ctx, state_.viewport, state_.drawing, cache_, extras(none));
             if (PaintLog::enabled())
                 paintLog_.painted(began, state_.drawing.shapes().size(), state_.viewport.zoom());
         };
-        artwork_.canvasDamage = damage.watch(
-            [this] { return PaintLog::enabled() || !artworkSeen_ || *artworkSeen_ != artworkStamp(); });
+        artwork_.canvasRetained = true; // keeps its pixels: an edit repaints its area only
+        artwork_.canvasDamage = damage.track([this](CanvasDamage& d) { reportArtwork(d); });
         canvas_.onPaint = [this](CanvasContext& ctx)
         {
             state_.viewport.setDpr(ctx.devicePixelRatio());
@@ -174,11 +173,32 @@ private:
                      state_.activeArtboard()};
     }
 
-    // What the artwork layer shows. All of it is in stamp() too.
-    using ArtworkStamp = std::tuple<unsigned, unsigned, bool, NodeId, bool, double>;
-    ArtworkStamp artworkStamp() const
+    // Once per frame: a change of the view repaints the artwork, an edit its area.
+    void reportArtwork(CanvasDamage& damage)
     {
-        return ArtworkStamp{state_.drawing.revision(), state_.viewport.revision(), state_.outlineMode,
+        ArtworkCache::Damage edit;
+        if (editsSeen_ != state_.drawing.revision())
+        {
+            editsSeen_ = state_.drawing.revision();
+            edit = cache_.update(state_.drawing.document());
+        }
+        const ViewStamp view = viewStamp();
+        const bool all = PaintLog::enabled() || viewSeen_ != view || edit.full || (edit.area && state_.outlineMode);
+        viewSeen_ = view;
+        if (all)
+            damage.invalidateAll();
+        else if (edit.area)
+        {
+            const CanvasRect r = onCanvas(pageGeometry(state_.viewport), *edit.area);
+            damage.invalidate(r.x - 2, r.y - 2, r.w + 4, r.h + 4); // room for soft edges
+        }
+    }
+
+    // How the artwork is looked at. All of it is in stamp() too.
+    using ViewStamp = std::tuple<unsigned, bool, NodeId, bool, double>;
+    ViewStamp viewStamp() const
+    {
+        return ViewStamp{state_.viewport.revision(), state_.outlineMode,
                             state_.scope.isolation(state_.drawing.document()), state_.showGrid,
                             static_cast<double>(state_.gridSpacing)};
     }
@@ -215,6 +235,8 @@ private:
     std::vector<Crumb> crumbs_; // as last painted
     bool dropHover_ = false;
     std::optional<Stamp> seen_; // what the upper layer last showed
-    std::optional<ArtworkStamp> artworkSeen_;
+    ArtworkCache cache_;
+    std::optional<unsigned> editsSeen_; // the revision in cache_
+    std::optional<ViewStamp> viewSeen_;
     PaintLog paintLog_;
 };

@@ -1,7 +1,7 @@
 #pragma once
 #include <cmath>
 #include "liteui.hpp"
-#include "core/document/clip.hpp"
+#include "core/document/artwork_cache.hpp"
 #include "core/document/drawing.hpp"
 #include "core/viewport/viewport.hpp"
 #include "ui/color_convert.hpp"
@@ -86,9 +86,11 @@ struct CanvasExtras
 };
 
 // The picture, in document units, with its clip groups, see-through groups and
-// blend modes. Outline view shows every path, the masks too, and none of those. What is outside the group
-// being edited is faded.
-inline void paintPicture(CanvasContext& ctx, const Document& doc, bool outline, float px, NodeId isolation)
+// blend modes; what does not reach into `area` is left out. Outline view shows
+// every path, the masks too, and none of those. What is outside the group being
+// edited is faded.
+inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkCache& cache, const Bounds& area,
+                         bool outline, float px, NodeId isolation)
 {
     auto draw = [&](const Shape& s)
     {
@@ -106,21 +108,37 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, bool outline, 
             draw(*s);
         return;
     }
-    for (const PaintStep& step : paintSteps(doc))
-        if (step.kind == PaintStep::Kind::ClipBegin)
+    const auto& items = cache.items();
+    for (std::size_t i = 0; i < items.size(); ++i)
+    {
+        const ArtworkCache::Item& item = items[i];
+        const bool seen = item.box && item.box->intersects(area);
+        switch (item.kind)
         {
-            ctx.save();
-            traceShape(ctx, *step.shape);
-            ctx.clip(toCanvasFillRule(step.shape->fillRule));
+        case PaintStep::Kind::Shape:
+            if (seen)
+                draw(*item.shape);
+            break;
+        case PaintStep::Kind::ClipBegin:
+            if (!seen)
+                i = item.end;
+            else
+            {
+                ctx.save();
+                traceShape(ctx, *item.shape);
+                ctx.clip(toCanvasFillRule(item.shape->fillRule));
+            }
+            break;
+        case PaintStep::Kind::ClipEnd: ctx.restore(); break;
+        case PaintStep::Kind::LayerBegin:
+            if (!seen)
+                i = item.end;
+            else
+                ctx.beginLayer(item.opacity, toLayerBlend(item.blend));
+            break;
+        case PaintStep::Kind::LayerEnd: ctx.endLayer(); break;
         }
-        else if (step.kind == PaintStep::Kind::ClipEnd)
-            ctx.restore();
-        else if (step.kind == PaintStep::Kind::LayerBegin)
-            ctx.beginLayer(step.opacity, toLayerBlend(step.blend));
-        else if (step.kind == PaintStep::Kind::LayerEnd)
-            ctx.endLayer();
-        else
-            draw(*step.shape);
+    }
 }
 
 // The canvas is two layers, one over the other, so that the artwork (slow with many
@@ -128,7 +146,8 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, bool outline, 
 
 // The lower layer: backdrop, page, grid and shapes (bottom first, also outside the
 // page: it is a pasteboard).
-inline void paintArtwork(CanvasContext& ctx, const Viewport& vp, const Drawing& drawing, const CanvasExtras& x)
+inline void paintArtwork(CanvasContext& ctx, const Viewport& vp, const Drawing& drawing, const ArtworkCache& cache,
+                         const CanvasExtras& x)
 {
     ctx.setFillColor(Color{30, 30, 30});
     ctx.fillRect(0, 0, ctx.width(), ctx.height());
@@ -149,7 +168,11 @@ inline void paintArtwork(CanvasContext& ctx, const Viewport& vp, const Drawing& 
     ctx.save(); // shapes, in document units
     ctx.translate(pg.ox, pg.oy);
     ctx.scale(pg.k, pg.k);
-    paintPicture(ctx, doc, x.outlineMode, 1.0f / pg.k, x.isolation);
+    // The part being repainted, in document units, with 2 units of slack for soft edges.
+    const DirtyRect d = ctx.damage();
+    const Bounds area{(d.x - pg.ox - 2) / pg.k, (d.y - pg.oy - 2) / pg.k, (d.x + d.w - pg.ox + 2) / pg.k,
+                      (d.y + d.h - pg.oy + 2) / pg.k};
+    paintPicture(ctx, doc, cache, area, x.outlineMode, 1.0f / pg.k, x.isolation);
     ctx.restore();
     ctx.restore();
 }
