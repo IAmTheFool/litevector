@@ -23,6 +23,30 @@ enum class HitMode
     Outline,
 };
 
+// A quick test that rules most shapes out before the exact ones: whether the point
+// is within `reach` of the box around the anchors and handles. A curve never
+// leaves that box.
+inline bool nearPaths(const std::vector<Path>& paths, Point p, double reach)
+{
+    bool left = false, right = false, above = false, below = false; // is any point that side of p?
+    for (const Path& path : paths)
+        for (const Anchor& a : path.anchors)
+            for (const double dx : {0.0, a.in.x, a.out.x})
+                left |= a.pos.x + dx <= p.x + reach, right |= a.pos.x + dx >= p.x - reach;
+    for (const Path& path : paths)
+        for (const Anchor& a : path.anchors)
+            for (const double dy : {0.0, a.in.y, a.out.y})
+                above |= a.pos.y + dy <= p.y + reach, below |= a.pos.y + dy >= p.y - reach;
+    return left && right && above && below;
+}
+
+// Whether a click at `p` could hit the shape at all.
+inline bool mayHit(const Shape& s, Point p, double tolerance)
+{
+    const double reach = tolerance + (s.style.stroke ? static_cast<double>(s.style.strokeWidth) / 2 : 0.0);
+    return nearPaths(s.subpaths, p, reach) || (isFrameText(s) && nearPaths(drawnPaths(s), p, reach));
+}
+
 // Whether the point is on the shape's path line, within `tolerance`.
 inline bool onPathLine(const Shape& s, Point p, double tolerance)
 {
@@ -41,14 +65,14 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
     if (mode == HitMode::Outline)
     {
         for (std::size_t i = shapes.size(); i-- > 0;)
-            if (pickable(shapes[i]) && onPathLine(shapes[i], p, tolerance))
+            if (mayHit(shapes[i], p, tolerance) && pickable(shapes[i]) && onPathLine(shapes[i], p, tolerance))
                 return shapes[i].id;
         return std::nullopt;
     }
     for (std::size_t i = shapes.size(); i-- > 0;)
     {
         const Shape& s = shapes[i];
-        if (!pickable(s) || !insideClips(doc, s.id, p))
+        if (!mayHit(s, p, tolerance) || !pickable(s) || !insideClips(doc, s.id, p))
             continue;
         if (isClipMask(doc, s.id)) // its paint is not drawn: only its line is there
         {
@@ -65,7 +89,8 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
     // Nothing visible here: a shape with no paint can still be picked by its line,
     // otherwise it could only be selected with a marquee.
     for (std::size_t i = shapes.size(); i-- > 0;)
-        if (pickable(shapes[i]) && !shapes[i].style.fill && !shapes[i].style.stroke && onPathLine(shapes[i], p, tolerance))
+        if (!shapes[i].style.fill && !shapes[i].style.stroke && mayHit(shapes[i], p, tolerance) && pickable(shapes[i]) &&
+            onPathLine(shapes[i], p, tolerance))
             return shapes[i].id;
     return std::nullopt;
 }
