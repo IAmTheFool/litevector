@@ -89,6 +89,13 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 - [ ] Click a curve and type; Alt-click a circle. Move its points with Direct Selection: the letters follow.
 - [ ] Rotate a text box; undo; save, reopen and edit each kind; export SVG and compare.
 
+### Installers (step 10.5)
+
+On a machine that has never built LiteVector:
+
+- [ ] Windows: run `litevector-setup-x64.exe`, both "for all users" and "just me". The Start menu entry starts the app; the title bar and taskbar show the icon. Double-click a `.litevector` file: it opens, also from a folder with spaces and one with non-ASCII letters. Install again over it. Uninstall: the app and the file type are gone.
+- [ ] Ubuntu 24.04 (Wayland): `sudo apt install ./litevector_*.deb`. The app is in the app grid and the dock shows its icon. Double-click a `.litevector` file: it opens. "Open With" on an `.svg` lists LiteVector. `sudo apt remove litevector` removes it.
+
 ### Create Outlines (step 8.4)
 
 - [ ] Point text, a text box and path text: `Object > Create Outlines` (`Ctrl+Shift+O`). Nothing moves or changes color; the result is a group of letters.

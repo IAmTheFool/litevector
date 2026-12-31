@@ -3,6 +3,8 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Builds and tests the installers without publishing a release.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,7 +17,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, preset: msvc-release }
-          - { os: ubuntu-latest,  preset: gcc-release }
+          - { os: ubuntu-24.04,   preset: gcc-release }
 
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +51,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          # A manual run has a branch name here, not a version.
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.0.0" }
+          # The installer ships the .exe alone, so it must not need the VC++ runtime.
+          $deps = dumpbin /dependents build/release/litevector.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($deps -match "vcruntime|msvcp") { throw "litevector.exe needs the Visual C++ runtime" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path build/release/litevector.exe -DestinationPath dist/litevector-windows-x64.zip
 
@@ -63,7 +70,8 @@ jobs:
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="0.0.0"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
           mkdir -p dist
           tar -czf dist/litevector-linux-x64.tar.gz -C build/release litevector
           cpack --config build/release/CPackConfig.cmake -G DEB \
@@ -74,8 +82,54 @@ jobs:
           name: package-${{ matrix.os }}
           path: dist/*.*
 
-  publish:
+  # Install each package on a machine that did not build it.
+  test-windows-installer:
     needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-windows-latest
+      - name: Install, check, uninstall
+        shell: pwsh
+        run: |
+          $quiet = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          $p = Start-Process ./litevector-setup-x64.exe -ArgumentList ($quiet + "/ALLUSERS") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "install failed: $($p.ExitCode)" }
+          $dir = "$env:ProgramFiles\LiteVector"
+          if (-not (Test-Path "$dir\litevector.exe")) { throw "litevector.exe not installed" }
+          $key = "HKLM:\Software\Classes\LiteVector.Document\shell\open\command"
+          $command = (Get-Item $key).GetValue("")
+          if ($command -notlike "*litevector.exe*%1*") { throw "bad open command: $command" }
+          $p = Start-Process "$dir\unins000.exe" -ArgumentList $quiet -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
+          Start-Sleep -Seconds 5  # the uninstaller finishes from a temporary copy
+          if (Test-Path "$dir\litevector.exe") { throw "litevector.exe left behind" }
+          if (Test-Path $key) { throw "file association left behind" }
+
+  test-deb:
+    needs: package
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04   # a bare image: only what the .deb depends on gets installed
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-ubuntu-24.04
+      - name: Install, check, remove
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends shared-mime-info ./litevector_*.deb
+          if ldd /usr/bin/litevector | grep "not found"; then exit 1; fi
+          grep -q "application/x-litevector:\*.litevector" /usr/share/mime/globs2
+          # There is no display here: the app must say so and exit, not crash.
+          status=0; litevector || status=$?
+          test "$status" -eq 1
+          apt-get remove -y litevector
+          test ! -e /usr/bin/litevector
+
+  publish:
+    needs: [package, test-windows-installer, test-deb]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

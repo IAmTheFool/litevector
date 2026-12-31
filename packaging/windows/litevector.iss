@@ -27,12 +27,25 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=..\icons\litevector.ico
+LicenseFile=..\..\LICENSE
+; Tell Explorer to re-read file types after install and uninstall.
+ChangesAssociations=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\{#MyAppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+
+; Open .litevector files with a double-click. HKA is HKLM or HKCU, following
+; the install mode the user picked.
+[Registry]
+Root: HKA; Subkey: "Software\Classes\.litevector"; ValueType: string; ValueData: "LiteVector.Document"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.litevector\OpenWithProgids"; ValueType: string; ValueName: "LiteVector.Document"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\LiteVector.Document"; ValueType: string; ValueData: "LiteVector drawing"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\LiteVector.Document\DefaultIcon"; ValueType: string; ValueData: "{app}\{#MyAppExe},0"
+Root: HKA; Subkey: "Software\Classes\LiteVector.Document\shell\open\command"; ValueType: string; ValueData: """{app}\{#MyAppExe}"" ""%1"""
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"

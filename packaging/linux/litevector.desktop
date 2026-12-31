@@ -6,5 +6,5 @@ Exec=litevector %f
 Icon=litevector
 Terminal=false
 Categories=Graphics;2DGraphics;VectorGraphics;
-MimeType=application/x-litevector;
+MimeType=application/x-litevector;image/svg+xml;
 StartupWMClass=litevector

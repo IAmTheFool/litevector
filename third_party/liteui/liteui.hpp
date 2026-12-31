@@ -23444,6 +23444,9 @@ inline LiteUIImpl::LiteUIImpl(const std::string &title, int w, int h,
   xdg_toplevel_add_listener(toplevel_, &toplevelListener, this);
   // Set the window's title as shown in taskbars/window switchers.
   xdg_toplevel_set_title(toplevel_, title.c_str());
+  // The app ID is how the compositor finds the .desktop file (dock icon and
+  // name), so that file must be named after the executable.
+  xdg_toplevel_set_app_id(toplevel_, program_invocation_short_name);
 
   // If no explicit size was given, ask the compositor to start us
   // maximized (our own CSD titlebar stays intact, unlike fullscreen).

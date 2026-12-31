@@ -211,6 +211,10 @@ if(UNIX AND NOT APPLE)
         install(FILES packaging/linux/litevector.desktop
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     endif()
+    # Defines the .litevector file type that litevector.desktop says it opens.
+    install(FILES packaging/linux/litevector-mime.xml
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/mime/packages
+            RENAME litevector.xml)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/litevector.png)
         install(FILES packaging/icons/litevector.png
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)

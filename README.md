@@ -27,6 +27,13 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 
 LiteVector is young. See the [roadmap](docs/roadmap.md) and [known issues](docs/known-issues.md).
 
+## Installing
+
+Download from the releases page:
+
+- **Windows (x64):** run `litevector-setup-x64.exe`.
+- **Linux (x64, Ubuntu 24.04 or newer, Wayland):** `sudo apt install ./litevector_<version>_amd64.deb`
+
 ## Keys and mouse
 
 | | |
