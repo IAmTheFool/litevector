@@ -3,6 +3,7 @@
 #include "liteui.hpp"
 #include "state/file_jobs.hpp"
 #include "state/app_state.hpp"
+#include "state/autosave.hpp"
 #include "state/option_editing.hpp"
 #include "state/style_editing.hpp"
 #include "ui/damage_poller.hpp"
@@ -23,7 +24,7 @@ public:
     // `openPath`: a file to open at start (the command line argument, or the file a
     // desktop environment opens with LiteVector); empty for a new document.
     explicit App(const std::string& openPath = {})
-        : rootView_(state_, damage_)
+        : rootView_(state_, damage_, autosave_)
         , ui_("LiteVector", 1100, 720, true) // true: no native title bar, the top bar replaces it
     {
         // The canvases' "is my picture stale?" checks run here, once per frame,
@@ -35,6 +36,7 @@ public:
                 state_.syncViewportToDrawing(); // the view follows the artboards
                 styleedit::syncFromSelection(state_, state_); // the style follows what is selected
                 optionedit::syncFromSelection(state_, state_); // and so do the tool options
+                autosave_.dropIfSaved(state_);
                 damage_.poll();
             });
         // Measuring: a timer asks for frame after frame. Not wake() from the poll
@@ -60,6 +62,12 @@ public:
                 if (state_.background.pump() > 0)
                     ui_.requestRepaint(); // a completion may have closed a dialog or changed the title
             });
+        // Autosave: a recovery copy of unsaved work, and what a crash left of it.
+        autosave_.usePool(&workers_);
+        ui_.addInterval(kAutosaveMs, [this] { autosave_.tick(state_); });
+        autosave_.findLeftBehind();
+        if (autosave_.hasLeftBehind())
+            state_.openOverlay(Overlay::Recovery);
         if (!openPath.empty())
             openFileAsync(state_, openPath); // the open runs in the background like any other
     }
@@ -67,10 +75,13 @@ public:
     int run()
     {
         ui_.run(); // blocks, pumps the platform event loop
+        autosave_.discard(); // a normal exit: saved, or the user chose not to
         return 0;
     }
 
 private:
+    static constexpr int kAutosaveMs = 30000;
+
     // Declaration order matters, because members are destroyed in reverse: state
     // first, then the UI that refers to it, then the window that shows the UI,
     // and the worker pool LAST, so it is joined FIRST. liteui requires every
@@ -79,6 +90,7 @@ private:
     LiteUiGlyphOutliner fonts_; // before state_, which points at it
     AppState state_;
     DamagePoller damage_; // before rootView_ and ui_: both use it, and it is destroyed after them
+    Autosave autosave_{recovery::defaultDirectory()}; // before rootView_, which uses it
     RootView rootView_;
     LiteUI ui_;
     workers::WorkerPool workers_{1}; // one thread: file jobs run one after the other

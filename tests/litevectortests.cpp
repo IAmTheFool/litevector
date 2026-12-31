@@ -300,3 +300,5 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/text_create_outlines.inc"
 #include "core/document/artwork_cache.hpp"
 #include "cases/artwork_cache.inc"
+#include "state/autosave.hpp"
+#include "cases/autosave.inc"

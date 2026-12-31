@@ -26,6 +26,7 @@ struct DocumentSession
     unsigned savedRevision = 0;
     bool dirty() const { return drawing.revision() != savedRevision; }
     void markSaved() { savedRevision = drawing.revision(); }
+    void markUnsaved() { savedRevision = drawing.revision() - 1; } // recovered work
     // A save that ran in the background wrote the picture as it was at `revision`,
     // not as it is now: edits made while it ran stay unsaved.
     void markSavedAt(unsigned revision) { savedRevision = revision; }
