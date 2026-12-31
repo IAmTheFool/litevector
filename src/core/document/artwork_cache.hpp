@@ -58,7 +58,7 @@ public:
         {
             Item& item = items_[i];
             const Shape* now = steps[i].shape;
-            if (!now || *now == *item.shape)
+            if (!now || !item.shape || *now == *item.shape)
                 continue;
             const auto box = paintBounds(*now);
             // A mask's own box is not kept (item.box is its contents'), so ask again.

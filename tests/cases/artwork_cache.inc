@@ -10,13 +10,14 @@ TEST_CASE("Artwork cache: only an edit's area is damaged", "[drawing]")
     REQUIRE_FALSE(same.area.has_value());
 
     Shape moved = d.shapes().front();
-    const Bounds before = paintBounds(moved).value();
+    const Bounds before = paintBounds(moved).value_or(Bounds{});
     transformShape(moved, Affine::translation({500, 300}));
     d.beginEdit({moved.id});
     d.editShape(moved);
     const auto damage = cache.update(d.document());
     REQUIRE_FALSE(damage.full);
-    REQUIRE(damage.area.value() == before.united(paintBounds(moved).value()));
+    REQUIRE(damage.area.has_value());
+    REQUIRE(damage.area.value_or(Bounds{}) == before.united(paintBounds(moved).value_or(Bounds{})));
     d.commitEdit();
 }
 

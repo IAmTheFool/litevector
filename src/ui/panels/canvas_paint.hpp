@@ -116,11 +116,11 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkC
         switch (item.kind)
         {
         case PaintStep::Kind::Shape:
-            if (seen)
+            if (seen && item.shape)
                 draw(*item.shape);
             break;
         case PaintStep::Kind::ClipBegin:
-            if (!seen)
+            if (!seen || !item.shape)
                 i = item.end;
             else
             {

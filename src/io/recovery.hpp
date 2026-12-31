@@ -35,12 +35,12 @@ inline std::string defaultDirectory()
 {
     namespace fs = std::filesystem;
 #if defined(_WIN32)
-    if (const char* base = std::getenv("LOCALAPPDATA"))
+    if (const char* base = std::getenv("LOCALAPPDATA")) // NOLINT(concurrency-mt-unsafe): read at start
         return (fs::path(base) / "LiteVector" / "recovery").string();
 #else
-    if (const char* base = std::getenv("XDG_STATE_HOME"); base && *base)
+    if (const char* base = std::getenv("XDG_STATE_HOME"); base && *base) // NOLINT(concurrency-mt-unsafe)
         return (fs::path(base) / "litevector" / "recovery").string();
-    if (const char* home = std::getenv("HOME"))
+    if (const char* home = std::getenv("HOME")) // NOLINT(concurrency-mt-unsafe)
         return (fs::path(home) / ".local/state/litevector/recovery").string();
 #endif
     return {};
@@ -98,9 +98,9 @@ public:
 #else
         ::close(fd_);
 #endif
-        std::error_code ec;
-        if (!std::filesystem::exists(documentPath(), ec))
-            std::filesystem::remove(stem_ + ".lock", ec);
+        std::error_code ec; // the paths were made before: nothing here can throw
+        if (!std::filesystem::exists(document_, ec))
+            std::filesystem::remove(lock_, ec);
     }
 
     std::string documentPath() const { return stem_ + ".litevector"; }
@@ -128,9 +128,13 @@ public:
     }
 
 private:
-    Slot(std::string stem, int fd) : stem_(std::move(stem)), fd_(fd) {}
+    Slot(std::string stem, int fd)
+        : stem_(std::move(stem)), document_(stem_ + ".litevector"), lock_(stem_ + ".lock"), fd_(fd)
+    {
+    }
 
     std::string stem_;
+    std::filesystem::path document_, lock_;
     int fd_;
 };
 
