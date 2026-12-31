@@ -247,6 +247,18 @@ enum class Cursor : uint8_t {
   ZoomOut,
 };
 
+// LOCAL PATCH (LiteVector): an application's own mouse cursor, as pixels.
+// LiteUI::addCursor() takes a painter that draws it for a display scale and
+// returns a Cursor value to use in Style::cursor like any other.
+struct CursorImage {
+  int width = 0, height = 0;
+  int hotX = 0, hotY = 0;    // in pixels
+  std::vector<uint8_t> rgba; // straight alpha, top row first
+};
+using CursorPainter = std::function<CursorImage(float scale)>;
+// Values from here on are added cursors.
+inline constexpr uint8_t kFirstCustomCursor = 64;
+
 // One position sample of a pointer, in WINDOW coordinates (see
 // PointerEvent::coalesced and PointerEvent::toLocal).
 struct PointerSample {
@@ -3226,6 +3238,9 @@ public:
 
   // Runs fn every `ms` milliseconds until removeInterval() is called with the
   // returned handle. Each tick polls Dynamic<> sources and repaints.
+  // LOCAL PATCH (LiteVector): see CursorImage. Returns Cursor::Default when no
+  // more can be added.
+  Cursor addCursor(CursorPainter painter);
   int addInterval(int ms, std::function<void()> fn);
   void removeInterval(int handle);
   void setTooltipStyle(TooltipStyle s);
@@ -17434,6 +17449,29 @@ private:
   bool hasRoot_ = false;
   static inline LiteUIImpl *activeInstance_ = nullptr;
 
+  // LOCAL PATCH (LiteVector): see LiteUI::addCursor.
+  std::vector<CursorPainter> customCursors_;
+  const CursorPainter *customCursor(Cursor c) const {
+    const int i = static_cast<int>(c) - kFirstCustomCursor;
+    return i >= 0 && i < static_cast<int>(customCursors_.size())
+               ? &customCursors_[static_cast<size_t>(i)]
+               : nullptr;
+  }
+  static bool usable(const CursorImage &im) {
+    return im.width > 0 && im.height > 0 &&
+           im.rgba.size() >= static_cast<size_t>(im.width) *
+                                 static_cast<size_t>(im.height) * 4;
+  }
+
+public:
+  Cursor addCursor(CursorPainter painter) {
+    if (!painter || customCursors_.size() >= 255 - kFirstCustomCursor)
+      return Cursor::Default;
+    customCursors_.push_back(std::move(painter));
+    return static_cast<Cursor>(kFirstCustomCursor + customCursors_.size() - 1);
+  }
+
+private:
   std::function<void()> wakeHandler_; // see setWakeHandler
   std::function<void()> pollHandler_; // see setPollHandler
   // The thread that built the window is the UI thread (it runs the loop).
@@ -18876,6 +18914,9 @@ private:
     notifyDisplayChanged();
   }
   std::unordered_map<UINT_PTR, std::function<void()>> timers_;
+  // LOCAL PATCH (LiteVector): ids are never reused. size() + 1 could name a
+  // timer that is still running once another had been removed.
+  UINT_PTR nextTimerId_ = 1;
 
   // ---- DPI scaling -----------------------------------------------------
   // Device pixels per logical unit: 1.0 at 96 dpi, 1.5 at 144, 2.0 at 192.
@@ -19209,7 +19250,75 @@ private:
   // The cursor to show with the pointer at client (x, y); null hides it.
   HCURSOR cursorHandleAt(float x, float y) {
     Cursor c = ptrRouter_.cursorAt(x, y);
+    // LOCAL PATCH (LiteVector): added cursors.
+    if (const CursorPainter *painter = customCursor(c))
+      if (HCURSOR h = customHandle(c, *painter))
+        return h;
     return c == Cursor::None ? nullptr : LoadCursor(nullptr, cursorResource(c));
+  }
+
+  // LOCAL PATCH (LiteVector): added cursors as made for the current scale.
+  std::unordered_map<int, HCURSOR> customHandles_;
+  float customHandleScale_ = 0;
+  void freeCustomHandles() {
+    for (auto &entry : customHandles_)
+      DestroyIcon(entry.second);
+    customHandles_.clear();
+  }
+  HCURSOR customHandle(Cursor c, const CursorPainter &painter) {
+    if (customHandleScale_ != scale_) {
+      SetCursor(LoadCursor(nullptr, IDC_ARROW)); // none may be showing
+      freeCustomHandles();
+      customHandleScale_ = scale_;
+    }
+    const auto found = customHandles_.find(static_cast<int>(c));
+    if (found != customHandles_.end())
+      return found->second;
+    const CursorImage im = painter(scale_);
+    if (!usable(im))
+      return nullptr;
+    BITMAPV5HEADER header{};
+    header.bV5Size = sizeof(header);
+    header.bV5Width = im.width;
+    header.bV5Height = -im.height; // top row first
+    header.bV5Planes = 1;
+    header.bV5BitCount = 32;
+    header.bV5Compression = BI_BITFIELDS;
+    header.bV5RedMask = 0x00FF0000;
+    header.bV5GreenMask = 0x0000FF00;
+    header.bV5BlueMask = 0x000000FF;
+    header.bV5AlphaMask = 0xFF000000;
+    void *bits = nullptr;
+    HDC dc = GetDC(nullptr);
+    HBITMAP color = CreateDIBSection(dc, reinterpret_cast<BITMAPINFO *>(&header),
+                                     DIB_RGB_COLORS, &bits, nullptr, 0);
+    ReleaseDC(nullptr, dc);
+    HBITMAP mask = CreateBitmap(im.width, im.height, 1, 1, nullptr);
+    HCURSOR cursor = nullptr;
+    if (color && mask && bits) {
+      auto *out = static_cast<uint8_t *>(bits);
+      const size_t n = static_cast<size_t>(im.width) * static_cast<size_t>(im.height);
+      for (size_t i = 0; i < n * 4; i += 4) {
+        out[i] = im.rgba[i + 2];
+        out[i + 1] = im.rgba[i + 1];
+        out[i + 2] = im.rgba[i];
+        out[i + 3] = im.rgba[i + 3];
+      }
+      ICONINFO info{};
+      info.fIcon = FALSE;
+      info.xHotspot = static_cast<DWORD>(im.hotX);
+      info.yHotspot = static_cast<DWORD>(im.hotY);
+      info.hbmMask = mask;
+      info.hbmColor = color;
+      cursor = CreateIconIndirect(&info);
+    }
+    if (color)
+      DeleteObject(color);
+    if (mask)
+      DeleteObject(mask);
+    if (cursor)
+      customHandles_[static_cast<int>(c)] = cursor;
+    return cursor;
   }
 
   // Applies the right cursor right now, without waiting for the next mouse
@@ -22081,9 +22190,90 @@ private:
       setCursor(cursorNameForEdge(edge));
       return;
     }
-    CursorNames n = xcursorNames(ptrRouter_.cursorAt(
-        static_cast<float>(pointer_x_), static_cast<float>(pointer_y_)));
+    const Cursor wanted = ptrRouter_.cursorAt(
+        static_cast<float>(pointer_x_), static_cast<float>(pointer_y_));
+    // LOCAL PATCH (LiteVector): added cursors.
+    if (const CursorPainter *painter = customCursor(wanted))
+      if (setCustomCursor(wanted, *painter))
+        return;
+    CursorNames n = xcursorNames(wanted);
     setCursor(n.primary, n.alt);
+  }
+
+  // LOCAL PATCH (LiteVector): added cursors as shm buffers for cursorScale_.
+  struct CustomBuffer {
+    wl_buffer *buffer = nullptr;
+    int width = 0, height = 0, hotX = 0, hotY = 0;
+  };
+  std::unordered_map<int, CustomBuffer> customBuffers_;
+  int customBufferScale_ = 0;
+  void freeCustomBuffers() {
+    for (auto &entry : customBuffers_)
+      wl_buffer_destroy(entry.second.buffer);
+    customBuffers_.clear();
+  }
+  CustomBuffer makeCustomBuffer(const CursorImage &im) {
+    CustomBuffer out;
+    const size_t n = static_cast<size_t>(im.width) * static_cast<size_t>(im.height);
+    const int bytes = static_cast<int>(n * 4);
+    const int fd = memfd_create("liteui-cursor", MFD_CLOEXEC);
+    if (fd < 0)
+      return out;
+    if (ftruncate(fd, bytes) == 0) {
+      void *map = mmap(nullptr, static_cast<size_t>(bytes), PROT_WRITE,
+                       MAP_SHARED, fd, 0);
+      if (map != MAP_FAILED) {
+        auto *px = static_cast<uint32_t *>(map);
+        for (size_t i = 0; i < n; ++i) { // premultiplied ARGB
+          const uint32_t a = im.rgba[i * 4 + 3];
+          const auto mul = [a](uint32_t c) { return (c * a + 127) / 255; };
+          px[i] = a << 24 | mul(im.rgba[i * 4]) << 16 |
+                  mul(im.rgba[i * 4 + 1]) << 8 | mul(im.rgba[i * 4 + 2]);
+        }
+        munmap(map, static_cast<size_t>(bytes));
+        wl_shm_pool *pool = wl_shm_create_pool(shm_, fd, bytes);
+        out.buffer = wl_shm_pool_create_buffer(
+            pool, 0, im.width, im.height, im.width * 4, WL_SHM_FORMAT_ARGB8888);
+        wl_shm_pool_destroy(pool);
+        out.width = im.width;
+        out.height = im.height;
+        out.hotX = im.hotX;
+        out.hotY = im.hotY;
+      }
+    }
+    close(fd);
+    return out;
+  }
+  bool setCustomCursor(Cursor c, const CursorPainter &painter) {
+    if (!shm_ || !pointer_ || !cursorSurface_)
+      return false;
+    if (customBufferScale_ != cursorScale_) {
+      freeCustomBuffers();
+      customBufferScale_ = cursorScale_;
+      currentCursorName_.clear();
+    }
+    const std::string name = "custom:" + std::to_string(static_cast<int>(c));
+    if (currentCursorName_ == name)
+      return true;
+    auto found = customBuffers_.find(static_cast<int>(c));
+    if (found == customBuffers_.end()) {
+      const CursorImage im = painter(static_cast<float>(cursorScale_));
+      if (!usable(im))
+        return false;
+      const CustomBuffer made = makeCustomBuffer(im);
+      if (!made.buffer)
+        return false;
+      found = customBuffers_.emplace(static_cast<int>(c), made).first;
+    }
+    const CustomBuffer &b = found->second;
+    currentCursorName_ = name;
+    wl_surface_set_buffer_scale(cursorSurface_, cursorScale_);
+    wl_surface_attach(cursorSurface_, b.buffer, 0, 0);
+    wl_surface_damage_buffer(cursorSurface_, 0, 0, b.width, b.height);
+    wl_surface_commit(cursorSurface_);
+    wl_pointer_set_cursor(pointer_, pointerEnterSerial_, cursorSurface_,
+                          b.hotX / cursorScale_, b.hotY / cursorScale_);
+    return true;
   }
 
   // Swaps the pointer's visible cursor to the named XCursor image (trying
@@ -23502,6 +23692,11 @@ inline LiteUIImpl::LiteUIImpl(const std::string &title, int w, int h,
 
 // Out-of-line destructor definition.
 inline LiteUIImpl::~LiteUIImpl() {
+#if defined(_WIN32)
+  freeCustomHandles(); // LOCAL PATCH (LiteVector)
+#else
+  freeCustomBuffers(); // LOCAL PATCH (LiteVector)
+#endif
   for (auto &w : boundDamage_) // no worker may wake a window that is gone
     if (auto d = w.lock())
       d->unbindWake(this);
@@ -24197,7 +24392,7 @@ inline void LiteUIImpl::requestRepaint() {
 #if defined(_WIN32)
 inline int LiteUIImpl::addInterval(int ms, std::function<void()> fn) {
   UINT_PTR id =
-      SetTimer(hwnd_, timers_.size() + 1, static_cast<UINT>(ms), nullptr);
+      SetTimer(hwnd_, nextTimerId_++, static_cast<UINT>(ms), nullptr);
   timers_[id] = std::move(fn);
   return static_cast<int>(id);
 }
@@ -24627,6 +24822,10 @@ void LiteUI::addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
   p_->addShortcut(mods, key, std::move(fn));
 }
 void LiteUI::clearFocus() { p_->clearFocus(); }
+// LOCAL PATCH (LiteVector).
+Cursor LiteUI::addCursor(CursorPainter painter) {
+  return p_->addCursor(std::move(painter));
+}
 void LiteUI::setKeyGrab(std::function<bool(const KeyEvent &)> key,
                         std::function<bool(uint32_t)> text) {
   p_->setKeyGrab(std::move(key), std::move(text));

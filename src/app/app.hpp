@@ -56,6 +56,7 @@ public:
             pixels.pixels.assign(image.rgba.begin(), image.rgba.end());
             return liteui_clipboard::setImageWithFallback(pixels);
         };
+        rootView_.setCursors(addToolCursors(ui_));
         ui_.setRoot(rootView_.view());
         installTextInput(ui_, state_, rootView_.menuState());
         state_.releaseFocus = [this] { ui_.clearFocus(); };

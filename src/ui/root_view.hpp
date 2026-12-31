@@ -26,6 +26,8 @@
 #include "ui/panels/swatches_panel.hpp"
 #include "ui/panels/tool_strip.hpp"
 #include "ui/app_menus.hpp"
+#include "ui/popup_menus.hpp"
+#include "ui/tool_cursors.hpp"
 #include "ui/widgets/menu_model.hpp"
 #include "ui/widgets/menubar.hpp"
 #include "ui/widgets/topbar.hpp"
@@ -36,19 +38,22 @@ class RootView
 public:
     RootView(AppState& state, DamagePoller& damage, Autosave& autosave)
         : menus_(makeAppMenus(state))
-        , menuState_(std::make_shared<MenuState>(menus_.size()))
-        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave)
+        , popups_(state, menus_)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state, popups_), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
         root_.style.height = Size::full();
         // The top bar (title, menu headers, window buttons), then the four toolbars.
         // Pressing the empty drag area closes an open menu.
-        root_.addChild(makeTopBar("LiteVector", makeMenuHeaders(menus_, menuState_), [st = menuState_] { st->close(); }));
+        root_.addChild(makeTopBar("LiteVector", makeMenuHeaders(menus_, popups_.menuState()), [st = popups_.menuState()] { st->close(); }));
         root_.addChild(appearance_.view());
         root_.addChild(strokeBar_.view());
         root_.addChild(styleBar_.view());
         root_.addChild(optionsBar_.view());
+
+        canvas_.setContextMenu([this](float x, float y) { popups_.openContext(x, y); });
+        root_.onLayout = [this](float, float, float w, float h) { popups_.setWindowSize(w, h); };
 
         // Under the bars: the tool strip on the left, the canvas, then the dock's column.
         // The panels themselves are placed by the dock (ui/panels/dock_view.hpp).
@@ -64,7 +69,7 @@ public:
         root_.addChild(info_.view());
 
         // The menu backdrop (zIndex 90) and dropdowns (100), above the content.
-        addMenuOverlay(root_, menus_, menuState_, kTopBarHeight);
+        addMenuOverlay(root_, popups_.all(), popups_.menuState(), kTopBarHeight);
 
         // Last child, and zIndex 100: paints and hit-tests above everything.
         root_.addChild(colorPopup_.view());
@@ -82,11 +87,12 @@ public:
 
     View& view() { return root_; }
     const std::vector<Menu>& menus() const { return menus_; }
-    std::shared_ptr<MenuState> menuState() const { return menuState_; }
+    std::shared_ptr<MenuState> menuState() const { return popups_.menuState(); }
+    void setCursors(const ToolCursors& cursors) { canvas_.setCursors(cursors); }
 
 private:
     std::vector<Menu> menus_;
-    std::shared_ptr<MenuState> menuState_;
+    PopupMenus popups_; // before the strip, which opens them
     AppearanceBar appearance_;
     StrokeBar strokeBar_;
     StrokeStyleBar styleBar_;

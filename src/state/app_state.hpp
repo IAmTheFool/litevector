@@ -101,6 +101,7 @@ struct AppState : DocumentSession, ToolState, UiState
         if (id == activeTool)
             return;
         finishTool();
+        rememberTool(activeTool); // the slot left behind keeps showing it
         activeTool = id;
     }
 

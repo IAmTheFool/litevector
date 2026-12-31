@@ -12,6 +12,7 @@
 #include "ui/panels/canvas_paint.hpp"
 #include "ui/panels/canvas_pointer.hpp"
 #include "ui/paint_log.hpp"
+#include "ui/tool_cursors.hpp"
 
 // The canvas: fills everything under the toolbars, right of the tool strip. It
 // sets up the view, paints it and accepts dropped files; the picture, the
@@ -44,8 +45,7 @@ public:
                 return Cursor::Grabbing;
             if (pointer_.panWithLeft())
                 return Cursor::Grab;
-            const ToolId t = state_.activeTool;
-            return t == ToolId::Select || t == ToolId::DirectSelect ? Cursor::Default : Cursor::Crosshair;
+            return cursors_[static_cast<std::size_t>(state_.activeTool)];
         };
 
         // Space held pans with the left button. Key-up events only reach the
@@ -162,6 +162,10 @@ public:
 
     View& view() { return layers_; }
 
+    // The cursor of every tool (ui/tool_cursors.hpp).
+    void setCursors(const ToolCursors& cursors) { cursors_ = cursors; }
+    void setContextMenu(std::function<void(float, float)> open) { pointer_.onContextMenu = std::move(open); }
+
 private:
     // Everything whose change needs a repaint, as one comparable value.
     using Stamp = std::tuple<unsigned, unsigned, unsigned, unsigned, ToolId, bool, bool, NodeId, unsigned, ColorTarget, std::size_t>;
@@ -228,6 +232,7 @@ private:
     AppState& state_;
     CanvasPointer pointer_;
     GuidePointer guides_;
+    ToolCursors cursors_{};
     View layers_;  // holds the two canvases
     View artwork_; // below
     View canvas_;  // above: the rest of the picture, and all input

@@ -1,21 +1,28 @@
 #pragma once
+#include <cmath>
 #include <cstdint>
+#include <functional>
 #include "liteui.hpp"
 #include "core/tools/tool.hpp"
 #include "state/app_state.hpp"
+#include "state/context_commands.hpp"
 
 // Pointer and Space-key handling for the canvas: decides whether a press pans,
 // drags a scrollbar or goes to the active tool, and follows it until release.
 //
 //   left button           scrollbar, otherwise the active tool
 //                         (pans instead with the Hand tool, or while Space is held)
-//   middle / right button pan
+//   middle button         pan
+//   right button          a drag pans; a click opens the context menu
 class CanvasPointer
 {
 public:
     explicit CanvasPointer(AppState& state) : state_(state) {}
 
     void setSpaceHeld(bool held) { spaceHeld_ = held; }
+
+    // Opens the context menu at a point of the window.
+    std::function<void(float x, float y)> onContextMenu;
 
     // The tool whose preview is shown: the one that owns the gesture in progress,
     // otherwise the active one.
@@ -26,7 +33,7 @@ public:
 
     void down(PointerEvent& e)
     {
-        if (state_.viewport.drag() != ViewDrag::None || gesture_)
+        if (state_.viewport.drag() != ViewDrag::None || gesture_ || rightHeld_)
             return; // one interaction at a time: ignore extra fingers/buttons
         if (e.button == MouseButton::Left)
         {
@@ -44,7 +51,15 @@ public:
             }
             e.stopPropagation(); // claim the press: this view becomes the capture target
         }
-        else if (e.button == MouseButton::Middle || e.button == MouseButton::Right)
+        else if (e.button == MouseButton::Right)
+        {
+            // A click or the start of a pan: move() decides which.
+            rightHeld_ = true;
+            rightX_ = e.x;
+            rightY_ = e.y;
+            e.stopPropagation();
+        }
+        else if (e.button == MouseButton::Middle)
         {
             state_.viewport.beginPan(e.x, e.y);
             panButton_ = e.button;
@@ -58,6 +73,19 @@ public:
         // the status bar; it is not part of any revision, so it repaints nothing.
         state_.setHover(e.x, e.y);
         Viewport& vp = state_.viewport;
+        if (rightHeld_)
+        {
+            if (!e.held(MouseButton::Right)) // missed a release
+            {
+                rightHeld_ = false;
+                return;
+            }
+            if (std::hypot(e.x - rightX_, e.y - rightY_) < kClickSlack)
+                return;
+            rightHeld_ = false;
+            vp.beginPan(rightX_, rightY_);
+            panButton_ = MouseButton::Right;
+        }
         if (vp.drag() != ViewDrag::None)
         {
             const MouseButton held = vp.drag() == ViewDrag::Pan ? panButton_ : MouseButton::Left;
@@ -109,6 +137,17 @@ public:
     void up(PointerEvent& e)
     {
         Viewport& vp = state_.viewport;
+        if (rightHeld_)
+        {
+            if (e.button == MouseButton::Right)
+            {
+                rightHeld_ = false;
+                contextcmd::prepare(state_, vp.toDoc(e.x, e.y));
+                if (onContextMenu)
+                    onContextMenu(e.windowX, e.windowY);
+            }
+            return;
+        }
         if (vp.drag() == ViewDrag::Pan)
         {
             if (e.button == panButton_)
@@ -129,12 +168,15 @@ public:
     // so far, just stop extending it.
     void cancel(PointerEvent& e)
     {
+        rightHeld_ = false;
         state_.viewport.endDrag();
         if (gesture_ && e.pointerId == activePointer_)
             cancelGesture();
     }
 
 private:
+    static constexpr float kClickSlack = 4; // how far a right click may move
+
     static PointerButton toButton(MouseButton b)
     {
         switch (b)
@@ -196,4 +238,6 @@ private:
     ToolId gestureTool_ = ToolId::Select;
     uint32_t activePointer_ = 0;
     MouseButton panButton_ = MouseButton::None;
+    bool rightHeld_ = false; // the right button is down and has not moved yet
+    float rightX_ = 0, rightY_ = 0;
 };

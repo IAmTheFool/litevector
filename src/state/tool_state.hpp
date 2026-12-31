@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+#include <optional>
 #include "core/color/recent_colors.hpp"
 #include "core/ops/clipboard_ops.hpp"
 #include "core/style/style_defaults.hpp"
@@ -13,6 +15,19 @@ struct ToolState
     ShapeStyle style;                              // new shapes get this; with a selection it shows the selection's
     ColorTarget target = ColorTarget::Fill;   // the front square of the fill/stroke widget
     ToolId activeTool = ToolId::Select;
+
+    // The tool a slot of the strip shows: the active one if it is in the group,
+    // else the group's last used, else its first.
+    ToolId shownTool(ToolGroup group) const
+    {
+        if (toolGroup(activeTool) == group)
+            return activeTool;
+        if (const auto& last = lastUsed[static_cast<std::size_t>(group)])
+            return *last;
+        return groupTools(group).front();
+    }
+    void rememberTool(ToolId id) { lastUsed[static_cast<std::size_t>(toolGroup(id))] = id; }
+    std::array<std::optional<ToolId>, kToolGroupCount> lastUsed{};
     std::size_t gradientStop = 0;                  // the stop the color picker changes
     ToolOptions options;                           // sides, points, corner radius: see core/tools/option_defs.hpp
     ToolSet tools;

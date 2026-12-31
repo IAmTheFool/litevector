@@ -65,6 +65,8 @@ Download from the releases page:
 | `Esc` | close the open popup or dialog |
 | Mouse wheel | zoom about the pointer |
 | Middle or right drag | pan |
+| Right click | context menu |
+| Hold or right-click a tool slot | the other tools of its group |
 
 The plain-key shortcuts are ignored while a popup or dialog with a text field is open, so you can type a hex color without changing tools.
 

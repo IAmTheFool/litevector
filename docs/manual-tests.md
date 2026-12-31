@@ -27,6 +27,12 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 
 ## View and files
 - [ ] Wheel zooms about the pointer; scrollbars and middle/right-drag pan; `Space`+drag pans; `Ctrl+0` fits. View > Outline shows hairlines without fills.
+
+## Tool groups, cursors and context menu (step 11.4)
+- [ ] A click on a slot chooses the tool it shows. Holding a slot with a corner mark, or right-clicking it, opens its flyout; choosing there changes the slot's icon and tooltip. A tool's letter does the same. `Esc` or a click elsewhere closes the flyout.
+- [ ] Every drawing tool shows its own cursor over the canvas, with the hot spot where the click lands. `Space` shows the hand. Check at 100% and at a larger display scale.
+- [ ] Right-click a shape that is not selected: it is selected and the menu offers Cut, Copy, Group, Arrange and so on. Right-click empty canvas with nothing selected: Paste, Select All, zoom and view items. Near the bottom right corner the menu stays inside the window.
+- [ ] A right drag pans and opens no menu. While text is typed, a right-click ends the text first.
 - [ ] Outline view picks by line only: with View > Outline on, a click inside a filled shape selects nothing and a click on its edge selects it (also with the Direct Selection tool); a marquee entirely inside a filled shape selects nothing, one that crosses its edge does.
 - [ ] A shape with fill and stroke both set to none (`/` twice) cannot be seen, but a click on its edge selects it; a visible shape under that edge is picked first.
 - [ ] Save, Save As, Open round-trip a document exactly. Export SVG opens in a browser and looks the same (curves, caps, joins, opacity). A file named on the command line opens; a dropped file opens.

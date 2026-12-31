@@ -30,6 +30,9 @@
 #include <typeinfo>
 #include <vector>
 
+#include "state/context_commands.hpp"
+#include "core/workspace/popup_place.hpp"
+#include "core/tools/cursor_image.hpp"
 #include "core/text/number_input.hpp"
 #include "core/document/commands.hpp"
 #include "core/document/document_check.hpp"
@@ -311,3 +314,4 @@ bool sameShapes(const A& a, const B& b)
 #include "state/system_clipboard.hpp"
 #include "cases/system_clipboard.inc"
 #include "cases/dock.inc"
+#include "cases/tool_groups.inc"

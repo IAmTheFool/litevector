@@ -36,6 +36,17 @@ inline Key keyForLetter(char c)
 }
 } // namespace app_menus_detail
 
+// The item that chooses a tool (the Tool menu and the tool strip's flyouts):
+// its name, its shortcut, and a check mark while it is the selected one.
+inline MenuItem makeToolItem(AppState& state, ToolId id)
+{
+    KeyModifiers mods;
+    mods.shift = kToolInfos[static_cast<std::size_t>(id)].shift;
+    return MenuItem(toolName(id), app_menus_detail::keyForLetter(toolKey(id)), mods,
+                    [&state, id] { state.selectTool(id); }, [&state] { return !state.overlays().any(); },
+                    [&state, id] { return state.activeTool == id; });
+}
+
 inline std::vector<Menu> makeAppMenus(AppState& state)
 {
     KeyModifiers ctrl;
@@ -226,13 +237,10 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                                  [&state, i] { styleedit::setBlend(state, state, static_cast<BlendMode>(i)); }, noOverlay,
                                  [&state, i] { return styleedit::shownBlend(state, state) == static_cast<BlendMode>(i); });
 
-    // One item per tool, straight from the tool table: its name, its letter
-    // (no modifier), and a check mark on the selected one.
+    // One item per tool, straight from the tool table.
     Menu tool{"Tool", {}};
     for (ToolId id : kAllTools)
-        tool.items.emplace_back(toolName(id), app_menus_detail::keyForLetter(toolKey(id)), KeyModifiers{},
-                                [&state, id] { state.selectTool(id); }, noOverlay,
-                                [&state, id] { return state.activeTool == id; });
+        tool.items.push_back(makeToolItem(state, id));
 
     // One item per panel, straight from the panel table, checked while it is in front.
     Menu window{"Window", {}};

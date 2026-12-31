@@ -14,7 +14,7 @@ Declares: `main()`
 
 ## `src/app/`
 
-### `app/app.hpp` (109 lines)
+### `app/app.hpp` (110 lines)
 The application: owns the AppState, the worker pool, the root view and the window, and connects them (the once-per-frame poll that keeps the style in step with the selection and repaints stale canvases, finished background jobs, the close guard, shortcuts). main() makes one and calls run(). `openPath`, when given, is opened at start like File > Open.
 
 Declares: `class App`
@@ -536,6 +536,16 @@ Puts the unit circle at `center`, with radius `r`, turned by `angle`.
 
 Declares: `aroundCenter()`, `class RectTool`, `class EllipseTool`, `class LineTool`, `class PolygonTool`, `class StarTool`
 
+### `core/tools/cursor_art.hpp` (72 lines)
+The mouse cursor of every tool, as data: one row per ToolId, in the same order. cursor_image.hpp turns a row into pixels.  `strokes` are polylines separated by spaces; a point is two hex digits (x, y) on a grid of 0..f.
+
+Declares: `enum class CursorKind`, `struct CursorArt`, `artInOrder()`, `cursorArt()`, `isDrawnCursor()`
+
+### `core/tools/cursor_image.hpp` (125 lines)
+A tool's cursor as pixels: black lines with a white edge, so they show on any artwork. 32 x 32 logical units, `scale` pixels to a unit.
+
+Declares: `struct CursorPixels`, `struct Segment`, `hexDigit()`, `addStrokes()`, `distanceTo()`, `inside()`, `cursorPixels()`
+
 ### `core/tools/direct_select_tool.hpp` (221 lines)
 Edits the anchors and handles of paths (the white arrow).  click a shape            selects that shape alone, showing its anchors click an anchor          selects it (Shift toggles); Alt turns a corner smooth and a smooth point back to a corner drag a selected anchor   moves every selected anchor (Shift: along one axis) drag a handle            reshapes the curve; a smooth anchor keeps its handles in line, Alt breaks them apart drag a shape             moves the whole selected shape drag empty space         marquee: selects the anchors inside the box  It works on shapes, not on groups: a press first replaces a selected group by its shapes (selops::expandToShapes). Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  Like the Select tool, a drag is one undo step through the edit session.
 
@@ -621,10 +631,10 @@ The settings of the shape tools, kept in ToolState and handed to a tool in the T
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (118 lines)
-Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a letter.
+### `core/tools/tool_registry.hpp` (170 lines)
+Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order, naming the group it shares a slot with. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a shortcut (the same letter with and without Shift counts as two).
 
-Declares: `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolKey()`
+Declares: `enum class ToolGroup`, `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolGroup()`, `groupTools()`, `toolShortcut()`, `toolKey()`
 
 ### `core/tools/tool_set.hpp` (42 lines)
 One instance of every tool, made from the rows of kToolInfos. Tools may keep state between events (a shape tool's preview), so they live as long as the app, not per gesture. The instances are on the heap, so a Tool& stays valid when the ToolSet is moved. Move-only.
@@ -679,6 +689,11 @@ Declares: `struct Place`, `hasColumn()`, `columnWidth()`, `place()`, `struct Tab
 The panels of the dock, one table row each (like the tool table). A new panel is a new PanelId, a row here, and its view in ui/root_view.hpp.
 
 Declares: `enum class PanelId`, `struct PanelInfo`, `panelInfo()`, `panelFromKey()`
+
+### `core/workspace/popup_place.hpp` (44 lines)
+Where a popup menu goes and which of its rows show (the context menu and the tool flyouts; ui/context_menu.hpp).
+
+Declares: `struct PopupPoint`, `placePopup()`, `popupRows()`
 
 ## `src/io/`
 
@@ -823,7 +838,7 @@ Declares: `struct XmlNode`, `class XmlReader`
 
 ## `src/state/`
 
-### `state/app_state.hpp` (246 lines)
+### `state/app_state.hpp` (247 lines)
 Single source of truth for the app. UI code gets this by reference.  It is the four parts below, side by side, plus the view of the page and the few operations that need more than one part (open a file AND re-fit the view AND tell the user). The parts do not know about each other or about AppState, so each is testable alone and a function that needs only one can take it:  DocumentSession  the drawing, the selection, its name and path, unsaved changes ToolState        the style, tools, active tool, recent colors, clipboard UiState          the notice, dialogs that are open, the hover position PendingAction    an action waiting for the "Save changes?" answer BackgroundState  the file job running on a worker thread, if any (a member, `background`, not a base: its few names are not the state's)  AppState derives from the first three so `state.drawing`, `state.brush`, `state.notice` and so on stay as they are; PendingAction is a private member reached through guard() and friends. What the user is told about the state (status bar text) is in state/status_text.hpp, not here.
 
 Declares: `struct AppState`
@@ -842,6 +857,11 @@ Declares: `class Autosave`
 How a background file job ended. Ok         it did what was asked. Failed     it could not (the notice says why). Discarded  it worked, but the document changed while it ran, so its result was thrown away rather than written over the newer work.
 
 Declares: `enum class JobResult`, `class BackgroundState`
+
+### `state/context_commands.hpp` (23 lines)
+What a right click on the canvas does before its menu opens.
+
+Declares: `prepare()`
 
 ### `state/document_session.hpp` (109 lines)
 The document being edited and where it lives on disk: the picture, what is selected, its name and path, and whether it has unsaved changes. It knows nothing about the view or about messages to the user: AppState adds those around these operations.
@@ -943,7 +963,7 @@ What the text bar, the keyboard and a double-click do, without UI.
 
 Declares: `tool()`, `useFonts()`, `editing()`, `type()`, `key()`, `sync()`, `editAt()`, `shownFont()`, `changeFont()`
 
-### `state/tool_state.hpp` (45 lines)
+### `state/tool_state.hpp` (60 lines)
 What the user draws with: the look new shapes get, which of its two colors the palette changes, the tools and which one is active, the colors used recently, and the clipboard.
 
 Declares: `struct ToolState`
@@ -960,10 +980,10 @@ Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (261 lines)
+### `ui/app_menus.hpp` (269 lines)
 The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
-Declares: `keyForLetter()`, `makeAppMenus()`
+Declares: `keyForLetter()`, `makeToolItem()`, `makeAppMenus()`
 
 ### `ui/color_convert.hpp` (6 lines)
 core/ has its own Rgba8; this is the one place it meets liteui's Color.
@@ -990,7 +1010,12 @@ The PngWriter of the app: liteui's encoder, which writes to a temporary file and
 
 Declares: `writePng()`
 
-### `ui/root_view.hpp` (113 lines)
+### `ui/popup_menus.hpp` (138 lines)
+The menus that open where they are asked for: a flyout for every group of the tool strip and the canvas's context menu. They are ordinary menus placed after those of the bar, so the menu overlay draws them, and a click elsewhere, Esc and a shortcut close them like any other. Their keys are bound by the bar.
+
+Declares: `class PopupMenus`
+
+### `ui/root_view.hpp` (119 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -1009,6 +1034,11 @@ Declares: `appendUtf8()`, `key()`, `installTextInput()`
 Geometry is double; liteui draws in float. This is the one narrowing step, so it happens where a number is handed to the canvas and nowhere earlier.
 
 Declares: `toF()`
+
+### `ui/tool_cursors.hpp` (37 lines)
+The cursor the canvas shows for every tool: the system's where it has a fitting one, else the picture from core/tools/cursor_art.hpp.
+
+Declares: `addToolCursors()`
 
 ### `ui/window_bindings.hpp` (85 lines)
 Window-level input that no single view owns: file drops anywhere in the window, the close request, Escape and the keyboard shortcuts. Most shortcuts (New / Open / Save, Undo / Redo, zoom, the tool letters) belong to the menu items and are bound from there, so a key and its menu entry cannot disagree.
@@ -1052,13 +1082,13 @@ Drawing code for the canvas panel: everything that calls CanvasContext.
 
 Declares: `toLayerBlend()`, `drawDropOverlay()`, `drawScrollbars()`, `struct CanvasExtras`, `paintPicture()`, `paintArtwork()`, `paintChrome()`
 
-### `ui/panels/canvas_panel.hpp` (242 lines)
+### `ui/panels/canvas_panel.hpp` (247 lines)
 The canvas: fills everything under the toolbars, right of the tool strip. It sets up the view, paints it and accepts dropped files; the picture, the selection and the view live in AppState, and pointer handling is in canvas_pointer.hpp. Pinned in memory, because the callbacks capture `this`.  The wheel zooms about the pointer.  Two canvases, one over the other: the artwork below, and above it everything else, which also gets the input. Each is repainted when its own revisions move (checked once per frame), so selecting or hovering does not repaint the artwork.
 
 Declares: `class CanvasPanel`
 
-### `ui/panels/canvas_pointer.hpp` (199 lines)
-Pointer and Space-key handling for the canvas: decides whether a press pans, drags a scrollbar or goes to the active tool, and follows it until release.  left button           scrollbar, otherwise the active tool (pans instead with the Hand tool, or while Space is held) middle / right button pan
+### `ui/panels/canvas_pointer.hpp` (243 lines)
+Pointer and Space-key handling for the canvas: decides whether a press pans, drags a scrollbar or goes to the active tool, and follows it until release.  left button           scrollbar, otherwise the active tool (pans instead with the Hand tool, or while Space is held) middle button         pan right button          a drag pans; a click opens the context menu
 
 Declares: `class CanvasPointer`
 
@@ -1182,7 +1212,7 @@ Third toolbar: the options of the active tool, a slider and its value for each (
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (98 lines)
+### `ui/panels/tool_strip.hpp` (187 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`

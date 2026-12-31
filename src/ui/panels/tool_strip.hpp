@@ -1,9 +1,12 @@
 #pragma once
 #include <array>
+#include <memory>
 #include <string>
+#include <vector>
 #include "liteui.hpp"
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
+#include "ui/popup_menus.hpp"
 #include "ui/widgets/icon_button.hpp"
 #include "ui/widgets/artboard_icon.hpp"
 #include "ui/widgets/tool_icons.hpp"
@@ -52,13 +55,15 @@ constexpr bool iconsComplete()
 static_assert(tool_strip_detail::iconsComplete(),
               "kToolIcons needs exactly one icon row per ToolId, in the same order as the enum");
 
-// The strip left of the canvas: one button per tool, two to a row. The selected tool is
-// read live from AppState::activeTool; choosing goes through selectTool(), which
-// finishes whatever the old tool had half done.
+// The strip left of the canvas: one slot per tool group, two to a row. A slot
+// shows the group's tool used last (AppState::shownTool); choosing goes through
+// selectTool(), which finishes whatever the old tool had half done. A slot with
+// more than one tool has a corner mark, and holding it down or right-clicking it
+// opens the group's flyout.
 class ToolStrip
 {
 public:
-    explicit ToolStrip(AppState& state)
+    ToolStrip(AppState& state, PopupMenus& popups) : popups_(popups)
     {
         strip_.style.direction = FlexDirection::Column;
         strip_.style.alignItems = Align::Center;
@@ -67,15 +72,16 @@ public:
         strip_.style.flexShrink = 0;
         strip_.style.padding = EdgeInsets{6, 6, 6, 6};
         strip_.style.backgroundColor = Color{45, 45, 48};
-        for (std::size_t i = 0; i < kToolCount; i += 2)
+        for (std::size_t i = 0; i < kToolGroupCount; i += 2)
         {
             View row;
             row.style.direction = FlexDirection::Row;
             row.style.gap = 2;
             row.style.flexShrink = 0;
-            add(row, state, kAllTools[i]);
-            if (i + 1 < kToolCount)
-                add(row, state, kAllTools[i + 1]);
+            row.style.width = Size::pixel(2 * kButton + 2);
+            add(row, state, static_cast<ToolGroup>(i));
+            if (i + 1 < kToolGroupCount)
+                add(row, state, static_cast<ToolGroup>(i + 1));
             strip_.addChild(std::move(row));
         }
     }
@@ -87,12 +93,95 @@ public:
 private:
     static constexpr float kWidth = 78; // two buttons, the gap and the padding
     static constexpr float kButton = 32;
+    static constexpr int kHoldMs = 350;
 
-    static void add(View& row, AppState& state, ToolId id)
+    // The press in progress on one slot.
+    struct Hold
     {
-        row.addChild(makeIconButton(
-            kButton, kToolIcons[static_cast<std::size_t>(id)].paint, [&state, id] { return state.activeTool == id; },
-            [&state, id] { state.selectTool(id); }, std::string(toolName(id)) + " (" + toolKey(id) + ")"));
+        int timer = -1;
+        bool opened = false; // the flyout opened: the release must not choose
+        float x = 0, y = 0;  // where the slot's flyout goes
+
+        void stop()
+        {
+            if (timer >= 0 && LiteUI::current())
+                LiteUI::current()->removeInterval(timer);
+            timer = -1;
+        }
+    };
+
+    // Every tool of the group has its own button; only the shown one takes room.
+    void add(View& row, AppState& state, ToolGroup group)
+    {
+        const std::vector<ToolId> tools = groupTools(group);
+        const bool more = tools.size() > 1;
+        auto hold = std::make_shared<Hold>();
+        for (ToolId id : tools)
+        {
+            auto paint = [icon = kToolIcons[static_cast<std::size_t>(id)].paint, more](CanvasContext& c, float w, float h)
+            {
+                icon(c, w, h);
+                if (!more)
+                    return;
+                c.setFillColor(tool_icons::kInk);
+                c.beginPath(); // the corner mark
+                c.moveTo(w, h - 5);
+                c.lineTo(w, h);
+                c.lineTo(w - 5, h);
+                c.closePath();
+                c.fill();
+            };
+            View button = makeIconButton(
+                kButton, paint, [&state, id] { return state.activeTool == id; }, [&state, hold, id]
+                {
+                    if (!hold->opened)
+                        state.selectTool(id);
+                },
+                std::string(toolName(id)) + " (" + toolShortcut(id) + ")");
+            button.style.display = std::function<Display()>(
+                [&state, group, id] { return state.shownTool(group) == id ? Display::Flex : Display::None; });
+            if (more)
+                addFlyout(button, group, hold);
+            row.addChild(std::move(button));
+        }
     }
+
+    void addFlyout(View& button, ToolGroup group, std::shared_ptr<Hold> hold)
+    {
+        button.onLayout = [hold](float x, float y, float w, float)
+        {
+            if (w > 0) // hidden buttons have no place
+                hold->x = x + w + 4, hold->y = y;
+        };
+        button.onPointerDown = [this, group, hold](PointerEvent& e)
+        {
+            e.stopPropagation();
+            hold->stop();
+            hold->opened = false;
+            if (e.button == MouseButton::Right)
+            {
+                popups_.openFlyout(group, hold->x, hold->y);
+                return;
+            }
+            if (e.button != MouseButton::Left || !LiteUI::current())
+                return;
+            hold->timer = LiteUI::current()->addInterval(
+                kHoldMs,
+                [popups = &popups_, group, hold]
+                {
+                    // stop() destroys this lambda: nothing captured is used after it.
+                    const std::shared_ptr<Hold> keep = hold;
+                    PopupMenus* menus = popups;
+                    const ToolGroup which = group;
+                    keep->stop();
+                    keep->opened = true;
+                    menus->openFlyout(which, keep->x, keep->y);
+                });
+        };
+        button.onPointerUp = [hold](PointerEvent&) { hold->stop(); };
+        button.onPointerCancel = [hold](PointerEvent&) { hold->stop(); };
+    }
+
+    PopupMenus& popups_;
     View strip_;
 };
