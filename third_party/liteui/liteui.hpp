@@ -15767,28 +15767,6 @@ inline void placeNode(View &node, float x, float y, float w, float h) {
   if (showHBar)
     contentH = std::max(0.0f, contentH - kScrollbarThickness);
 
-  // Scroll offsets are user/input-driven state that can go stale the
-  // instant content size or viewport size changes (a window resize, or
-  // content shrinking), so every relayout re-clamps them into range rather
-  // than trusting whatever a previous frame left behind.
-  if (node.scrollsX())
-    node.computed.scrollX =
-        std::clamp(node.computed.scrollX, 0.0f, node.maxScrollX());
-  else
-    node.computed.scrollX = 0;
-  if (node.scrollsY())
-    node.computed.scrollY =
-        std::clamp(node.computed.scrollY, 0.0f, node.maxScrollY());
-  else
-    node.computed.scrollY = 0;
-
-  // The content origin simply shifts by the (clamped) scroll offset —
-  // children are positioned exactly as they would be at scroll (0,0), then
-  // this single subtraction slides the whole subtree. Clipping (handled by
-  // the renderers/hit-testers, not here) is what actually hides the part
-  // that scrolls out of view.
-  float contentX = x + pad.left - node.computed.scrollX;
-  float contentY = y + pad.top - node.computed.scrollY;
 
   float mainAvail = horizontal ? contentW : contentH;
   float crossAvail = horizontal ? contentH : contentW;
@@ -15835,6 +15813,41 @@ inline void placeNode(View &node, float x, float y, float w, float h) {
     maxMain[k] = horizontal ? c.style.maxWidth : c.style.maxHeight;
     marginMain[k] = mMainS[k] + mMainE[k];
   }
+
+  // The measure pass sized this column's content before the scrollbar's
+  // gutter was taken off its width. Narrower text wraps onto more lines, so
+  // take the height from the children as measured here; otherwise they are
+  // squeezed to fit the smaller total and the last of it can't be scrolled to.
+  if (!horizontal && !wrap && node.scrollsY()) {
+    float total = n > 1 ? node.style.gap * (n - 1) : 0.0f;
+    for (size_t k = 0; k < n; ++k)
+      total += basis[k] + marginMain[k];
+    node.computed.contentH = total + pad.top + pad.bottom;
+    mainAvail = std::max(mainAvail, total);
+  }
+
+  // Scroll offsets are user/input-driven state that can go stale the
+  // instant content size or viewport size changes (a window resize, or
+  // content shrinking), so every relayout re-clamps them into range rather
+  // than trusting whatever a previous frame left behind.
+  if (node.scrollsX())
+    node.computed.scrollX =
+        std::clamp(node.computed.scrollX, 0.0f, node.maxScrollX());
+  else
+    node.computed.scrollX = 0;
+  if (node.scrollsY())
+    node.computed.scrollY =
+        std::clamp(node.computed.scrollY, 0.0f, node.maxScrollY());
+  else
+    node.computed.scrollY = 0;
+
+  // The content origin simply shifts by the (clamped) scroll offset —
+  // children are positioned exactly as they would be at scroll (0,0), then
+  // this single subtraction slides the whole subtree. Clipping (handled by
+  // the renderers/hit-testers, not here) is what actually hides the part
+  // that scrolls out of view.
+  float contentX = x + pad.left - node.computed.scrollX;
+  float contentY = y + pad.top - node.computed.scrollY;
 
   // ---- Line breaking ----
   // With wrap disabled this is always one line spanning every child (the
