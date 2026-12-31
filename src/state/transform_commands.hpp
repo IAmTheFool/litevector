@@ -1,7 +1,7 @@
 #pragma once
 #include <cmath>
 #include <optional>
-#include <string>
+#include <vector>
 #include "core/ops/selection_ops.hpp"
 #include "state/app_state.hpp"
 
@@ -40,12 +40,43 @@ inline bool apply(AppState& s, xform::Field field, double value)
     return selops::transform(s.drawing, s.selection, *m);
 }
 
-// The same for what was typed. False when it is not a number.
-inline bool applyText(AppState& s, xform::Field field, const std::string& text)
+// Scrubbing a field: many values, one undo step. Each value is applied to the shapes
+// as they were when the drag began, so an angle is the whole turn, not one more.
+struct Drag
 {
-    const auto v = xform::parseNumber(text);
-    return v && apply(s, field, *v);
+    Bounds box;
+    std::vector<Shape> start;
+};
+
+// Opens the drawing's edit session. Nothing when there is nothing to transform.
+inline std::optional<Drag> beginDrag(AppState& s)
+{
+    s.finishTool();
+    const auto b = selops::selectionBounds(s.drawing, s.selection);
+    if (!b)
+        return std::nullopt;
+    Drag drag{*b, selops::selectedShapes(s.drawing, s.selection)};
+    std::vector<NodeId> ids;
+    for (const Shape& shape : drag.start)
+        ids.push_back(shape.id);
+    s.drawing.beginEdit(ids);
+    return drag;
 }
+
+// A value the field cannot take (a width of 0) leaves the shapes as they are.
+inline void dragTo(AppState& s, const Drag& drag, xform::Field field, double value)
+{
+    const auto m = xform::affineFor(drag.box, s.transformRef, field, value, s.transformLinked);
+    if (!m)
+        return;
+    for (Shape shape : drag.start)
+    {
+        transformShape(shape, *m);
+        s.drawing.editShape(shape);
+    }
+}
+
+inline void endDrag(AppState& s) { s.drawing.commitEdit(); }
 
 inline void setRef(AppState& s, xform::Ref r)
 {

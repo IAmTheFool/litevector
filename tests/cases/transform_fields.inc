@@ -107,41 +107,40 @@ TEST_CASE("Transform fields: typing a value moves or resizes the selection, one 
     REQUIRE(must(f).width == 200);
     REQUIRE(must(f).height == 100);
 
-    oneStep(s, [&] { REQUIRE(xformcmd::applyText(s, xform::Field::X, "20")); });
+    oneStep(s, [&] { REQUIRE(xformcmd::apply(s, xform::Field::X, 20)); });
     REQUIRE(selectionBox(s).x0 == 20.0);
     REQUIRE(selectionBox(s).y0 == 200.0);
 
-    oneStep(s, [&] { REQUIRE(xformcmd::applyText(s, xform::Field::Width, "400")); });
+    oneStep(s, [&] { REQUIRE(xformcmd::apply(s, xform::Field::Width, 400)); });
     REQUIRE(near(selectionBox(s).x0, 20.0, 1e-9)); // the top left stayed
     REQUIRE(near(selectionBox(s).x1 - selectionBox(s).x0, 400.0, 1e-9));
     REQUIRE(near(selectionBox(s).y1 - selectionBox(s).y0, 100.0, 1e-9));
 
     s.transformLinked = true;
-    oneStep(s, [&] { REQUIRE(xformcmd::applyText(s, xform::Field::Height, "45")); });
+    oneStep(s, [&] { REQUIRE(xformcmd::apply(s, xform::Field::Height, 45)); });
     REQUIRE(near(selectionBox(s).x1 - selectionBox(s).x0, 180.0, 1e-9)); // proportions kept: 400 * 45 / 100
 
     s.transformRef = xform::Ref::Center;
-    oneStep(s, [&] { REQUIRE(xformcmd::applyText(s, xform::Field::Angle, "90")); });
+    oneStep(s, [&] { REQUIRE(xformcmd::apply(s, xform::Field::Angle, 90)); });
     REQUIRE(near(selectionBox(s).x1 - selectionBox(s).x0, 45.0, 1e-6)); // sideways now
     REQUIRE(near(selectionBox(s).y1 - selectionBox(s).y0, 180.0, 1e-6));
 }
 
-TEST_CASE("Transform fields: nothing happens for nothing selected, bad text or the same value", "[xform]")
+TEST_CASE("Transform fields: nothing happens for nothing selected, an unusable value or the same value", "[xform]")
 {
     AppState s;
     REQUIRE_FALSE(xformcmd::frame(s).has_value());
-    REQUIRE_FALSE(xformcmd::applyText(s, xform::Field::X, "5"));
+    REQUIRE_FALSE(xformcmd::apply(s, xform::Field::X, 5));
     const NodeId a = box(s, 10, 20, 30, kRed);
     s.selection.only(a);
     s.transformRef = xform::Ref::TopLeft;
     const Document before = s.drawing.document();
-    REQUIRE_FALSE(xformcmd::applyText(s, xform::Field::X, "ten"));
-    REQUIRE_FALSE(xformcmd::applyText(s, xform::Field::X, "10")); // already there
-    REQUIRE_FALSE(xformcmd::applyText(s, xform::Field::Width, "0"));
-    REQUIRE_FALSE(xformcmd::applyText(s, xform::Field::Angle, "0"));
+    REQUIRE_FALSE(xformcmd::apply(s, xform::Field::X, 10)); // already there
+    REQUIRE_FALSE(xformcmd::apply(s, xform::Field::Width, 0));
+    REQUIRE_FALSE(xformcmd::apply(s, xform::Field::Angle, 0));
     REQUIRE(s.drawing.document() == before);
     layercmd::toggleLocked(s, a); // locked: out of the selection
-    REQUIRE_FALSE(xformcmd::applyText(s, xform::Field::X, "99"));
+    REQUIRE_FALSE(xformcmd::apply(s, xform::Field::X, 99));
 }
 
 TEST_CASE("Transform fields: a drawn polygon stays editable after typing a size", "[xform]")
@@ -153,8 +152,8 @@ TEST_CASE("Transform fields: a drawn polygon stays editable after typing a size"
     poly.pointerDown(ctx, {200, 200}, info);
     poly.pointerUp(ctx, {230, 200}, info);
     const NodeId p = s.selection.ids().front();
-    REQUIRE(xformcmd::applyText(s, xform::Field::Width, "300"));
-    REQUIRE(xformcmd::applyText(s, xform::Field::Angle, "33"));
+    REQUIRE(xformcmd::apply(s, xform::Field::Width, 300));
+    REQUIRE(xformcmd::apply(s, xform::Field::Angle, 33));
     REQUIRE(isLive(*s.drawing.find(p)));
 }
 
@@ -168,4 +167,36 @@ TEST_CASE("Transform fields: quarter turns are exact", "[xform]")
         REQUIRE(p.y == std::round(p.y));
     }
     REQUIRE(Affine::rotation({0, 0}, 0.0) == Affine{1, 0, 0, 1, 0, 0});
+}
+
+TEST_CASE("Transform fields: scrubbing is one undo step, measured from where it began", "[xform]")
+{
+    AppState s;
+    const NodeId a = box(s, 100, 200, 100, kRed);
+    s.selection.only(a);
+    s.transformRef = xform::Ref::TopLeft;
+    oneStep(s, [&] {
+        const auto drag = xformcmd::beginDrag(s);
+        REQUIRE(drag.has_value());
+        for (double v : {110.0, 150.0, 0.0, 130.0})
+            xformcmd::dragTo(s, must(drag), xform::Field::X, v);
+        xformcmd::endDrag(s);
+    });
+    REQUIRE(selectionBox(s).x0 == 130.0);
+
+    s.transformRef = xform::Ref::Center;
+    const Bounds before = selectionBox(s);
+    const auto turn = xformcmd::beginDrag(s);
+    REQUIRE(turn.has_value());
+    xformcmd::dragTo(s, must(turn), xform::Field::Angle, 30);
+    xformcmd::dragTo(s, must(turn), xform::Field::Angle, 90); // 90 in all, not 120
+    xformcmd::endDrag(s);
+    REQUIRE(near(selectionBox(s).x1 - selectionBox(s).x0, before.y1 - before.y0, 1e-6));
+}
+
+TEST_CASE("Transform fields: there is nothing to scrub without a selection", "[xform]")
+{
+    AppState s;
+    REQUIRE_FALSE(xformcmd::beginDrag(s).has_value());
+    REQUIRE_FALSE(s.drawing.editOpen());
 }

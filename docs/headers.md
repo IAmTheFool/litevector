@@ -931,10 +931,10 @@ What the user draws with: the look new shapes get, which of its two colors the p
 
 Declares: `struct ToolState`
 
-### `state/transform_commands.hpp` (61 lines)
+### `state/transform_commands.hpp` (92 lines)
 What the Transform panel does, as functions of the state (see core/ops/transform_ops.hpp for the maths). Each change of the selection is one undo step.
 
-Declares: `frame()`, `apply()`, `applyText()`, `setRef()`, `toggleLinked()`
+Declares: `frame()`, `apply()`, `struct Drag`, `beginDrag()`, `dragTo()`, `endDrag()`, `setRef()`, `toggleLinked()`
 
 ### `state/ui_state.hpp` (139 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
@@ -1160,8 +1160,8 @@ The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
 
-### `ui/panels/transform_panel.hpp` (199 lines)
-Top of the right-hand column: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Type a number and press Enter to apply it (one undo step); Esc or a click elsewhere gives the old numbers back. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.
+### `ui/panels/transform_panel.hpp` (186 lines)
+Top of the right-hand column: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class TransformPanel`
 
@@ -1219,7 +1219,7 @@ A number box: type a value or a sum ("10mm+2") and press Enter, step it with Up 
 
 Declares: `makeNumberField()`
 
-### `ui/widgets/number_field_state.hpp` (215 lines)
+### `ui/widgets/number_field_state.hpp` (226 lines)
 The editing state of a number box and what its keys do; the view is in number_field.hpp.
 
 Declares: `struct NumberSpec`, `struct NumberCalls`, `makeNumberRing()`, `struct State`, `tab()`, `key()`

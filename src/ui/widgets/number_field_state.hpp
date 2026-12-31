@@ -16,6 +16,7 @@ struct NumberSpec
     double step = 1;       // one arrow press, or two pixels of scrubbing
     std::string unit{};     // "px", "%" or ""
     std::string zeroText{}; // shown instead of 0 ("solid")
+    bool hideUnit = false;  // the box is too narrow to show it; typing it still works
 };
 
 struct NumberCalls
@@ -26,6 +27,7 @@ struct NumberCalls
     std::function<void()> release{};         // gives the keyboard back
     std::function<bool()> shown{};           // false: Tab skips the box (empty: always shown)
     std::function<bool()> stale{};           // a repaint the value cannot tell of (a popup reopened)
+    std::function<bool()> enabled{};           // false: the box is empty and does nothing (empty: always on)
 };
 
 namespace number_field_detail
@@ -53,17 +55,22 @@ struct State
     double pressValue = 0;
     int blink = -1;
 
+    bool on() const { return !calls.enabled || calls.enabled(); }
+    // The value as it is typed over, without the unit.
+    std::string number() const { return on() ? xform::formatNumber(calls.get()) : std::string(); }
     double clamp(double v) const { return std::clamp(v, spec.min, spec.max); }
     std::string display() const
     {
+        if (!on())
+            return {};
         const double v = calls.get();
         if (v == 0.0 && !spec.zeroText.empty())
             return spec.zeroText;
-        return xform::formatNumber(v) + (spec.unit.empty() ? "" : spec.unit == "%" ? "%" : " " + spec.unit);
+        return xform::formatNumber(v) + (spec.unit.empty() || spec.hideUnit ? "" : spec.unit == "%" ? "%" : " " + spec.unit);
     }
     void load() // the current value, ready to be typed over
     {
-        text = xform::formatNumber(calls.get());
+        text = number();
         cursor = text.size();
         selected = true;
         edited = false;
@@ -76,7 +83,7 @@ struct State
         if (!edited)
             return;
         edited = false;
-        if (const auto v = numinput::evaluate(text, spec.unit))
+        if (const auto v = numinput::evaluate(text, spec.unit); v && on())
             calls.set(clamp(*v));
         load();
     }
@@ -101,6 +108,8 @@ struct State
     }
     void insert(const std::string& s)
     {
+        if (!on())
+            return;
         if (selected)
         {
             text.clear();
@@ -154,6 +163,8 @@ inline void key(const std::shared_ptr<State>& st, const KeyEvent& e)
     case Key::Up:
     case Key::Down:
     {
+        if (!st->on())
+            return;
         const double from = st->edited ? numinput::evaluate(st->text, st->spec.unit).value_or(st->calls.get()) : st->calls.get();
         const double by = st->spec.step * (e.mods.shift ? 10 : 1);
         st->calls.set(st->clamp(from + (e.key == Key::Up ? by : -by)));

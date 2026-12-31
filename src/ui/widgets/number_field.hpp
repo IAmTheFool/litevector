@@ -63,7 +63,7 @@ inline View makeNumberField(DamagePoller& damage, float width, const NumberRing&
         {
             const bool reopened = st->calls.stale && st->calls.stale();
             // The value moved under an untouched box (a shortcut, a new selection).
-            if (st->focused && !st->edited && st->text != xform::formatNumber(st->calls.get()))
+            if (st->focused && !st->edited && st->text != st->number())
                 st->load();
             const bool changed = st->dirty || reopened || (!st->focused && st->display() != st->painted);
             st->dirty = false;
@@ -100,7 +100,7 @@ inline View makeNumberField(DamagePoller& damage, float width, const NumberRing&
         e.stopPropagation();
         if (e.button != MouseButton::Left)
             return;
-        st->pressed = true;
+        st->pressed = st->on();
         st->pressX = e.x;
         st->pressValue = st->calls.get();
         if (!st->fresh) // a second click places the caret

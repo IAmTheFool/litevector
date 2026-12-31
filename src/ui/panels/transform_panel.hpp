@@ -1,23 +1,24 @@
 #pragma once
-#include <array>
-#include <memory>
+#include <algorithm>
+#include <optional>
 #include <string>
 #include "liteui.hpp"
 #include "state/transform_commands.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/button.hpp"
+#include "ui/widgets/number_field.hpp"
 
 // Top of the right-hand column: X, Y, width, height and angle of the selection, and
 // the nine points (the grid) that X, Y, the stretch and the turn are measured at.
-// Type a number and press Enter to apply it (one undo step); Esc or a click elsewhere
-// gives the old numbers back. The angle turns the selection by that many degrees,
+// Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo
+// step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees,
 // clockwise, and reads 0 again afterwards. "Link" keeps width and height in
 // proportion. See core/ops/transform_ops.hpp for what each field does.
 // Pinned in memory: the callbacks capture `this`.
 class TransformPanel
 {
 public:
-    TransformPanel(AppState& state, DamagePoller& damage) : state_(state)
+    TransformPanel(AppState& state, DamagePoller& damage) : state_(state), damage_(damage)
     {
         panel_.style.direction = FlexDirection::Column;
         panel_.style.width = Size::full();
@@ -36,21 +37,20 @@ public:
         View xy;
         xy.style.direction = FlexDirection::Column;
         xy.style.gap = 4;
-        xy.addChild(makeField("X", xform::Field::X, 0));
-        xy.addChild(makeField("Y", xform::Field::Y, 1));
+        xy.addChild(makeField("X", xform::Field::X));
+        xy.addChild(makeField("Y", xform::Field::Y));
         top.addChild(std::move(xy));
         panel_.addChild(std::move(top));
 
         View size = row();
-        size.addChild(makeField("W", xform::Field::Width, 2));
-        size.addChild(makeField("H", xform::Field::Height, 3));
+        size.addChild(makeField("W", xform::Field::Width));
+        size.addChild(makeField("H", xform::Field::Height));
         size.addChild(makeLink());
         panel_.addChild(std::move(size));
 
         View angle = row();
-        angle.addChild(makeField("\xE2\x88\xA0", xform::Field::Angle, 4)); // the angle sign
+        angle.addChild(makeField("\xE2\x88\xA0", xform::Field::Angle)); // the angle sign
         panel_.addChild(std::move(angle));
-        panel_.addChild(makeRefresher(damage));
     }
     TransformPanel(const TransformPanel&) = delete;
     TransformPanel& operator=(const TransformPanel&) = delete;
@@ -109,8 +109,8 @@ private:
         return grid;
     }
 
-    // "X" and a number box: Enter applies.
-    View makeField(const std::string& label, xform::Field which, std::size_t slot)
+    // "X" and a number box.
+    View makeField(const std::string& label, xform::Field which)
     {
         View r = row();
         r.style.gap = 4;
@@ -124,24 +124,48 @@ private:
         name.addChild(t);
         r.addChild(std::move(name));
 
-        TextInput field;
-        field.style.width = Size::pixel(58);
-        field.style.height = Size::pixel(26);
-        field.style.flexShrink = 0;
-        field.style.backgroundColor = Color{30, 30, 32, 255};
-        field.fontSize = 13;
-        field.textColor = Color{235, 235, 235, 255};
-        field.caretColor = Color{235, 235, 235, 255};
-        field.borderColor = Color{100, 100, 105, 255};
-        field.onSubmit = [this, which](const std::string& text)
-        {
-            xformcmd::applyText(state_, which, text);
-            refresh(); // a number that did not apply gives the old one back
-            state_.releaseFocus();
-        };
-        fields_[slot] = field.state;
-        r.addChild(std::move(field));
+        const bool angle = which == xform::Field::Angle;
+        r.addChild(makeNumberField(
+            damage_, 58, ring_,
+            // Sizes too small to use are refused by the command, not clamped here.
+            {.min = -1e7, .max = 1e7, .step = 1, .unit = angle ? "" : "px", .hideUnit = true},
+            {.get = [this, which] { return value(which); },
+             .set =
+                 [this, which](double v)
+             {
+                 if (!drag_)
+                 {
+                     xformcmd::apply(state_, which, v);
+                     return;
+                 }
+                 if (which == xform::Field::Angle)
+                     turned_ = v;
+                 xformcmd::dragTo(state_, *drag_, which, v);
+             },
+             .begin = [this] { drag_ = xformcmd::beginDrag(state_); },
+             .end =
+                 [this]
+             {
+                 xformcmd::endDrag(state_);
+                 drag_.reset();
+                 turned_ = 0;
+             },
+             .release = [this] { state_.releaseFocus(); },
+             .enabled = [this] { return xformcmd::frame(state_).has_value(); }}));
         return r;
+    }
+
+    double value(xform::Field which) const
+    {
+        if (which == xform::Field::Angle)
+            return turned_; // "turn by": 0 except while being scrubbed
+        const auto f = xformcmd::frame(state_);
+        if (!f)
+            return 0;
+        return which == xform::Field::X       ? f->x
+               : which == xform::Field::Y     ? f->y
+               : which == xform::Field::Width ? f->width
+                                              : f->height;
     }
 
     View makeLink()
@@ -152,48 +176,11 @@ private:
         return b;
     }
 
-    // Puts the selection's numbers in the boxes (empty without a selection).
-    void refresh()
-    {
-        const auto f = xformcmd::frame(state_);
-        const std::array<std::string, 5> text = {f ? xform::formatNumber(f->x) : "", f ? xform::formatNumber(f->y) : "",
-                                                 f ? xform::formatNumber(f->width) : "",
-                                                 f ? xform::formatNumber(f->height) : "", f ? "0" : ""};
-        for (std::size_t i = 0; i < fields_.size(); ++i)
-            if (fields_[i])
-            {
-                fields_[i]->text = text[i];
-                fields_[i]->cursor = text[i].size();
-                fields_[i]->dirty = true;
-            }
-    }
-
-    // A 1 x 1 canvas whose damage watch runs every frame: the boxes follow the
-    // selection, the drawing and the reference point.
-    View makeRefresher(DamagePoller& damage)
-    {
-        View probe;
-        probe.isCanvas = true;
-        probe.style.width = Size::pixel(1);
-        probe.style.height = Size::pixel(1);
-        probe.onPaint = [](CanvasContext&) {};
-        probe.canvasDamage = damage.watch(
-            [this]
-            {
-                const auto now = std::make_tuple(state_.drawing.revision(), state_.selection.revision(), state_.transformRevision);
-                if (now != seen_)
-                {
-                    seen_ = now;
-                    refresh();
-                }
-                return false;
-            });
-        return probe;
-    }
-
     AppState& state_;
-    std::array<std::shared_ptr<TextInputState>, 5> fields_;
-    std::tuple<unsigned, unsigned, unsigned> seen_{~0u, ~0u, ~0u};
+    DamagePoller& damage_;
+    NumberRing ring_ = makeNumberRing();
+    std::optional<xformcmd::Drag> drag_;
+    double turned_ = 0;
     unsigned gridShown_ = ~0u;
     View panel_;
 };
