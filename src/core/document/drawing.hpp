@@ -11,56 +11,25 @@
 #include "core/document/commands.hpp"
 #include "core/document/compound_ops.hpp"
 #include "core/document/document_build.hpp"
-#include "core/document/drawing_types.hpp"
-#include "core/document/edit_session.hpp"
-#include "core/document/history.hpp"
+#include "core/document/drawing_state.hpp"
 #include "core/document/layer_ops.hpp"
 #include "core/document/shape_list.hpp"
 #include "core/document/shape_transform.hpp"
 #include "core/document/structure_ops.hpp"
 
-// The picture: a document (layers, groups and shapes in a tree, and a page size)
-// and the history of the edits made to it. shapes() lists the shapes in drawing
-// order (the first is at the bottom); document() is the tree itself.
-// Every change bumps revision(), so a view repaints by comparing revisions
-// instead of every handler remembering to set a dirty flag.
-// Every edit is one undo step (rule 17 of docs/architecture.md). A drag is made
-// in two parts so it can show live and still be one step: beginEdit() names the
-// shapes, editShape() replaces them as often as the pointer moves, commitEdit()
-// records the whole drag. Replacing the whole document (setDocument, reset: New
-// and Open) starts a fresh history. Drawing owns commands, so it moves but cannot
-// be copied.
-class Drawing
+// The picture and every edit that adds, removes or restructures something. Each
+// is one undo step (rule 17 of docs/architecture.md). Reading, live drags and
+// undo are in DrawingState (drawing_state.hpp). Replacing the whole document
+// (setDocument, reset: New and Open) starts a fresh history. Drawing owns
+// commands, so it moves but cannot be copied.
+class Drawing : public DrawingState
 {
 public:
-    Drawing() : document_(makeDocument(static_cast<int>(kPageW), static_cast<int>(kPageH))) {}
-
-    // The shapes in drawing order. Valid until the next edit.
-    const ShapeList& shapes() const
-    {
-        if (shapesRevision_ != revision_)
-        {
-            shapes_ = ShapeList(allShapes(document_));
-            shapesRevision_ = revision_;
-        }
-        return shapes_;
-    }
-    int width() const { return document_.width(); }
-    int height() const { return document_.height(); }
-    unsigned revision() const { return revision_; }
-    bool editOpen() const { return edit_.open(); }
-    bool canUndo() const { return !edit_.open() && history_.canUndo(); }
-    bool canRedo() const { return !edit_.open() && history_.canRedo(); }
-    const Document& document() const { return document_; }
-    // The shape with this id, or null.
-    const Shape* find(NodeId id) const { return findShape(document_, id); }
-    // A copy of the picture right now, for work on another thread (saving).
-    DrawingSnapshot snapshot() const { return DrawingSnapshot{document_, revision_}; }
+    Drawing() = default; // without it Drawing{} would be aggregate initialization
 
     // ---- adding and removing ----
     // Puts a shape on top inside `parent` (a layer or a group, else the first layer)
     // as one undo step and returns its new id (the id in `shape` is ignored).
-    void setDerive(std::function<void(Document&)> derive) { derive_ = std::move(derive); }
     NodeId addShape(Shape shape, NodeId parent = 0) { return addShapes({std::move(shape)}, parent).front(); }
     // Puts several shapes on top as ONE undo step (duplicate); returns their ids in order.
     std::vector<NodeId> addShapes(std::vector<Shape> shapes, NodeId parent = 0)
@@ -95,51 +64,6 @@ public:
         std::vector<NodeId> all;
         for (const Shape& s : shapes()) all.push_back(s.id);
         removeShapes(all);
-    }
-
-    // ---- live edits: one drag is one undo step ----
-    // Starts an edit of these shapes (those that exist). A previous open edit is
-    // committed first.
-    void beginEdit(const std::vector<NodeId>& ids)
-    {
-        commitEdit();
-        edit_.begin(document_, ids);
-    }
-    // Replaces a shape that is part of the open edit (matched by its id). False,
-    // and nothing changed, when there is no open edit or the shape is not in it.
-    bool editShape(const Shape& changed)
-    {
-        Shape* now = edit_.target(document_, changed.id);
-        if (!now)
-            return false;
-        if (!(*now == changed))
-        {
-            *now = changed;
-            touch();
-        }
-        return true;
-    }
-    // The shape as it was when the open edit began, or null.
-    const Shape* editStart(NodeId id) const { return edit_.start(id); }
-    // Ends the open edit and records it as one undo step, if anything changed.
-    // Returns whether a step was recorded. Does nothing without an open edit.
-    bool commitEdit() { return edit_.commit(document_, history_); }
-    // Ends the open edit and puts every shape back as it was.
-    void cancelEdit()
-    {
-        if (edit_.cancel(document_))
-            touch();
-    }
-    // One undo step that replaces these shapes (matched by id) by the given ones.
-    void replaceShapes(const std::vector<Shape>& changed)
-    {
-        std::vector<NodeId> ids;
-        for (const Shape& s : changed)
-            ids.push_back(s.id);
-        beginEdit(ids);
-        for (const Shape& s : changed)
-            editShape(s);
-        commitEdit();
     }
 
     // ---- structure ----
@@ -203,10 +127,10 @@ public:
     }
 
     // ---- layers and names (see layer_ops.hpp); each is one undo step ----
-    // A new layer above `above`. Returns its id.
     template <class Make> // one step built from the document: make(document, nextId) returns a command or nothing
     bool change(Make make) { commitEdit(); return runIfAny(make(std::as_const(document_), nextId_)); }
 
+    // A new layer above `above`. Returns its id.
     NodeId addLayer(NodeId above)
     {
         commitEdit();
@@ -256,45 +180,7 @@ public:
     // follow it: go through AppState::undo()/redo(), which re-sync the viewport.
     void setSize(int width, int height) { runIfAny(structure::resize(document_, clampSize(width), clampSize(height))); }
     void setArtboards(std::vector<Artboard> list) { runIfAny(setArtboardsCommand(document_, std::move(list))); }
-    bool undo()
-    {
-        if (!canUndo())
-            return false;
-        history_.undo(document_);
-        touch();
-        return true;
-    }
-    bool redo()
-    {
-        if (!canRedo())
-            return false;
-        history_.redo(document_);
-        touch();
-        return true;
-    }
 
 private:
     static int clampSize(int v) { return std::clamp(v, kMinPageSize, kMaxPageSize); }
-    void touch() { if (derive_) derive_(document_); ++revision_; } // derive_: text reflow
-    std::function<void(Document&)> derive_;
-    bool runIfAny(std::unique_ptr<Command> cmd)
-    {
-        commitEdit(); // `cmd` adds, removes or replaces: a drag does not change what it read
-        if (!cmd)
-            return false;
-        run(std::move(cmd));
-        return true;
-    }
-    void run(std::unique_ptr<Command> cmd)
-    {
-        history_.execute(document_, std::move(cmd));
-        touch();
-    }
-    Document document_;
-    History history_;
-    EditSession edit_;
-    unsigned revision_ = 0;
-    NodeId nextId_ = 3; // 1 and 2 are the root and the first layer of a new document
-    mutable ShapeList shapes_{ShapeList::Pointers{}}; // shapes() as of shapesRevision_
-    mutable unsigned shapesRevision_ = ~0u;
 };

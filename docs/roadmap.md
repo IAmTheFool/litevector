@@ -4,29 +4,28 @@ What is done and what comes next. Each phase ends with a working, tested app; a 
 
 ## Done
 
-- Pen, rectangle, ellipse, line, polygon, star, Selection, Direct Selection and Hand tools
-- Fill, stroke, width, cap, join and opacity
-- Group, arrange, align, flip, rotate 90°, close path, clipboard, duplicate, nudge
-- Outline view, zoom, pan, scrollbars
-- Undo and redo, one step per gesture
-- Save and open `.litevector` (version 1), SVG export, drop a file to open it
+Phases 0 to 10: the document tree, layers, precision and path editing tools, gradients and blend modes, booleans, text, SVG import, PNG and PDF export, artboards, autosave, the system clipboard and installers. Details are in [plan-part1.md](plan-part1.md).
 
 ## Next
 
+The steps are in [plan.md](../plan.md).
+
 | Phase | Goal | Status |
 |---|---|---|
-| 0 | Clean base: commit liteui, verify Windows, split large files, fix docs, fix two selection gaps | In progress |
-| 1 | Document model (new tree): layers, nested groups, compound paths, artboard list, file format rewritten in place (no v2 until a first release) | Done |
-| 2 | Layers panel, show/hide and lock, isolation mode, compound path commands | Done |
-| 3 | Precision: tool options, transform panel, rulers and guides, snapping, rotate/scale/reflect/shear | Done |
-| 4 | Path editing: add/delete/convert anchors, join, scissors, pencil, simplify, offset | Done |
-| 5 | Appearance: dashes, alpha, gradients, eyedropper, swatches, blend modes, clipping masks | Done |
-| 6 | Boolean engine: our own, on cubic paths | Done |
-| 7 | Boolean features: unite, subtract, intersect, exclude, Pathfinder, outline stroke, Shape Builder | In progress (7.1, 7.2 done; 7.3 delivered, waiting for checks) |
-| 8 | Text: glyph outlines, point and area text, text on a path, Create Outlines | Not started |
-| 9 | Import and export: SVG import, PNG, multiple artboards, PDF | In progress |
-| 10 | Speed and polish: culling, autosave, system clipboard, installers | In progress |
-
-Phase 1 comes before the features on purpose: layers, holes, text and boolean results all need the new document model, and it is cheapest to change while the code is small.
-
-Update the status column when a phase starts and when it ends.
+| 11 | Foundations and workspace | In progress |
+| 12 | Selection and arrange | Not started |
+| 13 | Layers, complete | Not started |
+| 14 | Drawing and path editing | Not started |
+| 15 | Pathfinder, complete | Not started |
+| 16 | Strokes | Not started |
+| 17 | Appearance and effects | Not started |
+| 18 | Color | Not started |
+| 19 | Patterns and mesh | Not started |
+| 20 | Brushes | Not started |
+| 21 | Text, professional | Not started |
+| 22 | Images | Not started |
+| 23 | Symbols, repeats and blends | Not started |
+| 24 | Distortion, perspective and 3D | Not started |
+| 25 | Measure, guides and artboards | Not started |
+| 26 | Files and print | Not started |
+| 27 | Automation and graphs | Not started |

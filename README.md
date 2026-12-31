@@ -136,6 +136,7 @@ docs/        the documentation below
 | [docs/manual-tests.md](docs/manual-tests.md) | the by-hand checklist for the UI |
 | [docs/file-format.md](docs/file-format.md) | the `.litevector` format and the SVG export |
 | [docs/roadmap.md](docs/roadmap.md) | what is done and what comes next |
+| [plan.md](plan.md) | the steps of the current plan |
 | [docs/known-issues.md](docs/known-issues.md) | known gaps |
 
 ## License
