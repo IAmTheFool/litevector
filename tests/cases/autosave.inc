@@ -23,19 +23,22 @@ TEST_CASE("Autosave: a crash leaves a copy that can be recovered", "[io]")
         REQUIRE(recovery::findLeftBehind(dir).empty()); // its owner still runs
     } // gone without discard(): as a crash
 
-    AppState s;
-    Autosave autosave(dir);
-    autosave.findLeftBehind();
-    REQUIRE(autosave.hasLeftBehind());
-    REQUIRE(autosave.leftBehindName() == "An untitled drawing");
-    REQUIRE(autosave.recover(s));
-    REQUIRE(s.drawing.shapes().size() == 1);
-    REQUIRE(s.dirty());
-    REQUIRE_FALSE(autosave.hasLeftBehind());
+    {
+        AppState s;
+        Autosave autosave(dir);
+        autosave.findLeftBehind();
+        REQUIRE(autosave.hasLeftBehind());
+        REQUIRE(autosave.leftBehindName() == "An untitled drawing");
+        REQUIRE(autosave.recover(s));
+        REQUIRE(s.drawing.shapes().size() == 1);
+        REQUIRE(s.dirty());
+        REQUIRE_FALSE(autosave.hasLeftBehind());
 
-    s.markSaved();
-    autosave.dropIfSaved(s);
-    REQUIRE(recovery::findLeftBehind(dir).empty());
+        s.markSaved();
+        autosave.dropIfSaved(s);
+        REQUIRE(recovery::findLeftBehind(dir).empty());
+    } // the slot closes: Windows cannot delete a lock file that is still open
+    REQUIRE(std::filesystem::is_empty(dir));
     std::filesystem::remove_all(dir);
 }
 
