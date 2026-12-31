@@ -81,7 +81,8 @@ private:
                                        .set = std::move(set),
                                        .begin = [&state] { styleedit::beginGesture(state); },
                                        .end = [&state] { styleedit::endGesture(state); },
-                                       .release = [&state] { state.releaseFocus(); }}));
+                                       .release = [&state] { state.releaseFocus(); },
+                                       .units = [&state] { return state.units; }}));
     }
     void addCap(AppState& state, const char* name, StrokeCap cap)
     {

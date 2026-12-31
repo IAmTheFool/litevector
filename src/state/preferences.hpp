@@ -33,6 +33,10 @@ public:
         s.showGrid = p.grid;
         s.snapEnabled = p.snap;
         s.gridSpacing = p.gridSpacing;
+        s.units = p.units;
+        s.nudgeDistance = p.nudge;
+        s.scaleStrokes = p.scaleStrokes;
+        s.keys = KeyMap::parse(p.keys);
         s.recentFiles = p.recent;
         s.dock = DockLayout::parse(p.dock);
         written_ = p.text();
@@ -53,7 +57,8 @@ public:
         }
         if (file_.empty())
             return;
-        const Preferences p{s.recentFiles, s.showRulers, s.showGuides, s.showGrid, s.snapEnabled, s.gridSpacing, s.dock.lines()};
+        const Preferences p{s.recentFiles, s.showRulers, s.showGuides, s.showGrid, s.snapEnabled, s.gridSpacing, s.dock.lines(),
+                            s.units,       s.nudgeDistance, s.scaleStrokes, s.keys.lines()};
         std::string text = p.text();
         if (text == written_)
             return;

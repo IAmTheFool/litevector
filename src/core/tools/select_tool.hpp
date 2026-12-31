@@ -147,7 +147,7 @@ private:
             if (const Shape* before = ctx.drawing.editStart(id))
             {
                 Shape s = *before;
-                transformShape(s, m); // s is a copy of *before
+                transformShape(s, m, ctx.scaleStrokes); // s is a copy of *before
                 ctx.drawing.editShape(s);
             }
     }

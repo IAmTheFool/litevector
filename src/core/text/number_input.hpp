@@ -1,10 +1,11 @@
 // What is typed into a number box, worked out: "12", "10mm", "2*(3+4)", "50%".
-// Lengths come out in document units (px, 1/96 inch). Pure logic, no liteui.
+// Lengths come out in the unit of the box they were typed into. Pure logic, no liteui.
 #pragma once
 #include <charconv>
 #include <cmath>
 #include <optional>
 #include <string_view>
+#include "core/units/length.hpp"
 
 namespace numinput
 {
@@ -106,20 +107,11 @@ private:
         if (r.ec != std::errc{} || !std::isfinite(v))
             return std::nullopt;
         pos_ += static_cast<std::size_t>(r.ptr - begin);
-        if (unit_ == "px") // a length: any length unit is converted
+        if (const auto field = units::fromName(unit_)) // a length: any length unit is converted
         {
-            if (take("px"))
-                return v;
-            if (take("pt"))
-                return v * 96.0 / 72.0;
-            if (take("pc"))
-                return v * 16.0;
-            if (take("mm"))
-                return v * 96.0 / 25.4;
-            if (take("cm"))
-                return v * 96.0 / 2.54;
-            if (take("in"))
-                return v * 96.0;
+            for (const units::Info& u : units::kUnits)
+                if (take(u.name))
+                    return v * u.factor / units::factor(*field);
         }
         else if (!unit_.empty())
             take(unit_); // "%" after a percentage is fine
@@ -132,7 +124,7 @@ private:
 };
 } // namespace detail
 
-// The value of `text` for a box measured in `unit` ("px", "%" or ""), or nothing
+// The value of `text` for a box measured in `unit` (a length unit, "%" or ""), or nothing
 // when it is not a complete, finite expression. Limits are the caller's job.
 inline std::optional<double> evaluate(std::string_view text, std::string_view unit = {})
 {

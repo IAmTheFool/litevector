@@ -17,7 +17,7 @@
 //
 //   top bar:   makeTopBar("LiteVector", makeMenuHeaders(menus, st), [st] { st->close(); })
 //   after the content:   addMenuOverlay(root, menus, st)       // so it draws on top
-//   window:    installMenuShortcuts(ui, menus)                 // accelerators
+//   window:    installShortcuts(...) in ui/window_bindings.hpp   // the keys
 //
 // Press a header to open it, press again to close it; while one is open,
 // hovering another header switches to it. Click an item to run it, click
@@ -85,7 +85,7 @@ inline View makeItem(const MenuItem& it, std::shared_ptr<MenuState> st)
     left.addChild(std::move(label));
 
     Text accel;
-    accel.label = std::function<std::string()>([s = shortcutText(it)] { return s; });
+    accel.label = std::function<std::string()>([key = it.shortcut] { return key ? key() : std::string(); });
     accel.fontSize = 12;
     accel.color = kShortcut;
 
@@ -226,26 +226,4 @@ inline void addMenuOverlay(View& root, const std::vector<Menu>& menus, std::shar
             panel.addChild(makeItem(it, st));
         root.addChild(std::move(panel));
     }
-}
-
-// Binds every item's accelerator as a window shortcut. An item that is
-// disabled at that moment ignores its key, so `enabled` is the one place that
-// decides both the grey look and whether the key works. (Escape is not bound
-// here: window_bindings.hpp closes the menu first, then the overlays.)
-inline void installMenuShortcuts(LiteUI& ui, const std::vector<Menu>& menus, std::shared_ptr<MenuState> st)
-{
-    for (const Menu& m : menus)
-        for (const MenuItem& it : m.items)
-        {
-            if (it.key == Key::Unknown || !it.action)
-                continue;
-            ui.addShortcut(it.mods, it.key,
-                           [st, it]
-                           {
-                               if (!menu_detail::isEnabled(it))
-                                   return;
-                               st->close();
-                               it.action();
-                           });
-        }
 }

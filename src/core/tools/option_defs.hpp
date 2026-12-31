@@ -16,14 +16,15 @@ struct OptionDef
     const char* unit; // shown after the value ("" for none)
     double min, max;
     double (*get)(const ToolOptions&);
-    void (*set)(ToolOptions&, double); // `v` is already rounded and within [min, max]
+    void (*set)(ToolOptions&, double); // `v` is already within [min, max], whole unless a length
+    bool length = false;               // a length in document units, shown in the preferred unit
 };
 
 inline constexpr std::array<OptionDef, 5> kOptionDefs{{
     {ToolId::Pencil, "Smoothness", " px", 1, 20, [](const ToolOptions& o) { return static_cast<double>(o.pencilSmoothness); },
      [](ToolOptions& o, double v) { o.pencilSmoothness = static_cast<int>(v); }},
     {ToolId::Rect, "Corner radius", " px", 0, 200, [](const ToolOptions& o) { return o.cornerRadius; },
-     [](ToolOptions& o, double v) { o.cornerRadius = v; }},
+     [](ToolOptions& o, double v) { o.cornerRadius = v; }, true},
     {ToolId::Polygon, "Sides", "", 3, 24, [](const ToolOptions& o) { return static_cast<double>(o.polygonSides); },
      [](ToolOptions& o, double v) { o.polygonSides = static_cast<int>(v); }},
     {ToolId::Star, "Points", "", 3, 24, [](const ToolOptions& o) { return static_cast<double>(o.starPoints); },
@@ -38,10 +39,11 @@ inline bool hasOptions(ToolId tool)
     return std::any_of(kOptionDefs.begin(), kOptionDefs.end(), [tool](const OptionDef& d) { return d.tool == tool; });
 }
 
-// Sets an option to the nearest whole number within its limits.
+// Sets an option within its limits: to the nearest whole number, except a length,
+// which keeps what was typed ("5mm" is not a whole number of px).
 inline void setOption(ToolOptions& o, const OptionDef& def, double value)
 {
-    def.set(o, std::clamp(std::round(value), def.min, def.max));
+    def.set(o, std::clamp(def.length ? value : std::round(value), def.min, def.max));
 }
 
 // Where the option's value sits between its limits: 0 at the minimum, 1 at the

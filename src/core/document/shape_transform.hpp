@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include "core/document/live_shape.hpp"
@@ -42,8 +43,22 @@ inline const TextObject* textOf(const Shape& s) { return isText(s) && s.text.has
 // Applies the transform to every path of the shape and keeps its LiveShape (if any)
 // in step. Every edit that moves, scales, rotates or flips whole shapes goes here
 // rather than transforming `subpaths` by itself.
-inline void transformShape(Shape& s, const Affine& m)
+// With `scaleStrokes` the width and the dashes grow as much as the shape does (the
+// geometric mean when it is stretched unevenly), within their limits.
+inline void transformShape(Shape& s, const Affine& m, bool scaleStrokes = false)
 {
+    if (scaleStrokes)
+    {
+        const double k = std::sqrt(std::fabs(m.a * m.d - m.b * m.c));
+        // turns, mirrors and moves leave k at 1 (give or take rounding)
+        if (std::isfinite(k) && k > 0 && std::fabs(k - 1) > 1e-9)
+        {
+            const auto times = [k](float v, float lo, float hi) { return std::clamp(static_cast<float>(static_cast<double>(v) * k), lo, hi); };
+            s.style.strokeWidth = times(s.style.strokeWidth, kMinStrokeWidth, kMaxStrokeWidth);
+            s.style.dash = times(s.style.dash, 0.0f, kMaxDash);
+            s.style.gap = times(s.style.gap, 0.0f, kMaxDash);
+        }
+    }
     const bool wasText = isText(s);
     s.subpaths = transformed(s.subpaths, m);
     for (auto* paint : {&s.style.fill, &s.style.stroke})

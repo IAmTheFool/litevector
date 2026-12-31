@@ -68,7 +68,7 @@ Download from the releases page:
 | Right click | context menu |
 | Hold or right-click a tool slot | the other tools of its group |
 
-The plain-key shortcuts are ignored while a popup or dialog with a text field is open, so you can type a hex color without changing tools.
+These are the default keys; change them in Edit > Keyboard Shortcuts, which also has Illustrator's. The plain-key shortcuts are ignored while a popup or dialog with a text field is open, so you can type a hex color without changing tools.
 
 ## Building
 

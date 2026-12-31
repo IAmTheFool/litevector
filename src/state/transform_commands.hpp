@@ -37,7 +37,7 @@ inline bool apply(AppState& s, xform::Field field, double value)
     if (!m)
         return false;
     s.finishTool();
-    return selops::transform(s.drawing, s.selection, *m);
+    return selops::transform(s.drawing, s.selection, *m, s.scaleStrokes);
 }
 
 // Scrubbing a field: many values, one undo step. Each value is applied to the shapes
@@ -71,7 +71,7 @@ inline void dragTo(AppState& s, const Drag& drag, xform::Field field, double val
         return;
     for (Shape shape : drag.start)
     {
-        transformShape(shape, *m);
+        transformShape(shape, *m, s.scaleStrokes);
         s.drawing.editShape(shape);
     }
 }

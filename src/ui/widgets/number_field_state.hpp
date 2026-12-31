@@ -14,7 +14,7 @@ struct NumberSpec
 {
     double min = 0, max = 100;
     double step = 1;       // one arrow press, or two pixels of scrubbing
-    std::string unit{};     // "px", "%" or ""
+    std::string unit{};     // "px" for a length, "%" or ""
     std::string zeroText{}; // shown instead of 0 ("solid")
     bool hideUnit = false;  // the box is too narrow to show it; typing it still works
 };
@@ -28,6 +28,9 @@ struct NumberCalls
     std::function<bool()> shown{};           // false: Tab skips the box (empty: always shown)
     std::function<bool()> stale{};           // a repaint the value cannot tell of (a popup reopened)
     std::function<bool()> enabled{};           // false: the box is empty and does nothing (empty: always on)
+    // For a length: the unit to show and type it in. get, set and the limits
+    // stay in document units. Empty: px.
+    std::function<LengthUnit()> units{};
 };
 
 namespace number_field_detail
@@ -57,7 +60,26 @@ struct State
 
     bool on() const { return !calls.enabled || calls.enabled(); }
     // The value as it is typed over, without the unit.
-    std::string number() const { return on() ? xform::formatNumber(calls.get()) : std::string(); }
+    std::string number() const { return on() ? formatted(calls.get()) : std::string(); }
+    LengthUnit unit() const { return spec.unit == "px" && calls.units ? calls.units() : LengthUnit::Px; }
+    std::string formatted(double v) const
+    {
+        return spec.unit == "px" ? units::format(v, unit()) : xform::formatNumber(v);
+    }
+    // One arrow press, in document units.
+    double step() const
+    {
+        const LengthUnit u = unit();
+        return u == LengthUnit::Px ? spec.step : spec.step * units::info(u).stepScale * units::factor(u);
+    }
+    // What `typed` means, in document units.
+    std::optional<double> parse(const std::string& typed) const
+    {
+        if (spec.unit != "px")
+            return numinput::evaluate(typed, spec.unit);
+        const auto v = numinput::evaluate(typed, units::name(unit()));
+        return v ? std::optional<double>(*v * units::factor(unit())) : std::nullopt;
+    }
     double clamp(double v) const { return std::clamp(v, spec.min, spec.max); }
     std::string display() const
     {
@@ -66,7 +88,7 @@ struct State
         const double v = calls.get();
         if (v == 0.0 && !spec.zeroText.empty())
             return spec.zeroText;
-        return xform::formatNumber(v) + (spec.unit.empty() || spec.hideUnit ? "" : spec.unit == "%" ? "%" : " " + spec.unit);
+        return formatted(v) + (spec.unit.empty() || spec.hideUnit ? "" : spec.unit == "%" ? "%" : " " + units::name(unit()));
     }
     void load() // the current value, ready to be typed over
     {
@@ -83,7 +105,7 @@ struct State
         if (!edited)
             return;
         edited = false;
-        if (const auto v = numinput::evaluate(text, spec.unit); v && on())
+        if (const auto v = parse(text); v && on())
             calls.set(clamp(*v));
         load();
     }
@@ -165,8 +187,8 @@ inline void key(const std::shared_ptr<State>& st, const KeyEvent& e)
     {
         if (!st->on())
             return;
-        const double from = st->edited ? numinput::evaluate(st->text, st->spec.unit).value_or(st->calls.get()) : st->calls.get();
-        const double by = st->spec.step * (e.mods.shift ? 10 : 1);
+        const double from = st->edited ? st->parse(st->text).value_or(st->calls.get()) : st->calls.get();
+        const double by = st->step() * (e.mods.shift ? 10 : 1);
         st->calls.set(st->clamp(from + (e.key == Key::Up ? by : -by)));
         st->load();
         return;

@@ -67,7 +67,8 @@ private:
                                        .set = std::move(setValue),
                                        .begin = begin,
                                        .end = end,
-                                       .release = [&state] { state.releaseFocus(); }}));
+                                       .release = [&state] { state.releaseFocus(); },
+                                       .units = [&state] { return state.units; }}));
     }
     NumberRing ring_ = makeNumberRing();
     View bar_;

@@ -7,6 +7,8 @@
 #include "core/ops/transform_ops.hpp"
 #include "core/raster/render.hpp"
 #include "core/notice/notice.hpp"
+#include "core/input/key_map.hpp"
+#include "core/units/length.hpp"
 #include "core/workspace/dock_layout.hpp"
 #include "state/overlays.hpp"
 
@@ -90,6 +92,28 @@ struct UiState
     bool showGrid = false;
     bool snapEnabled = true; // the pointer snaps to guides, the grid, edges, centers and anchors
     double gridSpacing = 10;
+
+    // The keyboard shortcuts (saved between runs), and the dialog that edits them:
+    // the command waiting for a key, and the last thing it has to say.
+    KeyMap keys;
+    std::string recordingCommand;
+    std::string shortcutMessage;
+
+    // Edit > Preferences. Lengths are in document units whatever `units` shows.
+    static constexpr double kMinNudge = 0.01, kMaxNudge = 1000, kMinGridSpacing = 1, kMaxGridSpacing = 10000;
+    LengthUnit units = LengthUnit::Px;
+    double nudgeDistance = 1;  // one arrow press
+    bool scaleStrokes = false; // scaling a shape scales its stroke too
+    void setUnits(LengthUnit u)
+    {
+        units = u;
+        ++guideRevision; // the rulers
+    }
+    void setGridSpacing(double spacing)
+    {
+        gridSpacing = spacing;
+        ++guideRevision;
+    }
     struct GuideDrag
     {
         bool active = false;

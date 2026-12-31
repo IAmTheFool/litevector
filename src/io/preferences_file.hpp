@@ -9,27 +9,37 @@
 #include <string>
 #include <system_error>
 #include <vector>
+#include "core/units/length.hpp"
 #include "io/litevector_file.hpp"
 
 struct Preferences
 {
     static constexpr std::size_t kMaxRecent = 6;
     static constexpr std::size_t kMaxDockLines = 32;
+    static constexpr std::size_t kMaxKeyLines = 256;
 
     std::vector<std::string> recent; // newest first
     bool rulers = true, guides = true, grid = false, snap = true;
     double gridSpacing = 10;
     std::vector<std::string> dock; // the panel layout, as DockLayout::lines() wrote it
+    LengthUnit units = LengthUnit::Px;
+    double nudge = 1; // document units
+    bool scaleStrokes = false;
+    std::vector<std::string> keys; // changed shortcuts, as KeyMap::lines() wrote them
 
     std::string text() const
     {
         std::ostringstream out;
+        out.precision(12); // lengths typed in mm are not round numbers of px
+        out << "units=" << units::name(units) << "\nnudge=" << nudge << "\nscaleStrokes=" << scaleStrokes << '\n';
         out << "rulers=" << rulers << "\nguides=" << guides << "\ngrid=" << grid << "\nsnap=" << snap
             << "\ngridSpacing=" << gridSpacing << '\n';
         for (const std::string& path : recent)
             out << "recent=" << path << '\n';
         for (const std::string& line : dock)
             out << "dock=" << line << '\n';
+        for (const std::string& line : keys)
+            out << "key=" << line << '\n';
         return out.str();
     }
 
@@ -63,6 +73,18 @@ struct Preferences
                 if (double d = 0; number >> d && d >= 1 && d <= 10000)
                     p.gridSpacing = d;
             }
+            else if (name == "units")
+                p.units = units::fromName(value).value_or(p.units);
+            else if (name == "nudge")
+            {
+                std::istringstream number(value);
+                if (double d = 0; number >> d && d >= 0.01 && d <= 1000)
+                    p.nudge = d;
+            }
+            else if (name == "scaleStrokes")
+                flag(p.scaleStrokes);
+            else if (name == "key" && p.keys.size() < kMaxKeyLines)
+                p.keys.push_back(value);
             else if (name == "dock" && p.dock.size() < kMaxDockLines)
                 p.dock.push_back(value);
             else if (name == "recent" && !value.empty() && p.recent.size() < kMaxRecent)

@@ -134,3 +134,22 @@ On a machine that has never built LiteVector:
 - [ ] Arrange something unusual, quit and start again: the same layout. Make the window small and large again: floating panels stay reachable.
 - [ ] Window > Reset Panel Layout gives the first arrangement.
 - [ ] With a Transform box focused, hide the panel: the arrow keys and Backspace act on the drawing again.
+
+## Units and preferences (step 11.5)
+
+- [ ] Edit > Preferences (Ctrl+K): the six unit buttons and both boxes fit the panel. Esc closes it, and it shows current values when opened again.
+- [ ] Choose mm: rulers, status bar, pointer position, Transform, stroke width, dash, gap and corner radius change at once.
+- [ ] Draw a rectangle, set W to 50mm, export PDF and measure it: 50 mm wide.
+- [ ] Set "Arrow keys move" to 1mm: an arrow press moves 1 mm, Shift moves 10 mm.
+- [ ] Set the grid spacing to 5mm with the grid shown: lines every 5 mm (coarser when zoomed far out).
+- [ ] With "Scale strokes with objects" on, scale a shape by its handles, the Scale tool and the W box: the stroke grows with it. Off: it does not.
+- [ ] Quit and start again: unit, distance, spacing and the toggle are kept.
+
+## Keyboard shortcuts (step 11.6)
+
+- [ ] Edit > Keyboard Shortcuts: the list scrolls. Click a key, press Ctrl+Shift+D: the row shows it. Esc while recording keeps the old key; Backspace removes it.
+- [ ] Give Pen the key V: the message says it was taken from Selection. Close: V picks the Pen, and the Tool menu and tooltip say so.
+- [ ] Quit and start again: the same keys.
+- [ ] Illustrator keys: M draws rectangles, Ctrl+Y is Outline, Ctrl+Shift+Z is Redo. LiteVector keys restores the defaults.
+- [ ] While typing text on the canvas, letters go to the text, whatever they are bound to.
+- [ ] On Windows also record an Alt+letter and a Ctrl+Alt+digit.

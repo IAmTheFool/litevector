@@ -1,5 +1,4 @@
 #pragma once
-#include <charconv>
 #include <memory>
 #include <string>
 #include "liteui.hpp"
@@ -39,7 +38,12 @@ public:
 
         panel.addChild(makeText([this] { return simplify() ? "Simplify" : "Offset Path"; }, 18, Color{240, 240, 242}));
         panel.addChild(makeText(
-            [this] { return simplify() ? "Tolerance in px: higher, fewer anchors" : "Distance in px: below 0 goes inwards"; }, 13,
+            [this]
+            {
+                const std::string unit = units::name(state_.units);
+                return simplify() ? "Tolerance in " + unit + ": higher, fewer anchors" : "Distance in " + unit + ": below 0 goes inwards";
+            },
+            13,
             Color{170, 170, 175}));
 
         TextInput field;
@@ -87,13 +91,6 @@ private:
         return t;
     }
 
-    static std::string shortNumber(double v)
-    {
-        char buffer[32];
-        const auto end = std::to_chars(buffer, buffer + sizeof buffer, v).ptr;
-        return std::string(buffer, end);
-    }
-
     // A 1 x 1 canvas whose damage watch runs every frame: it fills the field
     // each time the dialog opens (as in the Rename dialog).
     View makeOpeningProbe(DamagePoller& damage)
@@ -110,7 +107,7 @@ private:
                 if (seenOpenings_ != openings)
                 {
                     seenOpenings_ = openings;
-                    field_->text = shortNumber(pathcmd::lastValue(state_));
+                    field_->text = pathcmd::lastText(state_);
                     field_->cursor = field_->text.size();
                     field_->dirty = true;
                     field_->requestFocus = open();

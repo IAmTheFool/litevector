@@ -1,8 +1,10 @@
 #pragma once
 #include <array>
+#include <cmath>
 #include <optional>
 #include <string_view>
 #include "core/document/drawing.hpp"
+#include "core/text/number_input.hpp"
 
 // The page sizes the New dialog offers, in document units.
 struct PagePreset
@@ -39,4 +41,24 @@ inline std::optional<int> parsePageSize(std::string_view text)
     if (v < kMinPageSize || v > kMaxPageSize)
         return std::nullopt;
     return v;
+}
+
+// A width or height typed in `unit`, or with a suffix ("210mm"), as whole px
+// (pages are whole document units: the nearest one). Plain px text is read as
+// parsePageSize does.
+inline std::optional<int> pageLength(std::string_view text, LengthUnit unit)
+{
+    if (unit == LengthUnit::Px)
+        if (const auto v = parsePageSize(text))
+            return v;
+    const bool suffixed = text.find_first_of("pmci") != std::string_view::npos;
+    if (unit == LengthUnit::Px && !suffixed)
+        return std::nullopt;
+    const auto v = numinput::evaluate(text, units::name(unit));
+    if (!v)
+        return std::nullopt;
+    const double px = std::round(*v * units::factor(unit));
+    if (!(px >= kMinPageSize && px <= kMaxPageSize))
+        return std::nullopt;
+    return static_cast<int>(px);
 }

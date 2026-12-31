@@ -68,7 +68,7 @@ private:
         group.addChild(makeText([&def] { return std::string(def.label); }, Color{170, 170, 175}, 90));
         group.addChild(makeSlider(
             damage, 160, [&state, &def] { return static_cast<float>(optionFraction(state.options, def)); },
-            [&state, &def](float t) { optionedit::set(state, state, def, def.min + static_cast<double>(t) * (def.max - def.min)); },
+            [&state, &def](float t) { optionedit::set(state, state, def, std::round(def.min + static_cast<double>(t) * (def.max - def.min))); },
             [&state] { optionedit::beginGesture(state); }, [&state] { optionedit::endGesture(state); }));
         std::string unit = def.unit; // " px" in the table, "px" to the box
         if (!unit.empty() && unit.front() == ' ')
@@ -80,7 +80,8 @@ private:
              .begin = [&state] { optionedit::beginGesture(state); },
              .end = [&state] { optionedit::endGesture(state); },
              .release = [&state] { state.releaseFocus(); },
-             .shown = [&state, &def] { return optionedit::barTool(state, state) == def.tool; }}));
+             .shown = [&state, &def] { return optionedit::barTool(state, state) == def.tool; },
+             .units = [&state, &def] { return def.length ? state.units : LengthUnit::Px; }}));
         return group;
     }
 

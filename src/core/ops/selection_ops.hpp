@@ -111,13 +111,13 @@ inline void deleteAnchors(Drawing& d, Selection& sel)
 }
 
 // Applies `m` to every selected shape, as one step. False when nothing is selected.
-inline bool transform(Drawing& d, const Selection& sel, const Affine& m)
+inline bool transform(Drawing& d, const Selection& sel, const Affine& m, bool scaleStrokes = false)
 {
     std::vector<Shape> changed = selectedShapes(d, sel);
     if (changed.empty())
         return false;
     for (Shape& s : changed)
-        transformShape(s, m);
+        transformShape(s, m, scaleStrokes);
     d.replaceShapes(changed);
     return true;
 }

@@ -3,6 +3,7 @@
 #include <string>
 #include "liteui.hpp"
 #include "core/ops/transform_ops.hpp"
+#include "core/units/length.hpp"
 #include "core/viewport/ruler.hpp"
 #include "state/ui_state.hpp"
 #include "ui/panels/page_geometry.hpp"
@@ -76,7 +77,8 @@ inline void paintGuides(CanvasContext& ctx, const PageGeometry& pg, const Docume
     ctx.stroke();
 }
 
-inline void paintRulers(CanvasContext& ctx, const PageGeometry& pg, float w, float h)
+// Ticks and numbers are round in `unit`.
+inline void paintRulers(CanvasContext& ctx, const PageGeometry& pg, float w, float h, LengthUnit unit)
 {
     const float r = kRulerSize;
     ctx.setFillColor(Color{50, 50, 54});
@@ -91,7 +93,7 @@ inline void paintRulers(CanvasContext& ctx, const PageGeometry& pg, float w, flo
     ctx.lineTo(r + 0.5f, h);
     ctx.stroke();
 
-    const double k = static_cast<double>(pg.k);
+    const double k = static_cast<double>(pg.k) * units::factor(unit); // screen units per ruler unit
     ctx.setFont("", 9);
     ctx.setTextAlign(TextAlign::Start);
     ctx.setTextBaseline(TextBaseline::Top);
@@ -119,7 +121,7 @@ inline void paintRulers(CanvasContext& ctx, const PageGeometry& pg, float w, flo
             ctx.stroke();
             if (!t.major)
                 continue;
-            const std::string label = xform::formatNumber(t.pos);
+            const std::string label = units::formatValue(t.pos, unit);
             if (horizontal)
                 ctx.fillText(label, s + 2, 2);
             else

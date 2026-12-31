@@ -127,7 +127,7 @@ inline View makeNumberField(DamagePoller& damage, float width, const NumberRing&
                 st->calls.begin();
         }
         const double steps = std::trunc(static_cast<double>(dx) / 2.0);
-        st->calls.set(st->clamp(st->pressValue + steps * st->spec.step * (e.mods.shift ? 10 : 1)));
+        st->calls.set(st->clamp(st->pressValue + steps * st->step() * (e.mods.shift ? 10 : 1)));
     };
     auto finish = [st](PointerEvent&)
     {

@@ -78,6 +78,8 @@ inline void duplicate(AppState& s)
 
 // The arrow keys: moves the selection by (dx, dy) document units.
 inline void nudge(AppState& s, double dx, double dy) { selops::transform(s.drawing, s.selection, Affine::translation(Point{dx, dy})); }
+// The arrow keys: `dx`, `dy` count steps of the preferred distance.
+inline void nudgeSteps(AppState& s, double dx, double dy) { nudge(s, dx * s.nudgeDistance, dy * s.nudgeDistance); }
 
 inline void arrange(AppState& s, ZMove m) { selops::arrange(s.drawing, s.selection, m); }
 inline void group(AppState& s) { selops::group(s.drawing, s.selection); }

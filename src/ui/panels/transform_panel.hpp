@@ -148,7 +148,8 @@ private:
                  turned_ = 0;
              },
              .release = [this] { state_.releaseFocus(); },
-             .enabled = [this] { return xformcmd::frame(state_).has_value(); }}));
+             .enabled = [this] { return xformcmd::frame(state_).has_value(); },
+             .units = [this] { return state_.units; }}));
         return r;
     }
 

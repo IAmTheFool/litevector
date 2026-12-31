@@ -207,7 +207,7 @@ inline void paintChrome(CanvasContext& ctx, const Viewport& vp, const Drawing& d
         paintBreadcrumb(ctx, doc, trail, *x.crumbs, inset, inset);
     }
     if (x.aids && x.aids->showRulers)
-        paintRulers(ctx, pg, w, h);
+        paintRulers(ctx, pg, w, h, x.aids->units);
     if (x.dropHover)
         drawDropOverlay(ctx);
 }

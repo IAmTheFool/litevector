@@ -48,7 +48,7 @@ public:
             if (const Shape* before = ctx.drawing.editStart(id))
             {
                 Shape s = *before;
-                transformShape(s, m ? *m : Affine{}); // no transform yet: as it was
+                transformShape(s, m ? *m : Affine{}, ctx.scaleStrokes); // no transform yet: as it was
                 ctx.drawing.editShape(s);
             }
         ++rev_;

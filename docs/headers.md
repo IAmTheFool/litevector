@@ -14,7 +14,7 @@ Declares: `main()`
 
 ## `src/app/`
 
-### `app/app.hpp` (110 lines)
+### `app/app.hpp` (117 lines)
 The application: owns the AppState, the worker pool, the root view and the window, and connects them (the once-per-frame poll that keeps the style in step with the selection and repaints stale canvases, finished background jobs, the close guard, shortcuts). main() makes one and calls run(). `openPath`, when given, is opened at start like File > Open.
 
 Declares: `class App`
@@ -156,10 +156,10 @@ The part of a document that edits change: the shapes, bottom first, and the page
 
 Declares: `struct Page`, `findShape()`
 
-### `core/document/page_size.hpp` (42 lines)
+### `core/document/page_size.hpp` (64 lines)
 The page sizes the New dialog offers, in document units.
 
-Declares: `struct PagePreset`, `parsePageSize()`
+Declares: `struct PagePreset`, `parsePageSize()`, `pageLength()`
 
 ### `core/document/paint.hpp` (184 lines)
 What a fill or a stroke is painted with: one color, or a gradient.
@@ -196,7 +196,7 @@ The shapes of a drawing in drawing order, bottom first, as a read-only list that
 
 Declares: `class ShapeList`
 
-### `core/document/shape_transform.hpp` (91 lines)
+### `core/document/shape_transform.hpp` (106 lines)
 Moving a whole shape, and asking whether it still is what it was made from.
 
 Declares: `fitGradients()`, `unplaceGradients()`, `isText()`, `textOf()`, `transformShape()`, `near()`, `isLive()`, `liveOf()`
@@ -342,6 +342,23 @@ Declares: `addOperand()`, `shrunk()`, `coincide()`, `snap()`, `awayFromEnds()`, 
 The winding number on both sides of every edge of a graph, found by casting a ray from a point of the edge and counting what it crosses. Edges are monotone and end at shared vertices, so an edge is crossed exactly when the ray passes between the heights of its two ends: there are no special cases at vertices.
 
 Declares: `struct RayEdge`, `rayEdges()`, `xAtHeight()`, `struct Cast`, `cast()`, `computeSides()`
+
+## `src/core/input/`
+
+### `core/input/chord.hpp` (58 lines)
+A keyboard shortcut as text: "Ctrl+Shift+S", "V", "Ctrl+]". Pure logic.
+
+Declares: `struct Chord`
+
+### `core/input/commands.hpp` (130 lines)
+Every command that can have a shortcut: its stable name (what the preferences file and the menus use), its title and its default key. To add a command, add a row here and give its menu item the same name. Pure logic, no liteui.
+
+Declares: `struct Command`, `slug()`, `toolCommand()`, `build()`, `all()`, `find()`
+
+### `core/input/key_map.hpp` (127 lines)
+Which key runs which command: the defaults of core/input/commands.hpp plus what the user changed. A chord belongs to one command at a time. Pure logic.
+
+Declares: `class KeyMap`
 
 ## `src/core/notice/`
 
@@ -489,8 +506,8 @@ Text as paths, asked for through an interface: core/ never includes liteui.hpp, 
 
 Declares: `struct PlacedGlyph`, `struct TextOutlines`, `struct CaretBox`, `enum class CaretMove`, `class TextGeometry`, `class GlyphOutliner`
 
-### `core/text/number_input.hpp` (141 lines)
-What is typed into a number box, worked out: "12", "10mm", "2*(3+4)", "50%". Lengths come out in document units (px, 1/96 inch). Pure logic, no liteui.
+### `core/text/number_input.hpp` (133 lines)
+What is typed into a number box, worked out: "12", "10mm", "2*(3+4)", "50%". Lengths come out in the unit of the box they were typed into. Pure logic, no liteui.
 
 Declares: `class Parser`, `evaluate()`
 
@@ -566,7 +583,7 @@ Moves the view. The canvas does the panning itself (view changes are not documen
 
 Declares: `class HandTool`
 
-### `core/tools/option_defs.hpp` (52 lines)
+### `core/tools/option_defs.hpp` (54 lines)
 The options each tool has, as a table: the options bar is built from it, and setOption() keeps a value inside the limits. To add an option: add the field to ToolOptions and one row here.
 
 Declares: `struct OptionDef`, `hasOptions()`, `setOption()`, `optionFraction()`
@@ -621,7 +638,7 @@ What the keys do in a text session. Included at the end of text_tool.hpp.
 
 Declares: `key()`
 
-### `core/tools/tool.hpp` (211 lines)
+### `core/tools/tool.hpp` (212 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
@@ -645,6 +662,13 @@ Declares: `class ToolSet`
 The Rotate, Scale, Reflect and Shear tools: transform the selection around a point the user places. A click puts the origin there (until then it is the middle of the selection, and it is forgotten when the selection changes); a drag builds a transform from where the button went down and where the pointer is (core/geometry/transform_gestures.hpp) and applies it to the selection's shapes as they were at the press, live. One drag is one undo step; Esc cancels. The pointer snaps like the other tools'. The four differ only in build().
 
 Declares: `class TransformTool`, `class RotateTool`, `class ScaleTool`, `class ReflectTool`, `class ShearTool`
+
+## `src/core/units/`
+
+### `core/units/length.hpp` (74 lines)
+The units lengths are shown and typed in. The document itself is always in document units (px, 1/96 inch): only the UI converts. Pure logic, no liteui.
+
+Declares: `enum class LengthUnit`, `struct Info`, `info()`, `factor()`, `name()`, `fromName()`, `formatValue()`, `format()`
 
 ## `src/core/viewport/`
 
@@ -732,7 +756,7 @@ The text of a text shape: a prefix before its S or M line, T <text> <family> <si
 
 Declares: `putString()`, `putPath()`, `putText()`, `readText()`
 
-### `io/preferences_file.hpp` (86 lines)
+### `io/preferences_file.hpp` (108 lines)
 The settings kept between runs, as "name=value" lines. Unknown names and bad values are ignored, so a damaged or newer file never stops the app.
 
 Declares: `struct Preferences`
@@ -868,10 +892,10 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (138 lines)
+### `state/edit_commands.hpp` (140 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
-Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
+Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `nudgeSteps()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
 ### `state/file_jobs.hpp` (193 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
@@ -903,15 +927,15 @@ Changing the tool options (the options bar) also changes the selected shapes tha
 
 Declares: `beginGesture()`, `endGesture()`, `set()`, `barTool()`, `syncFromSelection()`
 
-### `state/overlays.hpp` (76 lines)
+### `state/overlays.hpp` (78 lines)
 The popups and dialogs that can cover the window. The order IS the priority: a later one is shown over an earlier one (it matches their zIndex in the UI), takes the Escape key first, and counts as "on top".
 
 Declares: `enum class Overlay`, `class Overlays`
 
-### `state/path_commands.hpp` (59 lines)
+### `state/path_commands.hpp` (68 lines)
 Object > Simplify and Offset Path. The menu opens a dialog for one number; confirming it runs the command and says what happened.
 
-Declares: `open()`, `lastValue()`, `confirm()`
+Declares: `open()`, `lastValue()`, `lastText()`, `confirm()`
 
 ### `state/pathfinder_grid.hpp` (27 lines)
 Where the buttons of the Pathfinder panel are, so that painting, pressing and the tests agree.
@@ -928,12 +952,17 @@ File > Export PNG: the scale typed in the dialog, and the background job that dr
 
 Declares: `parseScale()`, `fits()`, `sizeText()`, `exportPngAsync()`, `exportAllPngAsync()`
 
-### `state/preferences.hpp` (68 lines)
+### `state/preferences.hpp` (73 lines)
 Carries the settings between the file and the state: load() at start, then sync() once per frame, which notes opened and saved files and writes the file when something changed.
 
 Declares: `class PreferencesStore`
 
-### `state/status_text.hpp` (37 lines)
+### `state/shortcut_editing.hpp` (30 lines)
+The Keyboard Shortcuts dialog's part of the state: a row is picked, the next key pressed becomes its shortcut.
+
+Declares: `open()`, `recording()`, `record()`, `cancel()`
+
+### `state/status_text.hpp` (39 lines)
 What the status bar says about the state. Presentation, so it lives beside AppState and not in it: the state classes hold data and operations only.
 
 Declares: `zoomText()`, `cursorText()`, `statusText()`
@@ -973,17 +1002,17 @@ What the Transform panel does, as functions of the state (see core/ops/transform
 
 Declares: `frame()`, `apply()`, `struct Drag`, `beginDrag()`, `dragTo()`, `endDrag()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (153 lines)
+### `state/ui_state.hpp` (177 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
 
 Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (269 lines)
-The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its accelerator shown and bound (installMenuShortcuts, called from window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
+### `ui/app_menus.hpp` (278 lines)
+The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its command name, whose key (core/input/commands.hpp) is shown, and bound by installShortcuts (window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
-Declares: `keyForLetter()`, `makeToolItem()`, `makeAppMenus()`
+Declares: `showKey()`, `makeToolItem()`, `makeAppMenus()`
 
 ### `ui/color_convert.hpp` (6 lines)
 core/ has its own Rgba8; this is the one place it meets liteui's Color.
@@ -1000,6 +1029,11 @@ The file commands, shared by the buttons, the shortcuts and the "Save changes?" 
 
 Declares: `saveCommand()`, `saveAsCommand()`, `openCommand()`, `newCommand()`, `exportSvgCommand()`, `exportPdfCommand()`
 
+### `ui/key_names.hpp` (45 lines)
+Between liteui's keys and the names a Chord uses (core/input/chord.hpp).
+
+Declares: `name()`, `key()`
+
 ### `ui/paint_log.hpp` (54 lines)
 Measuring the canvas (docs/performance.md). Off unless the environment variable LITEVECTOR_PAINT_LOG names a file. While on, the canvas repaints every frame, so that there is something to time without touching the app, and a line is added to the file for every 30 paints (or 5 seconds).
 
@@ -1015,7 +1049,7 @@ The menus that open where they are asked for: a flyout for every group of the to
 
 Declares: `class PopupMenus`
 
-### `ui/root_view.hpp` (119 lines)
+### `ui/root_view.hpp` (125 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -1025,10 +1059,10 @@ Asks where to save and starts saving there (the write runs in the background, se
 
 Declares: `saveWithPicker()`, `exportSvgWithPicker()`, `exportPdfWithPicker()`
 
-### `ui/text_input.hpp` (93 lines)
+### `ui/text_input.hpp` (112 lines)
 The keyboard while a text is typed on the canvas: every key that edits it, and every typed character, goes to the text before any shortcut. Ctrl shortcuts that are not about the text (save, undo, zoom) still work.
 
-Declares: `appendUtf8()`, `key()`, `installTextInput()`
+Declares: `appendUtf8()`, `key()`, `recordKey()`, `installTextInput()`
 
 ### `ui/to_float.hpp` (5 lines)
 Geometry is double; liteui draws in float. This is the one narrowing step, so it happens where a number is handed to the canvas and nowhere earlier.
@@ -1040,14 +1074,14 @@ The cursor the canvas shows for every tool: the system's where it has a fitting 
 
 Declares: `addToolCursors()`
 
-### `ui/window_bindings.hpp` (85 lines)
-Window-level input that no single view owns: file drops anywhere in the window, the close request, Escape and the keyboard shortcuts. Most shortcuts (New / Open / Save, Undo / Redo, zoom, the tool letters) belong to the menu items and are bound from there, so a key and its menu entry cannot disagree.
+### `ui/window_bindings.hpp` (123 lines)
+The window's keys, from the key map (core/input/key_map.hpp). Called again when the map changes. Menu commands run their menu item, so a key and its entry cannot disagree. Escape, Enter, Backspace and the arrows are fixed.
 
-Declares: `installWindowBindings()`
+Declares: `installShortcuts()`, `installWindowBindings()`
 
 ## `src/ui/panels/`
 
-### `ui/panels/aids_paint.hpp` (151 lines)
+### `ui/panels/aids_paint.hpp` (153 lines)
 The drawing aids over the canvas: a grid, the guides, and the rulers along the top and left edges (View menu). All are placed from the page geometry, so they move with the view; none of them is part of an export.
 
 Declares: `rulerInset()`, `paintGrid()`, `paintGuides()`, `paintRulers()`
@@ -1147,7 +1181,7 @@ The Layers panel: the layers and what is in them, top of the stack first, with b
 
 Declares: `class LayersPanel`
 
-### `ui/panels/new_document_dialog.hpp` (195 lines)
+### `ui/panels/new_document_dialog.hpp` (200 lines)
 The "New document" dialog: a modal overlay (full-window Position::Absolute layer, zIndex 150) with size presets, width and height fields, Create and Cancel. Shown while Overlay::NewDialog is open. The fields start at the current page size each time it opens. Create does nothing while a field is invalid (the message says what is wrong); Esc cancels. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class NewDocumentDialog`
@@ -1157,7 +1191,7 @@ Where the page sits on the canvas, in logical units: its top-left corner, the do
 
 Declares: `struct PageGeometry`, `pageGeometry()`
 
-### `ui/panels/path_dialog.hpp` (127 lines)
+### `ui/panels/path_dialog.hpp` (124 lines)
 The modal dialog of Object > Simplify and Offset Path (Overlay::PathDialog, zIndex 180): one number. Enter or OK runs the command, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
 
 Declares: `class PathDialog`
@@ -1171,6 +1205,11 @@ Declares: `class PathfinderPanel`
 The modal dialog of File > Export PNG (Overlay::PngDialog): the scale, with the size it gives, and whether the page is left transparent. Export asks where to write; Cancel or Esc closes.
 
 Declares: `class PngDialog`
+
+### `ui/panels/preferences_dialog.hpp` (132 lines)
+The modal dialog of Edit > Preferences (Overlay::Preferences): the unit lengths are shown in, the arrow-key distance, the grid spacing and whether scaling also scales strokes. Changes apply at once (and are saved between runs); Close or Esc closes.  Pinned in memory: the callbacks capture `this`.
+
+Declares: `class PreferencesDialog`
 
 ### `ui/panels/recovery_dialog.hpp` (78 lines)
 Asked at start when a crash left unsaved work: Recover opens it, Discard throws it away, Later (also Esc) keeps it for the next start.
@@ -1187,12 +1226,17 @@ Drawing one shape with the canvas path API: the one place that turns the documen
 
 Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `toCanvasGradient()`, `setPaint()`, `drawable()`, `toCanvasFillRule()`, `addPath()`, `tracePath()`, `traceShape()`, `drawShape()`
 
-### `ui/panels/stroke_bar.hpp` (100 lines)
+### `ui/panels/shortcuts_dialog.hpp` (142 lines)
+The modal dialog of Edit > Keyboard Shortcuts (Overlay::Shortcuts): every command with its key. Click a key, then press the new one. Esc stops recording, Backspace removes the key. The keys themselves arrive through the window's key grab (ui/text_input.hpp).
+
+Declares: `class ShortcutsDialog`
+
+### `ui/panels/stroke_bar.hpp` (101 lines)
 Second toolbar: the stroke width and the opacity (a slider and a number box each), the line cap and the line join. Like the palette, each control changes the style new shapes get and every selected shape; the sliders do it as ONE undo step per drag.
 
 Declares: `class StrokeBar`
 
-### `ui/panels/stroke_style_bar.hpp` (74 lines)
+### `ui/panels/stroke_style_bar.hpp` (75 lines)
 Under the stroke bar (which is full at the default width): dash, gap and miter limit. As there, a change goes to new shapes and the selection, one undo step per drag.
 
 Declares: `class StrokeStyleBar`
@@ -1207,17 +1251,17 @@ The options bar while there is text to set: font, size, bold, italic. Shown with
 
 Declares: `showsTextOptions()`, `makeTextOptions()`
 
-### `ui/panels/tool_options_bar.hpp` (88 lines)
+### `ui/panels/tool_options_bar.hpp` (89 lines)
 Third toolbar: the options of the active tool, a slider and its value for each (corner radius, polygon sides, star points and inner radius). Built from kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all the time and shows only while its tool is the active one, so the bar keeps its height. The values apply to shapes drawn from now on and to the selected shapes that were drawn with them (option_editing.hpp); with the Selection tool the bar shows the options of the selected shape.
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (187 lines)
+### `ui/panels/tool_strip.hpp` (192 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
 
-### `ui/panels/transform_panel.hpp` (183 lines)
+### `ui/panels/transform_panel.hpp` (184 lines)
 The Transform panel: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class TransformPanel`
@@ -1261,22 +1305,22 @@ Draws a glyph into a w x h canvas (logical units).
 
 Declares: `makeIconButton()`
 
-### `ui/widgets/menu_model.hpp` (131 lines)
+### `ui/widgets/menu_model.hpp` (77 lines)
 The data behind a pull-down menu bar (File, Edit, ...). No views here: the views are in ui/widgets/menubar.hpp, the actual menus of LiteVector in ui/app_menus.hpp.
 
-Declares: `struct MenuItem`, `struct Menu`, `struct MenuState`, `keyName()`, `shortcutText()`, `isEnabled()`
+Declares: `struct MenuItem`, `struct Menu`, `struct MenuState`, `isEnabled()`
 
-### `ui/widgets/menubar.hpp` (251 lines)
-Pull-down menus for the top bar, built out of ordinary Views:  headers  [File][Edit][View]     in the top bar (in flow) backdrop                        absolute, swallows the click that dismisses a menu one dropdown panel per menu     absolute, positioned under its header  Usage (see ui/root_view.hpp):  top bar:   makeTopBar("LiteVector", makeMenuHeaders(menus, st), [st] { st->close(); }) after the content:   addMenuOverlay(root, menus, st)       // so it draws on top window:    installMenuShortcuts(ui, menus)                 // accelerators  Press a header to open it, press again to close it; while one is open, hovering another header switches to it. Click an item to run it, click anywhere else (or press Esc, see window_bindings.hpp) to dismiss.  zIndex is global in liteui (see color_popup.hpp): the backdrop is 90 and the panels 100, below the popup and dialogs (100 added later, 150, 200).
+### `ui/widgets/menubar.hpp` (229 lines)
+Pull-down menus for the top bar, built out of ordinary Views:  headers  [File][Edit][View]     in the top bar (in flow) backdrop                        absolute, swallows the click that dismisses a menu one dropdown panel per menu     absolute, positioned under its header  Usage (see ui/root_view.hpp):  top bar:   makeTopBar("LiteVector", makeMenuHeaders(menus, st), [st] { st->close(); }) after the content:   addMenuOverlay(root, menus, st)       // so it draws on top window:    installShortcuts(...) in ui/window_bindings.hpp   // the keys  Press a header to open it, press again to close it; while one is open, hovering another header switches to it. Click an item to run it, click anywhere else (or press Esc, see window_bindings.hpp) to dismiss.  zIndex is global in liteui (see color_popup.hpp): the backdrop is 90 and the panels 100, below the popup and dialogs (100 added later, 150, 200).
 
-Declares: `makeSeparator()`, `makeItem()`, `makeMenuHeaders()`, `addMenuOverlay()`, `installMenuShortcuts()`
+Declares: `makeSeparator()`, `makeItem()`, `makeMenuHeaders()`, `addMenuOverlay()`
 
 ### `ui/widgets/number_field.hpp` (143 lines)
 A number box: type a value or a sum ("10mm+2") and press Enter, step it with Up and Down (Shift: ten steps), or drag across it to scrub. Tab and Shift+Tab move along a NumberRing, leaving the box applies what was typed, Esc drops it.
 
 Declares: `makeNumberField()`
 
-### `ui/widgets/number_field_state.hpp` (226 lines)
+### `ui/widgets/number_field_state.hpp` (248 lines)
 The editing state of a number box and what its keys do; the view is in number_field.hpp.
 
 Declares: `struct NumberSpec`, `struct NumberCalls`, `makeNumberRing()`, `struct State`, `tab()`, `key()`

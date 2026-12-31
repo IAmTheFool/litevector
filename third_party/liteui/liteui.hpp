@@ -2909,6 +2909,9 @@ public:
   // delay. Empty (default) = no tooltip. Plain field, not Dynamic<> —
   // looked up once when the tooltip shows, not re-evaluated every frame.
   std::string tooltip;
+  // LOCAL PATCH (LiteVector): when set, refreshes `tooltip` as it is looked up,
+  // for a text that changes (a remapped shortcut).
+  std::function<std::string()> tooltipText;
 
   // Fired when this view gains/loses keyboard focus. Typical use: a text
   // input shows/hides its caret here.
@@ -3249,6 +3252,8 @@ public:
   void setScrollbarColors(Color track, Color thumb);
   // App-global shortcut, checked before the focused view's onKeyDown.
   void addShortcut(KeyModifiers mods, Key key, std::function<void()> fn);
+  // LOCAL PATCH (LiteVector): forgets every shortcut, to bind them again.
+  void clearShortcuts();
   // LOCAL PATCH (LiteVector): takes keyboard focus off whatever has it (a text
   // field after Enter or Esc), so keys reach the shortcuts again.
   void clearFocus();
@@ -17887,6 +17892,8 @@ private:
       if (View *hit = hitTestTooltipFlow(*it, x, y, childClip))
         return hit;
     }
+    if (v.tooltipText) // LOCAL PATCH (LiteVector)
+      v.tooltip = v.tooltipText();
     if (!v.tooltip.empty() &&
         !resolveDynamic(v.disabled, v.computed.resolvedDisabled))
       return &v;
@@ -18417,6 +18424,7 @@ public:
     return focusedView_ && focusedView_->onTextInput;
   }
 
+  void clearShortcuts() { shortcuts_.clear(); } // LOCAL PATCH (LiteVector)
   void addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
     shortcuts_.push_back({mods, key, std::move(fn)});
   }
@@ -24821,6 +24829,7 @@ void LiteUI::setScrollbarColors(Color track, Color thumb) {
 void LiteUI::addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
   p_->addShortcut(mods, key, std::move(fn));
 }
+void LiteUI::clearShortcuts() { p_->clearShortcuts(); } // LOCAL PATCH (LiteVector)
 void LiteUI::clearFocus() { p_->clearFocus(); }
 // LOCAL PATCH (LiteVector).
 Cursor LiteUI::addCursor(CursorPainter painter) {

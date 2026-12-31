@@ -137,7 +137,12 @@ private:
                     if (!hold->opened)
                         state.selectTool(id);
                 },
-                std::string(toolName(id)) + " (" + toolShortcut(id) + ")");
+                toolName(id));
+            button.tooltipText = [&state, id]
+            {
+                const std::string key = state.keys.chordFor(commands::toolCommand(id)).text();
+                return key.empty() ? std::string(toolName(id)) : std::string(toolName(id)) + " (" + key + ")";
+            };
             button.style.display = std::function<Display()>(
                 [&state, group, id] { return state.shownTool(group) == id ? Display::Flex : Display::None; });
             if (more)

@@ -2,17 +2,19 @@
 #include <vector>
 #include "io/preferences_file.hpp"
 #include "liteui.hpp"
+#include "core/input/commands.hpp"
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
 #include "state/guide_commands.hpp"
 #include "state/path_commands.hpp"
+#include "state/shortcut_editing.hpp"
 #include "ui/file_commands.hpp"
 #include "ui/widgets/menu_model.hpp"
 
 // The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is
-// here with its accelerator shown and bound (installMenuShortcuts, called from
-// window_bindings.hpp).
+// here with its command name, whose key (core/input/commands.hpp) is shown, and
+// bound by installShortcuts (window_bindings.hpp).
 //
 // An item's `enabled` decides both the grey look and whether its key works:
 //   file commands   wait while a dialog is up (the New dialog, "Save changes?")
@@ -24,15 +26,11 @@
 
 namespace app_menus_detail
 {
-// The key for a tool's letter (core knows the letter, liteui knows the key).
-// Any upper-case letter works, so a new tool needs nothing here.
-static_assert(static_cast<int>(Key::Z) - static_cast<int>(Key::A) == 25, "liteui's letter keys must run A to Z");
-
-inline Key keyForLetter(char c)
+// Shows the command's key, whatever it is at the moment.
+inline void showKey(AppState& state, MenuItem& it)
 {
-    if (c < 'A' || c > 'Z')
-        return Key::Unknown;
-    return static_cast<Key>(static_cast<int>(Key::A) + (c - 'A'));
+    if (!it.command.empty())
+        it.shortcut = [&state, id = it.command] { return state.keys.chordFor(id).text(); };
 }
 } // namespace app_menus_detail
 
@@ -40,24 +38,14 @@ inline Key keyForLetter(char c)
 // its name, its shortcut, and a check mark while it is the selected one.
 inline MenuItem makeToolItem(AppState& state, ToolId id)
 {
-    KeyModifiers mods;
-    mods.shift = kToolInfos[static_cast<std::size_t>(id)].shift;
-    return MenuItem(toolName(id), app_menus_detail::keyForLetter(toolKey(id)), mods,
-                    [&state, id] { state.selectTool(id); }, [&state] { return !state.overlays().any(); },
-                    [&state, id] { return state.activeTool == id; });
+    MenuItem item(toolName(id), commands::toolCommand(id), [&state, id] { state.selectTool(id); },
+                  [&state] { return !state.overlays().any(); }, [&state, id] { return state.activeTool == id; });
+    app_menus_detail::showKey(state, item);
+    return item;
 }
 
 inline std::vector<Menu> makeAppMenus(AppState& state)
 {
-    KeyModifiers ctrl;
-    ctrl.ctrl = true;
-    KeyModifiers ctrlAlt;
-    ctrlAlt.ctrl = true;
-    ctrlAlt.alt = true;
-    KeyModifiers ctrlShift;
-    ctrlShift.ctrl = true;
-    ctrlShift.shift = true;
-
     auto noDialog = [&state] { return !state.overlays().dialogOpen(); };
     auto noOverlay = [&state] { return !state.overlays().any(); };
     // The commands on the selection: they wait for one, and for the dialogs to go.
@@ -65,34 +53,34 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     auto zoomBy = [&state](double factor) { state.viewport.zoomAboutCenter(state.viewport.zoom() * factor); };
 
     Menu file{"File", {}};
-    file.items.emplace_back("New...", Key::N, ctrl,
+    file.items.emplace_back("New...", "file.new",
                             [&state]
                             {
                                 state.closeOverlay(Overlay::ColorPicker);
                                 newCommand(state);
                             },
                             noDialog);
-    file.items.emplace_back("Open...", Key::O, ctrl,
+    file.items.emplace_back("Open...", "file.open",
                             [&state]
                             {
                                 state.closeOverlay(Overlay::ColorPicker);
                                 openCommand(state);
                             },
                             noDialog);
-    file.items.emplace_back("Save", Key::S, ctrl, [&state] { saveCommand(state); }, noDialog);
-    file.items.emplace_back("Save As...", Key::S, ctrlShift, [&state] { saveAsCommand(state); }, noDialog);
+    file.items.emplace_back("Save", "file.save", [&state] { saveCommand(state); }, noDialog);
+    file.items.emplace_back("Save As...", "file.save_as", [&state] { saveAsCommand(state); }, noDialog);
     file.items.push_back(MenuItem::sep());
-    file.items.emplace_back("Export SVG...", Key::E, ctrlShift, [&state] { exportSvgCommand(state); }, noDialog);
-    file.items.emplace_back("Export PNG...", Key::E, ctrlAlt,
+    file.items.emplace_back("Export SVG...", "file.export_svg", [&state] { exportSvgCommand(state); }, noDialog);
+    file.items.emplace_back("Export PNG...", "file.export_png",
                             [&state]
                             {
                                 state.closeOverlay(Overlay::ColorPicker);
                                 state.openOverlay(Overlay::PngDialog);
                             },
                             noDialog);
-    file.items.emplace_back("Export PDF...", Key::Unknown, KeyModifiers{},
+    file.items.emplace_back("Export PDF...", "file.export_pdf",
                             [&state] { exportPdfCommand(state, false); }, noDialog);
-    file.items.emplace_back("Export PDF, All Artboards...", Key::Unknown, KeyModifiers{},
+    file.items.emplace_back("Export PDF, All Artboards...", "file.export_pdf_all",
                             [&state] { exportPdfCommand(state, true); },
                             [&state, noDialog] { return noDialog() && state.drawing.document().artboards.size() > 1; });
     // Recent files: one hidden row per slot, shown as the list fills.
@@ -114,7 +102,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     }
 
     file.items.push_back(MenuItem::sep());
-    file.items.emplace_back("Exit", Key::Unknown, KeyModifiers{},
+    file.items.emplace_back("Exit", "file.exit",
                             []
                             {
                                 // Goes through the close guard: asks "Save changes?" first.
@@ -123,61 +111,78 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                             });
 
     Menu edit{"Edit", {}};
-    edit.items.emplace_back("Undo", Key::Z, ctrl, [&state] { state.undo(); },
+    edit.items.emplace_back("Undo", "edit.undo", [&state] { state.undo(); },
                             [&state, noDialog] { return noDialog() && state.drawing.canUndo(); });
-    edit.items.emplace_back("Redo", Key::Y, ctrl, [&state] { state.redo(); },
+    edit.items.emplace_back("Redo", "edit.redo", [&state] { state.redo(); },
                             [&state, noDialog] { return noDialog() && state.drawing.canRedo(); });
     edit.items.push_back(MenuItem::sep());
-    edit.items.emplace_back("Cut", Key::X, ctrl, [&state] { editcmd::cut(state); }, onSelection);
-    edit.items.emplace_back("Copy", Key::C, ctrl, [&state] { editcmd::copy(state); }, onSelection);
-    edit.items.emplace_back("Copy as Image", Key::Unknown, KeyModifiers{}, [&state] { sysclip::copyAsImage(state); }, onSelection);
-    edit.items.emplace_back("Paste", Key::V, ctrl, [&state] { editcmd::paste(state); },
+    edit.items.emplace_back("Cut", "edit.cut", [&state] { editcmd::cut(state); }, onSelection);
+    edit.items.emplace_back("Copy", "edit.copy", [&state] { editcmd::copy(state); }, onSelection);
+    edit.items.emplace_back("Copy as Image", "edit.copy_as_image", [&state] { sysclip::copyAsImage(state); }, onSelection);
+    edit.items.emplace_back("Paste", "edit.paste", [&state] { editcmd::paste(state); },
                             [&state, noDialog] { return noDialog() && editcmd::canPaste(state); });
-    edit.items.emplace_back("Paste in Place", Key::V, ctrlShift, [&state] { editcmd::pasteInPlace(state); },
+    edit.items.emplace_back("Paste in Place", "edit.paste_in_place", [&state] { editcmd::pasteInPlace(state); },
                             [&state, noDialog] { return noDialog() && editcmd::canPaste(state); });
-    edit.items.emplace_back("Duplicate", Key::D, ctrl, [&state] { editcmd::duplicate(state); }, onSelection);
-    edit.items.emplace_back("Delete", Key::Delete, KeyModifiers{}, [&state] { editcmd::deleteSelection(state); },
+    edit.items.emplace_back("Duplicate", "edit.duplicate", [&state] { editcmd::duplicate(state); }, onSelection);
+    edit.items.emplace_back("Delete", "edit.delete", [&state] { editcmd::deleteSelection(state); },
                             [&state, noOverlay] { return noOverlay() && editcmd::canDelete(state); });
     edit.items.push_back(MenuItem::sep());
-    edit.items.emplace_back("Select All", Key::A, ctrl, [&state] { editcmd::selectAll(state); }, noDialog);
-    edit.items.emplace_back("Deselect", Key::A, ctrlShift, [&state] { editcmd::deselect(state); }, onSelection);
+    edit.items.emplace_back("Select All", "edit.select_all", [&state] { editcmd::selectAll(state); }, noDialog);
+    edit.items.emplace_back("Deselect", "edit.deselect", [&state] { editcmd::deselect(state); }, onSelection);
+    edit.items.push_back(MenuItem::sep());
+    edit.items.emplace_back("Preferences...", "edit.preferences",
+                            [&state]
+                            {
+                                state.releaseFocus();
+                                state.closeOverlay(Overlay::ColorPicker);
+                                state.openOverlay(Overlay::Preferences);
+                            },
+                            noDialog);
+    edit.items.emplace_back("Keyboard Shortcuts...", "edit.shortcuts",
+                            [&state]
+                            {
+                                state.releaseFocus();
+                                state.closeOverlay(Overlay::ColorPicker);
+                                shortcutcmd::open(state);
+                            },
+                            noDialog);
 
     Menu object{"Object", {}};
-    object.items.emplace_back("Group", Key::G, ctrl, [&state] { editcmd::group(state); },
+    object.items.emplace_back("Group", "object.group", [&state] { editcmd::group(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canGroup(state); });
-    object.items.emplace_back("Ungroup", Key::G, ctrlShift, [&state] { editcmd::ungroup(state); }, onSelection);
+    object.items.emplace_back("Ungroup", "object.ungroup", [&state] { editcmd::ungroup(state); }, onSelection);
     object.items.push_back(MenuItem::sep());
-    object.items.emplace_back("Bring to Front", Key::RightBracket, ctrlShift,
+    object.items.emplace_back("Bring to Front", "object.bring_to_front",
                               [&state] { editcmd::arrange(state, ZMove::ToFront); }, onSelection);
-    object.items.emplace_back("Bring Forward", Key::RightBracket, ctrl,
+    object.items.emplace_back("Bring Forward", "object.bring_forward",
                               [&state] { editcmd::arrange(state, ZMove::Forward); }, onSelection);
-    object.items.emplace_back("Send Backward", Key::LeftBracket, ctrl,
+    object.items.emplace_back("Send Backward", "object.send_backward",
                               [&state] { editcmd::arrange(state, ZMove::Backward); }, onSelection);
-    object.items.emplace_back("Send to Back", Key::LeftBracket, ctrlShift,
+    object.items.emplace_back("Send to Back", "object.send_to_back",
                               [&state] { editcmd::arrange(state, ZMove::ToBack); }, onSelection);
     object.items.push_back(MenuItem::sep());
-    object.items.emplace_back("Flip Horizontal", Key::Unknown, KeyModifiers{}, [&state] { editcmd::flip(state, true); }, onSelection);
-    object.items.emplace_back("Flip Vertical", Key::Unknown, KeyModifiers{}, [&state] { editcmd::flip(state, false); }, onSelection);
-    object.items.emplace_back("Rotate 90° Clockwise", Key::Unknown, KeyModifiers{}, [&state] { editcmd::rotate90(state, true); }, onSelection);
-    object.items.emplace_back("Rotate 90° Counterclockwise", Key::Unknown, KeyModifiers{},
+    object.items.emplace_back("Flip Horizontal", "object.flip_horizontal", [&state] { editcmd::flip(state, true); }, onSelection);
+    object.items.emplace_back("Flip Vertical", "object.flip_vertical", [&state] { editcmd::flip(state, false); }, onSelection);
+    object.items.emplace_back("Rotate 90° Clockwise", "object.rotate_cw", [&state] { editcmd::rotate90(state, true); }, onSelection);
+    object.items.emplace_back("Rotate 90° Counterclockwise", "object.rotate_ccw",
                               [&state] { editcmd::rotate90(state, false); }, onSelection);
     object.items.push_back(MenuItem::sep());
-    object.items.emplace_back("Make Clipping Mask", Key::N7, ctrl, [&state] { editcmd::makeClip(state); },
+    object.items.emplace_back("Make Clipping Mask", "object.make_clip", [&state] { editcmd::makeClip(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canGroup(state); });
-    object.items.emplace_back("Release Clipping Mask", Key::N7, ctrlAlt, [&state] { editcmd::releaseClip(state); },
+    object.items.emplace_back("Release Clipping Mask", "object.release_clip", [&state] { editcmd::releaseClip(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canReleaseClip(state); });
     object.items.push_back(MenuItem::sep());
-    object.items.emplace_back("Make Compound Path", Key::N8, ctrl, [&state] { editcmd::makeCompound(state); },
+    object.items.emplace_back("Make Compound Path", "object.make_compound", [&state] { editcmd::makeCompound(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
-    object.items.emplace_back("Release Compound Path", Key::N8, ctrlAlt, [&state] { editcmd::releaseCompound(state); },
+    object.items.emplace_back("Release Compound Path", "object.release_compound", [&state] { editcmd::releaseCompound(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canReleaseCompound(state); });
     object.items.push_back(MenuItem::sep());
-    object.items.emplace_back("Create Outlines", Key::O, ctrlShift, [&state] { editcmd::createOutlines(state); },
+    object.items.emplace_back("Create Outlines", "object.create_outlines", [&state] { editcmd::createOutlines(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canCreateOutlines(state); });
-    object.items.emplace_back("Join", Key::J, ctrl, [&state] { editcmd::join(state); }, onSelection);
-    object.items.emplace_back("Simplify...", Key::Unknown, KeyModifiers{},
+    object.items.emplace_back("Join", "object.join", [&state] { editcmd::join(state); }, onSelection);
+    object.items.emplace_back("Simplify...", "object.simplify",
                               [&state] { pathcmd::open(state, pathcmd::Command::Simplify); }, onSelection);
-    object.items.emplace_back("Offset Path...", Key::Unknown, KeyModifiers{},
+    object.items.emplace_back("Offset Path...", "object.offset_path",
                               [&state] { pathcmd::open(state, pathcmd::Command::Offset); }, onSelection);
 
     Menu pathfinder{"Pathfinder", {}};
@@ -190,11 +195,11 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                      {"Intersect", BooleanOp::Intersect},
                      {"Exclude", BooleanOp::Exclude}};
     for (const auto& c : kCombines)
-        pathfinder.items.emplace_back(c.name, Key::Unknown, KeyModifiers{}, [&state, op = c.op] { editcmd::combine(state, op); },
+        pathfinder.items.emplace_back(c.name, "pathfinder." + commands::slug(c.name), [&state, op = c.op] { editcmd::combine(state, op); },
                                       [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
 
     pathfinder.items.push_back(MenuItem::sep());
-    pathfinder.items.emplace_back("Outline Stroke", Key::Unknown, KeyModifiers{}, [&state] { editcmd::outlineStroke(state); },
+    pathfinder.items.emplace_back("Outline Stroke", "pathfinder.outline_stroke", [&state] { editcmd::outlineStroke(state); },
                                   [&state, noDialog] { return noDialog() && editcmd::canOutlineStroke(state); });
 
     Menu align{"Align", {}};
@@ -205,35 +210,35 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     } kAligns[] = {{"Left", Alignment::Left},     {"Horizontal Center", Alignment::HCenter}, {"Right", Alignment::Right},
                    {"Top", Alignment::Top},       {"Vertical Center", Alignment::VCenter},   {"Bottom", Alignment::Bottom}};
     for (const auto& a : kAligns)
-        align.items.emplace_back(a.name, Key::Unknown, KeyModifiers{}, [&state, how = a.how] { editcmd::align(state, how); },
+        align.items.emplace_back(a.name, "align." + commands::slug(a.name), [&state, how = a.how] { editcmd::align(state, how); },
                                  onSelection);
 
     Menu view{"View", {}};
-    view.items.emplace_back("Zoom In", Key::Equal, ctrl, [zoomBy] { zoomBy(kButtonZoomStep); });
-    view.items.emplace_back("Zoom Out", Key::Minus, ctrl, [zoomBy] { zoomBy(1.0 / kButtonZoomStep); });
-    view.items.emplace_back("Actual Size (100%)", Key::N1, ctrl, [&state] { state.viewport.zoomAboutCenter(1.0f); });
-    view.items.emplace_back("Fit Artboard", Key::N0, ctrl,
+    view.items.emplace_back("Zoom In", "view.zoom_in", [zoomBy] { zoomBy(kButtonZoomStep); });
+    view.items.emplace_back("Zoom Out", "view.zoom_out", [zoomBy] { zoomBy(1.0 / kButtonZoomStep); });
+    view.items.emplace_back("Actual Size (100%)", "view.actual_size", [&state] { state.viewport.zoomAboutCenter(1.0f); });
+    view.items.emplace_back("Fit Artboard", "view.fit_artboard",
                             [&state] { state.showArtboard(state.activeArtboard()); });
-    view.items.emplace_back("Fit All Artboards", Key::N0, ctrlAlt, [&state] { state.fitAllArtboards(); });
+    view.items.emplace_back("Fit All Artboards", "view.fit_all", [&state] { state.fitAllArtboards(); });
     view.items.push_back(MenuItem::sep());
-    view.items.emplace_back("Outline", Key::Y, ctrlShift, [&state] { state.outlineMode = !state.outlineMode; },
+    view.items.emplace_back("Outline", "view.outline", [&state] { state.outlineMode = !state.outlineMode; },
                             noDialog, [&state] { return state.outlineMode; });
     view.items.push_back(MenuItem::sep());
-    view.items.emplace_back("Show Rulers", Key::R, ctrl, [&state] { guidecmd::toggleRulers(state); }, noDialog,
+    view.items.emplace_back("Show Rulers", "view.rulers", [&state] { guidecmd::toggleRulers(state); }, noDialog,
                             [&state] { return state.showRulers; });
-    view.items.emplace_back("Show Grid", Key::Quote, ctrl, [&state] { guidecmd::toggleGrid(state); }, noDialog,
+    view.items.emplace_back("Show Grid", "view.grid", [&state] { guidecmd::toggleGrid(state); }, noDialog,
                             [&state] { return state.showGrid; });
-    view.items.emplace_back("Show Guides", Key::Semicolon, ctrl, [&state] { guidecmd::toggleGuides(state); }, noDialog,
+    view.items.emplace_back("Show Guides", "view.guides", [&state] { guidecmd::toggleGuides(state); }, noDialog,
                             [&state] { return state.showGuides; });
-    view.items.emplace_back("Snap to Guides and Points", Key::Semicolon, ctrlShift, [&state] { guidecmd::toggleSnap(state); }, noDialog,
+    view.items.emplace_back("Snap to Guides and Points", "view.snap", [&state] { guidecmd::toggleSnap(state); }, noDialog,
                             [&state] { return state.snapEnabled; });
-    view.items.emplace_back("Clear Guides", Key::Unknown, KeyModifiers{}, [&state] { guidecmd::clearAll(state); },
+    view.items.emplace_back("Clear Guides", "view.clear_guides", [&state] { guidecmd::clearAll(state); },
                             [&state, noDialog] { return noDialog() && !state.drawing.document().guides.empty(); });
 
     // The blend mode of the selection, or of the shapes drawn next.
     Menu blend{"Blend", {}};
     for (int i = 0; i < kBlendModeCount; ++i)
-        blend.items.emplace_back(kBlendModes[i].label, Key::Unknown, KeyModifiers{},
+        blend.items.emplace_back(kBlendModes[i].label, "blend." + commands::slug(kBlendModes[i].label),
                                  [&state, i] { styleedit::setBlend(state, state, static_cast<BlendMode>(i)); }, noOverlay,
                                  [&state, i] { return styleedit::shownBlend(state, state) == static_cast<BlendMode>(i); });
 
@@ -245,7 +250,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     // One item per panel, straight from the panel table, checked while it is in front.
     Menu window{"Window", {}};
     for (const PanelInfo& info : kPanelInfos)
-        window.items.emplace_back(info.title, Key::Unknown, KeyModifiers{},
+        window.items.emplace_back(info.title, "window." + std::string(info.key),
                                   [&state, id = info.id]
                                   {
                                       state.releaseFocus(); // a number box must not stay focused while hidden
@@ -254,7 +259,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                                   },
                                   noOverlay, [&state, id = info.id] { return state.dock.isFront(id); });
     window.items.push_back(MenuItem::sep());
-    window.items.emplace_back("Reset Panel Layout", Key::Unknown, KeyModifiers{},
+    window.items.emplace_back("Reset Panel Layout", "window.reset_panels",
                               [&state]
                               {
                                   state.releaseFocus();
@@ -263,7 +268,11 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                               },
                               noOverlay);
 
-    return {std::move(file), std::move(edit), std::move(object), std::move(pathfinder), std::move(align),
+    std::vector<Menu> menus{std::move(file), std::move(edit), std::move(object), std::move(pathfinder), std::move(align),
             std::move(blend), std::move(view), std::move(tool),
             std::move(window)};
+    for (Menu& m : menus)
+        for (MenuItem& it : m.items)
+            app_menus_detail::showKey(state, it);
+    return menus;
 }

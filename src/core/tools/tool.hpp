@@ -115,6 +115,7 @@ struct ToolContext
     std::function<void(const ShapeStyle&, bool frontOnly)> adoptStyle = {};
     const GlyphOutliner* fonts = nullptr; // for the Text tool; null: no text
     FontSpec font = {};                   // the font new text gets
+    bool scaleStrokes = false;            // scaling a shape scales its stroke too
 
     // What counts as being on a shape right now (see HitMode).
     HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }

@@ -46,7 +46,7 @@ inline bool read(ToolOptions& o, const Shape& s)
     switch (l->kind)
     {
     case LiveKind::Rect:
-        o.cornerRadius = std::round(l->radius * unitScale(*l));
+        o.cornerRadius = l->radius * unitScale(*l);
         break;
     case LiveKind::Polygon:
         o.polygonSides = l->count;

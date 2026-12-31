@@ -27,6 +27,8 @@ src/
 │                     editing, the Edit/Object commands, file jobs; never includes liteui.hpp
 ├── core/             pure logic, never includes liteui.hpp
 │   ├── text/         the GlyphOutliner interface and the builder that turns font outlines into Paths
+│   ├── input/        command names, chords and the key map (keyboard shortcuts)
+│   ├── units/        length units (px, pt, pc, mm, cm, in): only the UI converts
 │   ├── color/        Rgba8 (core's own color), Hsv and hex text, ColorPicker, RecentColors
 │   ├── geometry/     Point, Bounds, Affine, cubic Béziers, the shape builders (rect, ellipse, polygon, star)
 │   ├── document/     Path/Anchor, Shape and ShapeStyle, the node tree (node, Document, validate),

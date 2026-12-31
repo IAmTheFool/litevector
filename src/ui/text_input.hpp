@@ -5,7 +5,9 @@
 #include <memory>
 #include <string>
 #include "liteui.hpp"
+#include "state/shortcut_editing.hpp"
 #include "state/text_commands.hpp"
+#include "ui/key_names.hpp"
 #include "ui/widgets/menu_model.hpp"
 
 namespace text_input_detail
@@ -74,12 +76,29 @@ inline bool key(AppState& s, const KeyEvent& e)
 }
 } // namespace text_input_detail
 
+// A key pressed while the shortcuts dialog waits for one. True: it was used.
+inline bool recordKey(AppState& s, const KeyEvent& e)
+{
+    if (!shortcutcmd::recording(s))
+        return false;
+    if (e.key == Key::Escape)
+        shortcutcmd::cancel(s);
+    else if (e.key == Key::Backspace)
+        shortcutcmd::record(s, Chord{});
+    else if (const std::string name = keynames::name(e.key); !name.empty() && !e.mods.super)
+        shortcutcmd::record(s, Chord{.ctrl = e.mods.ctrl, .alt = e.mods.alt, .shift = e.mods.shift, .key = name});
+    return true; // Ctrl alone, Enter, ... : keep waiting
+}
+
 inline void installTextInput(LiteUI& ui, AppState& state, std::shared_ptr<MenuState> menu)
 {
     const auto active = [&state, menu] { return menu->open < 0 && !state.overlays().any() && textcmd::editing(state); };
-    ui.setKeyGrab([&state, active](const KeyEvent& e) { return active() && text_input_detail::key(state, e); },
+    ui.setKeyGrab([&state, active](const KeyEvent& e)
+                  { return recordKey(state, e) || (active() && text_input_detail::key(state, e)); },
                   [&state, active](uint32_t cp)
                   {
+                      if (shortcutcmd::recording(state))
+                          return true; // the key itself was recorded
                       if (!active())
                           return false;
                       if (cp >= 0x20 && cp != 0x7f) // Enter, Tab and Delete are keys

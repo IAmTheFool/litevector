@@ -39,6 +39,11 @@ public:
                 optionedit::syncFromSelection(state_, state_); // and so do the tool options
                 autosave_.dropIfSaved(state_);
                 preferences_.sync(state_);
+                if (boundKeys_ != state_.keys.revision())
+                {
+                    boundKeys_ = state_.keys.revision();
+                    installShortcuts(ui_, state_, rootView_.menus(), rootView_.menuState());
+                }
                 damage_.poll();
             });
         // Measuring: a timer asks for frame after frame. Not wake() from the poll
@@ -60,6 +65,7 @@ public:
         ui_.setRoot(rootView_.view());
         installTextInput(ui_, state_, rootView_.menuState());
         state_.releaseFocus = [this] { ui_.clearFocus(); };
+        boundKeys_ = state_.keys.revision();
         installWindowBindings(ui_, state_, rootView_.menus(), rootView_.menuState());
 
         // Background jobs (file save and open). A worker thread finishes a job and
@@ -101,6 +107,7 @@ private:
     // a running job (a save) is allowed to finish before the app exits.
     LiteUiGlyphOutliner fonts_; // before state_, which points at it
     AppState state_;
+    unsigned boundKeys_ = 0; // the key map revision the window has
     PreferencesStore preferences_{PreferencesStore::defaultFile()};
     DamagePoller damage_; // before rootView_ and ui_: both use it, and it is destroyed after them
     Autosave autosave_{recovery::defaultDirectory()}; // before rootView_, which uses it

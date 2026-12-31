@@ -86,7 +86,7 @@ struct AppState : DocumentSession, ToolState, UiState
     // What a tool may touch, as it is right now.
     ToolContext toolContext() { return ToolContext{drawing, selection, style, scope, viewport.pxScale(), outlineMode, options, snapSettings(), target == ColorTarget::Stroke,
                                                  [this](const ShapeStyle& s, bool frontOnly) { styleedit::adoptStyle(*this, *this, s, frontOnly); },
-                                                 fonts, font}; }
+                                                 fonts, font, scaleStrokes}; }
 
     // What the pointer snaps to: guides if shown, and the grid if shown (as drawn at this zoom).
     SnapSettings snapSettings() const

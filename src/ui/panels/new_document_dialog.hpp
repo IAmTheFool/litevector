@@ -56,8 +56,11 @@ public:
             [this]
             {
                 return valid() ? std::string()
-                               : "Width and height must be whole numbers from " + std::to_string(kMinPageSize) +
-                                     " to " + std::to_string(kMaxPageSize) + ".";
+                               : state_.units == LengthUnit::Px
+                                     ? "Width and height must be whole numbers from " + std::to_string(kMinPageSize) + " to " +
+                                           std::to_string(kMaxPageSize) + "."
+                                     : "Width and height must be from " + units::format(kMinPageSize, state_.units) + " to " +
+                                           units::format(kMaxPageSize, state_.units) + " " + units::name(state_.units) + ".";
             });
         problem.fontSize = 13;
         problem.color = Color{240, 130, 110};
@@ -73,8 +76,8 @@ public:
     View& view() { return overlay_; }
 
 private:
-    std::optional<int> typedWidth() const { return parsePageSize(widthState_->text); }
-    std::optional<int> typedHeight() const { return parsePageSize(heightState_->text); }
+    std::optional<int> typedWidth() const { return pageLength(widthState_->text, state_.units); }
+    std::optional<int> typedHeight() const { return pageLength(heightState_->text, state_.units); }
     bool valid() const { return typedWidth() && typedHeight(); }
 
     static void setText(const std::shared_ptr<TextInputState>& st, const std::string& text)
@@ -86,8 +89,8 @@ private:
 
     void setSize(int w, int h)
     {
-        setText(widthState_, std::to_string(w));
-        setText(heightState_, std::to_string(h));
+        setText(widthState_, units::format(w, state_.units));
+        setText(heightState_, units::format(h, state_.units));
     }
 
     void create()
@@ -138,7 +141,9 @@ private:
         row.addChild(makeField(widthState_));
         row.addChild(makeText("Height"));
         row.addChild(makeField(heightState_));
-        row.addChild(makeText("px"));
+        Text unit = makeText("");
+        unit.label = std::function<std::string()>([this] { return units::name(state_.units); });
+        row.addChild(std::move(unit));
         return row;
     }
 

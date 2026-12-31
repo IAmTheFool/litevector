@@ -14,6 +14,8 @@
 #include "ui/panels/new_document_dialog.hpp"
 #include "ui/panels/path_dialog.hpp"
 #include "ui/panels/png_dialog.hpp"
+#include "ui/panels/preferences_dialog.hpp"
+#include "ui/panels/shortcuts_dialog.hpp"
 #include "ui/panels/recovery_dialog.hpp"
 #include "ui/panels/pathfinder_panel.hpp"
 #include "ui/panels/info_bar.hpp"
@@ -39,7 +41,7 @@ public:
     RootView(AppState& state, DamagePoller& damage, Autosave& autosave)
         : menus_(makeAppMenus(state))
         , popups_(state, menus_)
-        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state, popups_), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state, popups_), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave), preferences_(state, damage), shortcuts_(state)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
@@ -78,6 +80,8 @@ public:
         root_.addChild(rename_.view());    // zIndex 170
         root_.addChild(pathDialog_.view()); // zIndex 180
         root_.addChild(pngDialog_.view());
+        root_.addChild(preferences_.view());
+        root_.addChild(shortcuts_.view());
         root_.addChild(importReport_.view());
         root_.addChild(recovery_.view()); // zIndex 190
         root_.addChild(confirm_.view()); // above the popup (zIndex 200)
@@ -114,6 +118,8 @@ private:
     ImportReportDialog importReport_;
     PngDialog pngDialog_;
     RecoveryDialog recovery_;
+    PreferencesDialog preferences_;
+    ShortcutsDialog shortcuts_;
     View body_;
     View root_;
 };
