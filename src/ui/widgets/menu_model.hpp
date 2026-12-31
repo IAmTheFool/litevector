@@ -21,6 +21,8 @@ struct MenuItem
     std::function<bool()> enabled; // empty = always enabled. Also guards the shortcut.
     std::function<bool()> checked; // empty = never shows a check mark
     bool separator = false;
+    std::function<std::string()> text; // a label that changes; empty = `label`
+    std::function<bool()> visible;     // empty = always shown
 
     MenuItem() = default;
     MenuItem(std::string label_, Key key_ = Key::Unknown, KeyModifiers mods_ = {}, std::function<void()> action_ = {},

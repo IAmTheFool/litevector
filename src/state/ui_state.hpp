@@ -2,6 +2,7 @@
 #include <functional>
 #include <set>
 #include <string>
+#include <vector>
 #include "core/document/node_id.hpp"
 #include "core/ops/transform_ops.hpp"
 #include "core/notice/notice.hpp"
@@ -57,8 +58,11 @@ struct UiState
     std::function<void()> releaseFocus = [] {};
 
     // Rulers, guides and the grid (View menu). The grid spacing is in document units.
-    // These last for the session; there are no saved preferences yet. A guide being
+    // These are saved between runs (state/preferences.hpp). A guide being
     // dragged (a new one from a ruler, or an old one) is held here until release.
+    // Files opened or saved lately, newest first (File menu).
+    std::vector<std::string> recentFiles;
+
     bool showRulers = true;
     bool showGuides = true;
     bool showGrid = false;

@@ -50,8 +50,17 @@ inline View makeSeparator()
 
 inline View makeItem(const MenuItem& it, std::shared_ptr<MenuState> st)
 {
+    auto showWhen = [](View& v, const std::function<bool()>& visible)
+    {
+        if (visible)
+            v.style.display = std::function<Display()>([visible] { return visible() ? Display::Flex : Display::None; });
+    };
     if (it.separator)
-        return makeSeparator();
+    {
+        View line = makeSeparator();
+        showWhen(line, it.visible);
+        return line;
+    }
 
     // Check-mark column, kept even when empty so the labels line up.
     Text mark;
@@ -65,7 +74,7 @@ inline View makeItem(const MenuItem& it, std::shared_ptr<MenuState> st)
     markBox.addChild(mark);
 
     Text label;
-    label.label = std::function<std::string()>([s = it.label] { return s; });
+    label.label = it.text ? it.text : std::function<std::string()>([s = it.label] { return s; });
     label.fontSize = 13;
     label.color = std::function<Color()>([it] { return isEnabled(it) ? kText : kTextDim; });
 
@@ -93,6 +102,7 @@ inline View makeItem(const MenuItem& it, std::shared_ptr<MenuState> st)
     row.addChild(std::move(left));
     row.addChild(std::move(accel));
 
+    showWhen(row, it.visible);
     // A disabled view is transparent to pointer events, so a click on it falls
     // through to the panel (which swallows it) and the menu simply stays open.
     row.disabled = std::function<bool()>([it] { return !isEnabled(it); });

@@ -5,6 +5,7 @@
 #include "state/app_state.hpp"
 #include "state/autosave.hpp"
 #include "state/option_editing.hpp"
+#include "state/preferences.hpp"
 #include "state/style_editing.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/paint_log.hpp"
@@ -37,6 +38,7 @@ public:
                 styleedit::syncFromSelection(state_, state_); // the style follows what is selected
                 optionedit::syncFromSelection(state_, state_); // and so do the tool options
                 autosave_.dropIfSaved(state_);
+                preferences_.sync(state_);
                 damage_.poll();
             });
         // Measuring: a timer asks for frame after frame. Not wake() from the poll
@@ -44,6 +46,7 @@ public:
         // that queues another one means the window never paints.
         if (PaintLog::enabled())
             ui_.addInterval(1, [] {});
+        preferences_.load(state_);
         textcmd::useFonts(state_, fonts_);
         ui_.setRoot(rootView_.view());
         installTextInput(ui_, state_, rootView_.menuState());
@@ -89,6 +92,7 @@ private:
     // a running job (a save) is allowed to finish before the app exits.
     LiteUiGlyphOutliner fonts_; // before state_, which points at it
     AppState state_;
+    PreferencesStore preferences_{PreferencesStore::defaultFile()};
     DamagePoller damage_; // before rootView_ and ui_: both use it, and it is destroyed after them
     Autosave autosave_{recovery::defaultDirectory()}; // before rootView_, which uses it
     RootView rootView_;

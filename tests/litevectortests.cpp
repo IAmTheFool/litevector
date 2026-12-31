@@ -302,3 +302,5 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/artwork_cache.inc"
 #include "state/autosave.hpp"
 #include "cases/autosave.inc"
+#include "state/preferences.hpp"
+#include "cases/preferences.inc"

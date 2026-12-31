@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include "io/preferences_file.hpp"
 #include "liteui.hpp"
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
@@ -83,6 +84,24 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     file.items.emplace_back("Export PDF, All Artboards...", Key::Unknown, KeyModifiers{},
                             [&state] { exportPdfCommand(state, true); },
                             [&state, noDialog] { return noDialog() && state.drawing.document().artboards.size() > 1; });
+    // Recent files: one hidden row per slot, shown as the list fills.
+    MenuItem line = MenuItem::sep();
+    line.visible = [&state] { return !state.recentFiles.empty(); };
+    file.items.push_back(std::move(line));
+    for (std::size_t n = 0; n < Preferences::kMaxRecent; ++n)
+    {
+        MenuItem item;
+        item.visible = [&state, n] { return n < state.recentFiles.size(); };
+        item.text = [&state, n] { return n < state.recentFiles.size() ? baseName(state.recentFiles[n]) : std::string(); };
+        item.enabled = noDialog;
+        item.action = [&state, n]
+        {
+            if (n < state.recentFiles.size())
+                state.guard([&state, path = state.recentFiles[n]] { openFileAsync(state, path); });
+        };
+        file.items.push_back(std::move(item));
+    }
+
     file.items.push_back(MenuItem::sep());
     file.items.emplace_back("Exit", Key::Unknown, KeyModifiers{},
                             []
