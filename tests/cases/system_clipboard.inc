@@ -29,3 +29,21 @@ TEST_CASE("System clipboard: copy gives SVG, and pasting it back uses the shapes
     editcmd::paste(s);
     REQUIRE(s.drawing.shapes().size() == 5); // the app's own shapes
 }
+
+TEST_CASE("System clipboard: Copy as Image draws only the selection, at twice its size", "[state]")
+{
+    AppState s;
+    raster::Image got;
+    s.writeSystemImage = [&](const raster::Image& image) { got = image; return true; };
+    Shape square;
+    square.style.stroke.reset();
+    square.subpaths.push_back(Path{});
+    for (const Point p : {Point{100, 100}, Point{150, 100}, Point{150, 130}, Point{100, 130}})
+        square.subpaths[0].anchors.push_back(Anchor{p, {}, {}, false});
+    square.subpaths[0].closed = true;
+    REQUIRE_FALSE(sysclip::copyAsImage(s)); // nothing selected
+    s.selection.set({s.drawing.addShape(square)});
+    REQUIRE(sysclip::copyAsImage(s));
+    REQUIRE(got.width == 100);
+    REQUIRE(got.height == 60);
+}

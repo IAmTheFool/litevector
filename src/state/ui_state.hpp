@@ -5,6 +5,7 @@
 #include <vector>
 #include "core/document/node_id.hpp"
 #include "core/ops/transform_ops.hpp"
+#include "core/raster/render.hpp"
 #include "core/notice/notice.hpp"
 #include "state/overlays.hpp"
 
@@ -62,6 +63,7 @@ struct UiState
     std::function<std::string()> readSystemClipboard;
     std::function<void(const std::string&)> writeSystemClipboard;
     std::string publishedSvg;
+    std::function<bool(const raster::Image&)> writeSystemImage; // Copy as Image
 
     // Rulers, guides and the grid (View menu). The grid spacing is in document units.
     // These are saved between runs (state/preferences.hpp). A guide being

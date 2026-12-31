@@ -119,6 +119,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     edit.items.push_back(MenuItem::sep());
     edit.items.emplace_back("Cut", Key::X, ctrl, [&state] { editcmd::cut(state); }, onSelection);
     edit.items.emplace_back("Copy", Key::C, ctrl, [&state] { editcmd::copy(state); }, onSelection);
+    edit.items.emplace_back("Copy as Image", Key::Unknown, KeyModifiers{}, [&state] { sysclip::copyAsImage(state); }, onSelection);
     edit.items.emplace_back("Paste", Key::V, ctrl, [&state] { editcmd::paste(state); },
                             [&state, noDialog] { return noDialog() && editcmd::canPaste(state); });
     edit.items.emplace_back("Paste in Place", Key::V, ctrlShift, [&state] { editcmd::pasteInPlace(state); },

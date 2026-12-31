@@ -50,6 +50,12 @@ public:
         textcmd::useFonts(state_, fonts_);
         state_.readSystemClipboard = [] { return liteui_clipboard::getTextWithFallback(); };
         state_.writeSystemClipboard = [](const std::string& text) { liteui_clipboard::setTextWithFallback(text); };
+        state_.writeSystemImage = [](const raster::Image& image)
+        {
+            CanvasImage pixels(image.width, image.height);
+            pixels.pixels.assign(image.rgba.begin(), image.rgba.end());
+            return liteui_clipboard::setImageWithFallback(pixels);
+        };
         ui_.setRoot(rootView_.view());
         installTextInput(ui_, state_, rootView_.menuState());
         state_.releaseFocus = [this] { ui_.clearFocus(); };
