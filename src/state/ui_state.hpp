@@ -57,6 +57,12 @@ struct UiState
     // does nothing.
     std::function<void()> releaseFocus = [] {};
 
+    // The system clipboard's text, set by the window; without it (tests) copy and
+    // paste stay inside the app. publishedSvg is what Copy last put there.
+    std::function<std::string()> readSystemClipboard;
+    std::function<void(const std::string&)> writeSystemClipboard;
+    std::string publishedSvg;
+
     // Rulers, guides and the grid (View menu). The grid spacing is in document units.
     // These are saved between runs (state/preferences.hpp). A guide being
     // dragged (a new one from a ruler, or an old one) is held here until release.

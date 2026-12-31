@@ -48,6 +48,8 @@ public:
             ui_.addInterval(1, [] {});
         preferences_.load(state_);
         textcmd::useFonts(state_, fonts_);
+        state_.readSystemClipboard = [] { return liteui_clipboard::getTextWithFallback(); };
+        state_.writeSystemClipboard = [](const std::string& text) { liteui_clipboard::setTextWithFallback(text); };
         ui_.setRoot(rootView_.view());
         installTextInput(ui_, state_, rootView_.menuState());
         state_.releaseFocus = [this] { ui_.clearFocus(); };

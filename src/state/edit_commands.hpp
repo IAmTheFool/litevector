@@ -10,6 +10,7 @@
 #include "state/artboard_commands.hpp"
 #include "state/app_state.hpp"
 #include "state/style_editing.hpp"
+#include "state/system_clipboard.hpp"
 
 // The Edit and Object menu commands as functions of the state, so the menus, the
 // shortcuts and the tests all run the same code. Each command is one undo step
@@ -20,7 +21,7 @@ namespace editcmd
 inline bool hasSelection(const AppState& s) { return !s.selection.empty(); }
 // Two or more things (a group counts as one) can be put in a group.
 inline bool canGroup(const AppState& s) { return s.selection.count() >= 2; }
-inline bool canPaste(const AppState& s) { return !s.clipboard.empty(); }
+inline bool canPaste(const AppState& s) { return !s.clipboard.empty() || static_cast<bool>(s.readSystemClipboard); }
 inline bool canDelete(const AppState& s)
 {
     return s.activeTool == ToolId::Artboard ? artboardcmd::canRemove(s) : hasSelection(s);
@@ -46,7 +47,10 @@ inline void deleteSelection(AppState& s)
 inline void copy(AppState& s)
 {
     if (hasSelection(s))
+    {
         s.clipboard = clipops::copy(s.drawing, s.selection);
+        sysclip::publish(s);
+    }
 }
 inline void cut(AppState& s)
 {
@@ -59,7 +63,10 @@ inline void cut(AppState& s)
 inline void pasteAt(AppState& s, Point offset)
 {
     if (const NodeId parent = s.scope.insertParent(s.drawing.document()); parent != 0)
-        clipops::paste(s.drawing, s.selection, s.clipboard.items, offset, parent);
+    {
+        if (!sysclip::pasteForeign(s, parent))
+            clipops::paste(s.drawing, s.selection, s.clipboard.items, offset, parent);
+    }
 }
 inline void paste(AppState& s) { pasteAt(s, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
 inline void pasteInPlace(AppState& s) { pasteAt(s, Point{}); }

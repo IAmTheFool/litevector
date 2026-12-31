@@ -304,3 +304,5 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/autosave.inc"
 #include "state/preferences.hpp"
 #include "cases/preferences.inc"
+#include "state/system_clipboard.hpp"
+#include "cases/system_clipboard.inc"
