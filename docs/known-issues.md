@@ -4,7 +4,7 @@ Anything that behaves oddly or is missing on purpose.
 
 | Issue | Why | Plan |
 |---|---|---|
-| Panning, zooming and editing most of a large drawing repaint every visible shape. | Only a small edit repaints just the area it changed. See [performance.md](performance.md). | Step 11.7 in `plan.md`. |
+| On a large drawing, editing most of it and the sharp repaint after a zoom take about 100 ms. On Linux so does every pan and zoom step. | Windows keeps the drawn pixels for a pan and a zoom; a small edit repaints its area only. See [performance.md](performance.md). | Cache geometry per shape; shift and stretch pixels in the OpenGL backend too ([canvas-cache.md](canvas-cache.md)). |
 | There is no clipping to the page: shapes outside it are drawn on the pasteboard, and the SVG export crops them with the `viewBox`. | Matches Illustrator's artboard behavior. | None; this is intended. |
 | The selection box, Align and snapping use the full bounds of a clip group, including what the mask cuts away. | Bounds are taken from every path. | Use the mask's bounds for a clip group. |
 | A clipping mask's own stroke and fill are not drawn. | The same as Illustrator when a mask is made. | Allow painting the mask. |
