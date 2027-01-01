@@ -3379,6 +3379,8 @@ public:
   // LOCAL PATCH (LiteVector): takes keyboard focus off whatever has it (a text
   // field after Enter or Esc), so keys reach the shortcuts again.
   void clearFocus();
+  // LOCAL PATCH (LiteForge): lets shortcuts leave typed keys to a text field.
+  bool textFieldFocused() const;
   // LOCAL PATCH (LiteVector): typing into something that is not a text field (the
   // text on the canvas). While no text field has focus, `key` sees every key
   // before the shortcuts and `text` gets the typed characters; each returns
@@ -25201,6 +25203,7 @@ void LiteUI::addShortcut(KeyModifiers mods, Key key, std::function<void()> fn) {
 }
 void LiteUI::clearShortcuts() { p_->clearShortcuts(); } // LOCAL PATCH (LiteVector)
 void LiteUI::clearFocus() { p_->clearFocus(); }
+bool LiteUI::textFieldFocused() const { return p_->textFieldFocused(); }
 // LOCAL PATCH (LiteVector).
 Cursor LiteUI::addCursor(CursorPainter painter) {
   return p_->addCursor(std::move(painter));
