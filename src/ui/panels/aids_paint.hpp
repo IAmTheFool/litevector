@@ -26,6 +26,10 @@ inline void paintGrid(CanvasContext& ctx, const PageGeometry& pg, double wanted,
     const double fromY = (0.0 - static_cast<double>(pg.oy)) / static_cast<double>(pg.k);
     const double toX = (static_cast<double>(w) - static_cast<double>(pg.ox)) / static_cast<double>(pg.k);
     const double toY = (static_cast<double>(h) - static_cast<double>(pg.oy)) / static_cast<double>(pg.k);
+    // Lines snap to DEVICE pixels, so that they move with the page when the
+    // canvas keeps its pixels in a pan.
+    const float dpr = ctx.devicePixelRatio();
+    const auto snap = [dpr](float v) { return (std::round(v * dpr) + 0.5f) / dpr; };
     ctx.setLineWidth(1);
     for (const bool major : {false, true})
     {
@@ -34,14 +38,14 @@ inline void paintGrid(CanvasContext& ctx, const PageGeometry& pg, double wanted,
         for (long i = static_cast<long>(std::floor(fromX / spacing)); i <= static_cast<long>(std::ceil(toX / spacing)); ++i)
             if ((i % 5 == 0) == major)
             {
-                const float sx = std::round(pg.ox + static_cast<float>(static_cast<double>(i) * step)) + 0.5f;
+                const float sx = snap(pg.ox + static_cast<float>(static_cast<double>(i) * step));
                 ctx.moveTo(sx, 0);
                 ctx.lineTo(sx, h);
             }
         for (long i = static_cast<long>(std::floor(fromY / spacing)); i <= static_cast<long>(std::ceil(toY / spacing)); ++i)
             if ((i % 5 == 0) == major)
             {
-                const float sy = std::round(pg.oy + static_cast<float>(static_cast<double>(i) * step)) + 0.5f;
+                const float sy = snap(pg.oy + static_cast<float>(static_cast<double>(i) * step));
                 ctx.moveTo(0, sy);
                 ctx.lineTo(w, sy);
             }

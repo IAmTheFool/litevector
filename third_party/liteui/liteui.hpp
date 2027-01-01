@@ -815,6 +815,57 @@ public:
       n();
   }
   void invalidate(const DirtyRect &r) { invalidate(r.x, r.y, r.w, r.h); }
+  // LOCAL PATCH (LiteVector): a retained canvas shows the picture it was last
+  // painted with, stretched: a point p of it is drawn at p * scale + (tx, ty),
+  // over `background`. onPaint does not run. Each call counts from that painted
+  // picture, not from the one before. Anything else reported before the same
+  // repaint makes it a full one, as do the backends other than Direct2D; only a
+  // full repaint may follow.
+  void preview(float scale, float tx, float ty, Color background) {
+    if (!std::isfinite(scale) || !std::isfinite(tx) || !std::isfinite(ty) ||
+        scale <= 0) {
+      invalidateAll();
+      return;
+    }
+    std::function<void()> n;
+    {
+      std::lock_guard<std::mutex> lk(m_);
+      previewed_ = any_ = true;
+      stretch_ = {scale, tx, ty, background};
+      n = notify_;
+    }
+    if (n)
+      n();
+  }
+  struct Stretch {
+    float scale = 1, tx = 0, ty = 0;
+    Color background;
+  };
+  // LOCAL PATCH (LiteVector): what a retained canvas shows in `area` moved by
+  // (dx, dy), a whole number of device pixels. The canvas keeps those pixels,
+  // shifted, and onPaint runs once for each exposed strip, with that strip as
+  // damage(). Anything else reported before the same repaint makes it a full
+  // one, as do the backends other than Direct2D.
+  void scroll(const DirtyRect &area, float dx, float dy) {
+    if (!std::isfinite(dx) || !std::isfinite(dy) || area.empty()) {
+      invalidateAll();
+      return;
+    }
+    std::function<void()> n;
+    {
+      std::lock_guard<std::mutex> lk(m_);
+      if (scrolled_ && !(area.x == scrollArea_.x && area.y == scrollArea_.y &&
+                         area.w == scrollArea_.w && area.h == scrollArea_.h))
+        full_ = true;
+      scrolled_ = any_ = true;
+      scrollArea_ = area;
+      dx_ += dx;
+      dy_ += dy;
+      n = notify_;
+    }
+    if (n)
+      n();
+  }
   // The whole canvas is stale (same effect as View::requestCanvasRedraw()).
   void invalidateAll() {
     std::function<void()> n;
@@ -861,13 +912,20 @@ public:
     bool any = false;  // something was reported since the last take()
     bool full = false; // the whole canvas is stale (rect is then unused)
     DirtyRect rect;    // bounding box of the reported rectangles
+    bool scrolled = false; // see scroll()
+    DirtyRect scrollArea;
+    float dx = 0, dy = 0;
+    bool previewed = false; // see preview()
+    Stretch stretch;
   };
   // Library-internal: returns and clears the accumulated damage.
   Pending take() {
     std::lock_guard<std::mutex> lk(m_);
-    Pending p{any_, full_, rect_};
-    any_ = full_ = false;
-    rect_ = DirtyRect{};
+    Pending p{any_, full_, rect_, scrolled_, scrollArea_, dx_, dy_,
+              previewed_, stretch_};
+    any_ = full_ = scrolled_ = previewed_ = false;
+    rect_ = scrollArea_ = DirtyRect{};
+    dx_ = dy_ = 0;
     return p;
   }
 
@@ -875,6 +933,11 @@ private:
   std::mutex m_;
   bool any_ = false, full_ = false;
   DirtyRect rect_;
+  bool scrolled_ = false;
+  DirtyRect scrollArea_;
+  float dx_ = 0, dy_ = 0;
+  bool previewed_ = false;
+  Stretch stretch_;
   std::function<void()> notify_;
   const void *owner_ = nullptr; // the LiteUI that bound notify_ (bindWake)
 };
@@ -2051,6 +2114,53 @@ inline Plan plan(bool retained, bool fullRequested, const DirtyRect &pending,
                p.dev.height() / scale};
   return p;
 }
+
+// LOCAL PATCH (LiteVector): see CanvasDamage::scroll.
+struct ScrollPlan {
+  bool full = true;     // nothing worth keeping: repaint everything
+  DeviceRect from, to;  // the pixels to keep, where they are and where they go
+  DeviceRect exposed[4]; // the rest of the area: repaint these
+  int count = 0;
+};
+// Pixels wholly inside `area` move; the fraction of a pixel an edge may cover
+// at a fractional scale is repainted with the strips.
+inline ScrollPlan scrollPlan(const DirtyRect &area, float dx, float dy,
+                             float scale, int pw, int ph) noexcept {
+  ScrollPlan p;
+  const DeviceRect outer = toDevice(area, scale, pw, ph);
+  if (outer.empty())
+    return p;
+  const float mx = dx * scale, my = dy * scale;
+  if (std::abs(mx - std::round(mx)) > 0.01f ||
+      std::abs(my - std::round(my)) > 0.01f ||
+      std::abs(mx) >= static_cast<float>(pw) ||
+      std::abs(my) >= static_cast<float>(ph))
+    return p;
+  const int sx = static_cast<int>(std::lround(mx)),
+            sy = static_cast<int>(std::lround(my));
+  constexpr float kEps = 1e-3f;
+  const DeviceRect inner{
+      std::max(outer.x0, static_cast<int>(std::ceil(area.x * scale - kEps))),
+      std::max(outer.y0, static_cast<int>(std::ceil(area.y * scale - kEps))),
+      std::min(outer.x1,
+               static_cast<int>(std::floor(area.right() * scale + kEps))),
+      std::min(outer.y1,
+               static_cast<int>(std::floor(area.bottom() * scale + kEps)))};
+  p.to = {std::max(inner.x0, inner.x0 + sx), std::max(inner.y0, inner.y0 + sy),
+          std::min(inner.x1, inner.x1 + sx), std::min(inner.y1, inner.y1 + sy)};
+  if (p.to.empty())
+    return p;
+  p.from = {p.to.x0 - sx, p.to.y0 - sy, p.to.x1 - sx, p.to.y1 - sy};
+  const DeviceRect around[4] = {{outer.x0, outer.y0, outer.x1, p.to.y0},
+                                {outer.x0, p.to.y1, outer.x1, outer.y1},
+                                {outer.x0, p.to.y0, p.to.x0, p.to.y1},
+                                {p.to.x1, p.to.y0, outer.x1, p.to.y1}};
+  for (const DeviceRect &r : around)
+    if (!r.empty())
+      p.exposed[p.count++] = r;
+  p.full = false;
+  return p;
+}
 } // namespace liteui_canvas_damage
 
 // ---- App-owned textures ---------------------------------------------------
@@ -2513,8 +2623,11 @@ public:
   // LOCAL PATCH (LiteVector): what is drawn between these two is composited as
   // ONE picture at `alpha` (0..1), so overlapping shapes do not show through
   // each other, mixed with what is under it by `blend`. Calls nest and must pair
-  // up; each is a save()/restore() too.
-  void beginLayer(float alpha, LayerBlend blend = LayerBlend::Normal);
+  // up; each is a save()/restore() too. `bounds`, in the current coordinates,
+  // is a box around everything that will be drawn into the layer: nothing
+  // outside it need be composited. Empty: no limit. Only Direct2D uses it.
+  void beginLayer(float alpha, LayerBlend blend = LayerBlend::Normal,
+                  const DirtyRect &bounds = {});
   void endLayer();
   void translate(float x, float y);
   void rotate(float radians);
@@ -2987,6 +3100,14 @@ public:
     // reset by the backend after onPaint ran. UI thread only.
     mutable bool canvasFullRepaint = true;
     mutable DirtyRect canvasDamageRect;
+    // LOCAL PATCH (LiteVector): a pending CanvasDamage::scroll.
+    mutable bool canvasScroll = false;
+    mutable DirtyRect canvasScrollArea;
+    mutable float canvasScrollX = 0, canvasScrollY = 0;
+    // A pending CanvasDamage::preview, and whether the canvas holds a stretched
+    // picture (canvasSpare then holds the painted one).
+    mutable bool canvasPreview = false, canvasPreviewed = false;
+    mutable CanvasDamage::Stretch canvasStretch;
 
     // Last polled result when text/disabled/value hold a callback; unused
     // (and untouched) when they hold a plain value — see resolveDynamic.
@@ -3051,6 +3172,7 @@ public:
     // CPU-readable twin of canvasBitmap, created on the first getImageData
     // and reused for later calls (a GPU texture can't be mapped directly).
     mutable ID2D1Bitmap1 *canvasStaging = nullptr;
+    mutable ID2D1Bitmap1 *canvasSpare = nullptr; // LOCAL PATCH: for scrolling
     mutable float canvasBuiltForWidth = -1.0f, canvasBuiltForHeight = -1.0f;
     // Caches the ID2D1Bitmap most recently uploaded by this canvas node's
     // own CanvasContext::drawImage() (see that method's comment), keyed on
@@ -10435,6 +10557,10 @@ public:
       endLayer();
     while (!clipLayers_.empty())
       dropClip();
+    for (ID2D1Bitmap1 *bitmap : freeTargets_)
+      bitmap->Release();
+    for (ID2D1Bitmap1 *bitmap : freeCopies_)
+      bitmap->Release();
     // The device context is shared by every canvas node, so don't leak
     // this canvas's blend mode into the next one.
     dc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
@@ -10487,24 +10613,28 @@ public:
   // LOCAL PATCH (LiteVector): see CanvasContext::beginLayer. A layer is its own
   // bitmap, because blending has to read what is under it, and Direct2D can
   // neither read a target nor switch it while clips are pushed. So the clips are
-  // lifted around each switch and pushed again.
-  void beginLayer(float alpha, LayerBlend blend) {
+  // lifted around each switch and pushed again, the box of a partial repaint
+  // included. Only the layer's region is cleared, drawn and composited.
+  void beginLayer(float alpha, LayerBlend blend, const DirtyRect &bounds) {
     save();
     OpenLayer l;
     l.alpha = std::clamp(alpha, 0.0f, 1.0f);
     l.blend = blend;
-    // A partial repaint holds an axis-aligned clip that cannot be lifted from
-    // here: the layer then draws straight through.
-    if (isFullRepaint() && target_)
-      l.bitmap = makeLayerBitmap(D2D1_BITMAP_OPTIONS_TARGET);
-    if (l.bitmap) {
-      liftClips();
-      dc_->GetTarget(&l.parent);
-      dc_->SetTarget(l.bitmap);
-      dc_->Clear(D2D1::ColorF(0, 0, 0, 0));
-      pushClips();
+    if (target_) {
+      l.region = layerRegion(bounds);
+      l.bitmap = takeLayerBitmap(freeTargets_, D2D1_BITMAP_OPTIONS_TARGET);
     }
+    if (!l.bitmap) {
+      layers_.push_back(l); // drawing straight through
+      return;
+    }
+    liftClips();
+    dc_->GetTarget(&l.parent);
+    dc_->SetTarget(l.bitmap);
     layers_.push_back(l);
+    pushBox(); // first: a reused bitmap is cleared in this region only
+    dc_->Clear(D2D1::ColorF(0, 0, 0, 0));
+    pushClipLayers();
   }
   void endLayer() {
     if (layers_.empty())
@@ -10515,32 +10645,48 @@ public:
     if (!l.bitmap)
       return;
     liftClips(); // the layer's pixels are clipped already
+    const bool empty =
+        l.region.right <= l.region.left || l.region.bottom <= l.region.top;
     ID2D1Bitmap1 *backdrop = nullptr;
-    if (l.blend != LayerBlend::Normal) {
+    if (!empty && l.blend != LayerBlend::Normal) {
       ID2D1Bitmap *below = nullptr;
       l.parent->QueryInterface(__uuidof(ID2D1Bitmap),
                                reinterpret_cast<void **>(&below));
-      backdrop = makeLayerBitmap(D2D1_BITMAP_OPTIONS_NONE);
+      backdrop = takeLayerBitmap(freeCopies_, D2D1_BITMAP_OPTIONS_NONE);
       dc_->Flush();
-      if (below && backdrop)
-        backdrop->CopyFromBitmap(nullptr, below, nullptr);
+      if (below && backdrop) {
+        const D2D1_POINT_2U at = D2D1::Point2U(l.region.left, l.region.top);
+        backdrop->CopyFromBitmap(&at, below, &l.region);
+      }
       if (below)
         below->Release();
     }
     dc_->SetTarget(l.parent);
-    dc_->SetTransform(D2D1::Matrix3x2F::Identity());
     dc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
-    if (!backdrop || !drawBlended(l, backdrop))
-      rt_->DrawBitmap(l.bitmap, nullptr, l.alpha,
-                      D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+    if (!empty) {
+      const D2D1_RECT_F box = toDips(l.region);
+      dc_->SetTransform(D2D1::Matrix3x2F::Identity());
+      dc_->PushAxisAlignedClip(box, D2D1_ANTIALIAS_MODE_ALIASED);
+      if (!backdrop || !drawBlended(l, backdrop, box))
+        rt_->DrawBitmap(l.bitmap, box, l.alpha,
+                        D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, box);
+      dc_->PopAxisAlignedClip();
+    }
     pushClips();
     rt_->SetTransform(transform_);
     applyBlend();
-    dc_->Flush(); // before the bitmaps used above are released
+    dc_->Flush(); // before the bitmaps used above are drawn into again
     if (backdrop)
-      backdrop->Release();
+      freeCopies_.push_back(backdrop);
+    freeTargets_.push_back(l.bitmap);
     l.parent->Release();
-    l.bitmap->Release();
+  }
+  // The window has pushed an axis-aligned clip of these device pixels for a
+  // partial repaint. Layers have to lift it and push it again.
+  void setBaseClip(const D2D1_RECT_U &r) {
+    baseClip_ = r;
+    hasBaseClip_ = true;
+    boxPushed_ = true;
   }
   void restore() {
     if (stack_.empty())
@@ -11513,6 +11659,7 @@ private:
     ID2D1Image *parent = nullptr;
     float alpha = 1.0f;
     LayerBlend blend = LayerBlend::Normal;
+    D2D1_RECT_U region{}; // the device pixels the layer may touch
   };
   void dropClip() {
     rt_->PopLayer();
@@ -11524,14 +11671,84 @@ private:
   void liftClips() {
     for (size_t i = clipLayers_.size(); i-- > 0;)
       rt_->PopLayer();
+    if (boxPushed_)
+      dc_->PopAxisAlignedClip();
+    boxPushed_ = false;
   }
   void pushClips() {
+    pushBox();
+    pushClipLayers();
+  }
+  // The one axis-aligned clip under the clip layers: the region of the
+  // innermost layer being drawn into, else the box of a partial repaint.
+  const D2D1_RECT_U *currentBox() const {
+    for (size_t i = layers_.size(); i-- > 0;)
+      if (layers_[i].bitmap)
+        return &layers_[i].region;
+    return hasBaseClip_ ? &baseClip_ : nullptr;
+  }
+  void pushBox() {
+    const D2D1_RECT_U *r = currentBox();
+    if (!r)
+      return;
+    dc_->SetTransform(D2D1::Matrix3x2F::Identity()); // the clip is transformed
+    dc_->PushAxisAlignedClip(toDips(*r), D2D1_ANTIALIAS_MODE_ALIASED);
+    boxPushed_ = true;
+  }
+  void pushClipLayers() {
     for (size_t i = 0; i < clipLayers_.size(); ++i) {
       rt_->SetTransform(clipShapes_[i].transform);
       rt_->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(),
                                            clipShapes_[i].geom),
                      clipLayers_[i]);
     }
+  }
+  D2D1_RECT_F toDips(const D2D1_RECT_U &r) const {
+    const float k = 1.0f / devicePixelRatio();
+    return D2D1::RectF(static_cast<float>(r.left) * k,
+                       static_cast<float>(r.top) * k,
+                       static_cast<float>(r.right) * k,
+                       static_cast<float>(r.bottom) * k);
+  }
+  // `bounds` as device pixels, with room for soft edges, cut to what the
+  // parent may touch. An empty `bounds` gives all of that.
+  D2D1_RECT_U layerRegion(const DirtyRect &bounds) const {
+    D2D1_RECT_U out = D2D1::RectU(0, 0, static_cast<UINT32>(pixelWidth()),
+                                  static_cast<UINT32>(pixelHeight()));
+    if (const D2D1_RECT_U *box = currentBox())
+      out = *box;
+    if (bounds.w <= 0 || bounds.h <= 0)
+      return out;
+    const float s = devicePixelRatio();
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    for (int corner = 0; corner < 4; ++corner) {
+      const float ux = bounds.x + ((corner & 1) ? bounds.w : 0.0f);
+      const float uy = bounds.y + ((corner & 2) ? bounds.h : 0.0f);
+      const D2D1_POINT_2F p = D2D1::Point2F(
+          ux * transform_._11 + uy * transform_._21 + transform_._31,
+          ux * transform_._12 + uy * transform_._22 + transform_._32);
+      x0 = corner ? std::min(x0, p.x * s) : p.x * s;
+      y0 = corner ? std::min(y0, p.y * s) : p.y * s;
+      x1 = corner ? std::max(x1, p.x * s) : p.x * s;
+      y1 = corner ? std::max(y1, p.y * s) : p.y * s;
+    }
+    const auto cut = [](float v, UINT32 lo, UINT32 hi) {
+      return static_cast<UINT32>(std::clamp(v, static_cast<float>(lo),
+                                            static_cast<float>(hi)));
+    };
+    return D2D1::RectU(cut(std::floor(x0) - 2, out.left, out.right),
+                       cut(std::floor(y0) - 2, out.top, out.bottom),
+                       cut(std::ceil(x1) + 2, out.left, out.right),
+                       cut(std::ceil(y1) + 2, out.top, out.bottom));
+  }
+  // Canvas-sized bitmaps are reused for the length of one paint.
+  ID2D1Bitmap1 *takeLayerBitmap(std::vector<ID2D1Bitmap1 *> &free,
+                                D2D1_BITMAP_OPTIONS options) {
+    if (free.empty())
+      return makeLayerBitmap(options);
+    ID2D1Bitmap1 *bitmap = free.back();
+    free.pop_back();
+    return bitmap;
   }
   ID2D1Bitmap1 *makeLayerBitmap(D2D1_BITMAP_OPTIONS options) {
     float dpiX = 96.0f, dpiY = 96.0f;
@@ -11563,7 +11780,8 @@ private:
   }
   // Replaces the target by `backdrop` blended with the layer. False when the
   // effects cannot be made.
-  bool drawBlended(const OpenLayer &l, ID2D1Bitmap1 *backdrop) {
+  bool drawBlended(const OpenLayer &l, ID2D1Bitmap1 *backdrop,
+                   const D2D1_RECT_F &box) {
     ID2D1Effect *blend = nullptr, *fade = nullptr;
     dc_->CreateEffect(CLSID_D2D1Blend, &blend);
     if (!blend)
@@ -11581,8 +11799,10 @@ private:
       blend->SetInput(1, l.bitmap);
     }
     blend->SetValue(D2D1_BLEND_PROP_MODE, toD2DBlend(l.blend));
-    dc_->DrawImage(blend, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
-                   D2D1_COMPOSITE_MODE_SOURCE_COPY);
+    // Bounded: plain SOURCE_COPY would also clear what lies outside the box.
+    dc_->DrawImage(blend, D2D1::Point2F(box.left, box.top), box,
+                   D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+                   D2D1_COMPOSITE_MODE_BOUNDED_SOURCE_COPY);
     if (fade)
       fade->Release();
     blend->Release();
@@ -11640,6 +11860,9 @@ private:
   std::vector<ID2D1Layer *> clipLayers_;
   std::vector<ClipShape> clipShapes_; // LOCAL PATCH: one per clip layer
   std::vector<OpenLayer> layers_;     // LOCAL PATCH
+  D2D1_RECT_U baseClip_{};            // LOCAL PATCH: see setBaseClip
+  bool hasBaseClip_ = false, boxPushed_ = false;
+  std::vector<ID2D1Bitmap1 *> freeTargets_, freeCopies_;
   std::vector<State> stack_;
 };
 
@@ -13444,7 +13667,7 @@ public:
     stack_.push_back(std::move(s));
   }
   // LOCAL PATCH (LiteVector): see CanvasContext::beginLayer.
-  void beginLayer(float alpha, LayerBlend blend) {
+  void beginLayer(float alpha, LayerBlend blend, const DirtyRect &) {
     save();
     openLayers_.push_back({std::clamp(alpha, 0.0f, 1.0f), blend});
     gl_.beginLayer();
@@ -14801,7 +15024,7 @@ public:
     shadowOffsetY_ = s.shadowOffsetY;
   }
   // LOCAL PATCH (LiteVector): see CanvasContext::beginLayer.
-  void beginLayer(float alpha, LayerBlend blend) {
+  void beginLayer(float alpha, LayerBlend blend, const DirtyRect &) {
     save();
     openLayers_.push_back({std::clamp(alpha, 0.0f, 1.0f), blend});
     cairo_push_group(cr_);
@@ -17286,6 +17509,10 @@ void View::freeTextResources() {
     computed.canvasBitmap->Release();
     computed.canvasBitmap = nullptr;
   }
+  if (computed.canvasSpare) { // LOCAL PATCH
+    computed.canvasSpare->Release();
+    computed.canvasSpare = nullptr;
+  }
   if (computed.canvasStaging) {
     computed.canvasStaging->Release();
     computed.canvasStaging = nullptr;
@@ -18168,9 +18395,35 @@ private:
       // runs, e.g. when the frame is skipped because the buffer is busy.
       const CanvasDamage::Pending p = v.canvasDamage->take();
       if (p.any) {
-        if (p.full || !v.canvasRetained)
-          v.computed.canvasFullRepaint = true;
+        // LOCAL PATCH: a scroll stands alone, or everything is repainted.
+        View::Computed &c = v.computed;
+        bool full = p.full || !v.canvasRetained;
+        if (p.previewed)
+          full = full || p.scrolled || !p.rect.empty() || c.canvasScroll ||
+                 !c.canvasDamageRect.empty();
+        else if (p.scrolled)
+          full = full || c.canvasPreview || !p.rect.empty() || !c.canvasDamageRect.empty() ||
+                 (c.canvasScroll && (c.canvasScrollArea.x != p.scrollArea.x ||
+                                     c.canvasScrollArea.y != p.scrollArea.y ||
+                                     c.canvasScrollArea.w != p.scrollArea.w ||
+                                     c.canvasScrollArea.h != p.scrollArea.h));
         else
+          full = full || c.canvasScroll || c.canvasPreview;
+#if !defined(_WIN32)
+        // Only Direct2D shifts and stretches pixels.
+        full = full || p.scrolled || p.previewed;
+#endif
+        if (full)
+          v.computed.canvasFullRepaint = true;
+        else if (p.previewed) {
+          c.canvasPreview = true;
+          c.canvasStretch = p.stretch;
+        } else if (p.scrolled) {
+          c.canvasScroll = true;
+          c.canvasScrollArea = p.scrollArea;
+          c.canvasScrollX += p.dx;
+          c.canvasScrollY += p.dy;
+        } else
           v.computed.canvasDamageRect =
               v.computed.canvasDamageRect.united(p.rect);
         v.computed.canvasNeedsRedraw = true;
@@ -20152,6 +20405,7 @@ private:
                    v.computed.canvasBuiltForHeight != innerH;
     if (resized) {
       releaseCom(v.computed.canvasBitmap);
+      releaseCom(v.computed.canvasSpare);
       releaseCom(v.computed.canvasStaging); // sized for the old texture
       // cachedImageBitmap is deliberately kept: it is a device resource,
       // not tied to the old texture, so a resize can reuse it.
@@ -20184,51 +20438,50 @@ private:
       // Retained canvas with damage: repaint only that box (see
       // liteui_canvas_damage::plan); anything else repaints everything.
       const D2D1_SIZE_U bmpPx = v.computed.canvasBitmap->GetPixelSize();
-      const auto plan = liteui_canvas_damage::plan(
+      const int pw = static_cast<int>(bmpPx.width),
+                ph = static_cast<int>(bmpPx.height);
+      auto plan = liteui_canvas_damage::plan(
           v.canvasRetained, v.computed.canvasFullRepaint,
-          v.computed.canvasDamageRect, scale_, static_cast<int>(bmpPx.width),
-          static_cast<int>(bmpPx.height));
+          v.computed.canvasDamageRect, scale_, pw, ph);
+      // LOCAL PATCH: a preview only stretches the painted picture. Nothing but
+      // a full repaint may draw into a stretched one.
+      bool full = v.computed.canvasFullRepaint;
+      if (!full && v.computed.canvasPreview) {
+        if (stretchCanvas(v))
+          plan.nothing = true; // done, without onPaint
+        else
+          full = true;
+      } else if (v.computed.canvasPreviewed) {
+        full = true;
+      }
+      if (full)
+        plan = {};
+      // LOCAL PATCH: a scroll keeps the pixels, shifted, and paints the strips.
+      liteui_canvas_damage::ScrollPlan shift;
+      if (v.computed.canvasScroll && !full) {
+        shift = liteui_canvas_damage::scrollPlan(
+            v.computed.canvasScrollArea, v.computed.canvasScrollX,
+            v.computed.canvasScrollY, scale_, pw, ph);
+        if (!shift.full && !shiftCanvasPixels(v, shift))
+          shift.full = true;
+        plan = {}; // a full repaint, unless the shift worked
+      }
       if (!plan.nothing) {
+        v.computed.canvasPreviewed = false;
         canvasDc_->SetTarget(v.computed.canvasBitmap);
         canvasDc_->SetDpi(dpi(), dpi());
         canvasDc_->BeginDraw();
-        canvasDc_->SetTransform(D2D1::Matrix3x2F::Identity());
-        bool pushedClip = false;
-        if (plan.full) {
-          canvasDc_->Clear(D2D1::ColorF(0, 0, 0, 0));
-        } else {
-          // The box is in whole device pixels; DIPs are device / scale_. An
-          // aliased clip keeps every later draw (and a stray putImageData)
-          // inside it, and a COPY-blend fill of transparent black clears just
-          // that box (the same primitive clearRect uses).
-          const float k = 1.0f / scale_;
-          const D2D1_RECT_F box =
-              D2D1::RectF(plan.dev.x0 * k, plan.dev.y0 * k, plan.dev.x1 * k,
-                          plan.dev.y1 * k);
-          canvasDc_->PushAxisAlignedClip(box, D2D1_ANTIALIAS_MODE_ALIASED);
-          pushedClip = true;
-          ID2D1SolidColorBrush *clearBrush = nullptr;
-          canvasDc_->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 0),
-                                           &clearBrush);
-          if (clearBrush) {
-            canvasDc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
-            canvasDc_->FillRectangle(box, clearBrush);
-            canvasDc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
-            clearBrush->Release();
+        if (shift.full)
+          paintCanvasBox(v, plan, innerW, innerH);
+        else
+          for (int i = 0; i < shift.count; ++i) {
+            const auto &r = shift.exposed[i];
+            paintCanvasBox(v,
+                           {false, false, r,
+                            {r.x0 / scale_, r.y0 / scale_, r.width() / scale_,
+                             r.height() / scale_}},
+                           innerW, innerH);
           }
-        }
-        {
-          // Scoped so ~CanvasContextImpl (which pops any clip layers onPaint
-          // left open) runs BEFORE the clip pop and EndDraw().
-          CanvasContextImpl ctx(canvasDc_, v.computed.canvasBitmap, innerW,
-                                innerH, &v.computed);
-          static_cast<CanvasContext &>(ctx).setDamageState(plan.logical,
-                                                           plan.full);
-          ctx.setTextureCache(&d2dTextures_);
-          v.onPaint(ctx);
-        }
-        if (pushedClip)
-          canvasDc_->PopAxisAlignedClip();
         HRESULT hr = canvasDc_->EndDraw();
         canvasDc_->SetTarget(nullptr);
         if (hr == D2DERR_RECREATE_TARGET)
@@ -20237,7 +20490,123 @@ private:
       v.computed.canvasNeedsRedraw = false;
       v.computed.canvasFullRepaint = false;
       v.computed.canvasDamageRect = DirtyRect{};
+      v.computed.canvasScroll = v.computed.canvasPreview = false;
+      v.computed.canvasScrollX = v.computed.canvasScrollY = 0;
     }
+  }
+
+  // LOCAL PATCH (LiteVector): a second bitmap the size of the canvas.
+  bool ensureCanvasSpare(const View &v) {
+    ID2D1Bitmap1 *bitmap = v.computed.canvasBitmap;
+    if (!v.computed.canvasSpare) {
+      D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+          D2D1_BITMAP_OPTIONS_NONE, bitmap->GetPixelFormat(), dpi(), dpi());
+      canvasDc_->CreateBitmap(bitmap->GetPixelSize(), nullptr, 0, &props,
+                              &v.computed.canvasSpare);
+    }
+    return v.computed.canvasSpare != nullptr;
+  }
+
+  // LOCAL PATCH (LiteVector): CanvasDamage::preview. The painted picture is put
+  // aside at the first step and every step is drawn from it, so blur does not
+  // build up.
+  bool stretchCanvas(const View &v) {
+    ID2D1Bitmap1 *bitmap = v.computed.canvasBitmap;
+    if (!ensureCanvasSpare(v))
+      return false;
+    ID2D1Bitmap1 *painted = v.computed.canvasSpare;
+    if (!v.computed.canvasPreviewed &&
+        FAILED(painted->CopyFromBitmap(nullptr, bitmap, nullptr)))
+      return false;
+    const CanvasDamage::Stretch &s = v.computed.canvasStretch;
+    const D2D1_SIZE_F size = painted->GetSize();
+    const D2D1_RECT_F whole = D2D1::RectF(0, 0, size.width, size.height);
+    canvasDc_->SetTarget(bitmap);
+    canvasDc_->SetDpi(dpi(), dpi());
+    canvasDc_->BeginDraw();
+    canvasDc_->SetTransform(D2D1::Matrix3x2F::Identity());
+    canvasDc_->Clear(D2D1::ColorF(s.background.r / 255.0f,
+                                  s.background.g / 255.0f,
+                                  s.background.b / 255.0f));
+    canvasDc_->SetTransform(D2D1::Matrix3x2F(s.scale, 0, 0, s.scale, s.tx, s.ty));
+    static_cast<ID2D1RenderTarget *>(canvasDc_)->DrawBitmap(
+        painted, whole, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, whole);
+    canvasDc_->SetTransform(D2D1::Matrix3x2F::Identity());
+    const HRESULT hr = canvasDc_->EndDraw();
+    canvasDc_->SetTarget(nullptr);
+    if (hr == D2DERR_RECREATE_TARGET)
+      deviceLost_ = true;
+    v.computed.canvasPreviewed = true;
+    return true;
+  }
+
+  // LOCAL PATCH (LiteVector): a bitmap cannot be copied onto itself where the
+  // two boxes overlap, so the pixels go through a second one.
+  bool shiftCanvasPixels(const View &v,
+                         const liteui_canvas_damage::ScrollPlan &shift) {
+    ID2D1Bitmap1 *bitmap = v.computed.canvasBitmap;
+    if (!ensureCanvasSpare(v))
+      return false;
+    const D2D1_RECT_U from =
+        D2D1::RectU(static_cast<UINT32>(shift.from.x0),
+                    static_cast<UINT32>(shift.from.y0),
+                    static_cast<UINT32>(shift.from.x1),
+                    static_cast<UINT32>(shift.from.y1));
+    const D2D1_POINT_2U to = D2D1::Point2U(static_cast<UINT32>(shift.to.x0),
+                                           static_cast<UINT32>(shift.to.y0));
+    const D2D1_POINT_2U at = D2D1::Point2U(from.left, from.top);
+    return SUCCEEDED(
+               v.computed.canvasSpare->CopyFromBitmap(&at, bitmap, &from)) &&
+           SUCCEEDED(
+               bitmap->CopyFromBitmap(&to, v.computed.canvasSpare, &from));
+  }
+
+  // One onPaint, of the whole canvas or of one box of it, between BeginDraw and
+  // EndDraw.
+  void paintCanvasBox(const View &v, const liteui_canvas_damage::Plan &plan,
+                      float innerW, float innerH) {
+    canvasDc_->SetTransform(D2D1::Matrix3x2F::Identity());
+    bool pushedClip = false;
+    if (plan.full) {
+      canvasDc_->Clear(D2D1::ColorF(0, 0, 0, 0));
+    } else {
+      // The box is in whole device pixels; DIPs are device / scale_. An
+      // aliased clip keeps every later draw (and a stray putImageData)
+      // inside it, and a COPY-blend fill of transparent black clears just
+      // that box (the same primitive clearRect uses).
+      const float k = 1.0f / scale_;
+      const D2D1_RECT_F box =
+          D2D1::RectF(plan.dev.x0 * k, plan.dev.y0 * k, plan.dev.x1 * k,
+                      plan.dev.y1 * k);
+      canvasDc_->PushAxisAlignedClip(box, D2D1_ANTIALIAS_MODE_ALIASED);
+      pushedClip = true;
+      ID2D1SolidColorBrush *clearBrush = nullptr;
+      canvasDc_->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 0),
+                                       &clearBrush);
+      if (clearBrush) {
+        canvasDc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+        canvasDc_->FillRectangle(box, clearBrush);
+        canvasDc_->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+        clearBrush->Release();
+      }
+    }
+    {
+      // Scoped so ~CanvasContextImpl (which pops any clip layers onPaint
+      // left open) runs BEFORE the clip pop and EndDraw().
+      CanvasContextImpl ctx(canvasDc_, v.computed.canvasBitmap, innerW,
+                            innerH, &v.computed);
+      static_cast<CanvasContext &>(ctx).setDamageState(plan.logical,
+                                                       plan.full);
+      ctx.setTextureCache(&d2dTextures_);
+      if (pushedClip) // LOCAL PATCH: layers lift the box and push it again
+        ctx.setBaseClip(D2D1::RectU(static_cast<UINT32>(plan.dev.x0),
+                                    static_cast<UINT32>(plan.dev.y0),
+                                    static_cast<UINT32>(plan.dev.x1),
+                                    static_cast<UINT32>(plan.dev.y1)));
+      v.onPaint(ctx);
+    }
+    if (pushedClip)
+      canvasDc_->PopAxisAlignedClip();
   }
 
   // Draws v's canvas texture into the window's render target at v's final
@@ -24604,8 +24973,9 @@ void CanvasContext::save() { static_cast<CanvasContextImpl *>(this)->save(); }
 void CanvasContext::restore() {
   static_cast<CanvasContextImpl *>(this)->restore();
 }
-void CanvasContext::beginLayer(float alpha, LayerBlend blend) { // LOCAL PATCH
-  static_cast<CanvasContextImpl *>(this)->beginLayer(alpha, blend);
+void CanvasContext::beginLayer(float alpha, LayerBlend blend,
+                               const DirtyRect &bounds) { // LOCAL PATCH
+  static_cast<CanvasContextImpl *>(this)->beginLayer(alpha, blend, bounds);
 }
 void CanvasContext::endLayer() { // LOCAL PATCH
   static_cast<CanvasContextImpl *>(this)->endLayer();

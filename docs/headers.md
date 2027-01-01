@@ -446,6 +446,11 @@ Collects what the canvas took to paint and how far apart the paints were, and gi
 
 Declares: `class FrameTimes`
 
+### `core/perf/pan_sweep.hpp` (43 lines)
+The pan that is timed (docs/performance.md): the view zoomed in past the fitted size and scrolled a step every frame, back and forth. The zoom is relative to the fit, so there is something to scroll at any window size and display scale.
+
+Declares: `class PanSweep`
+
 ### `core/perf/timing_stats.hpp` (25 lines)
 Summing up measured times, for the benchmark and the paint log.
 
@@ -672,6 +677,11 @@ Declares: `enum class LengthUnit`, `struct Info`, `info()`, `factor()`, `name()`
 
 ## `src/core/viewport/`
 
+### `core/viewport/pan_reuse.hpp` (51 lines)
+Whether what the artwork canvas shows only moved or was zoomed, so that its pixels can be used again (docs/canvas-cache.md).
+
+Declares: `struct ShownView`, `struct Stretch`, `zoomStretch()`, `panDelta()`
+
 ### `core/viewport/ruler.hpp` (62 lines)
 Where the ticks of a ruler go. A ruler shows a stretch of the document, `from` to `to` (document units), at `k` screen units per document unit. Major ticks (with a number) are a round number of units apart, 1, 2 or 5 times a power of ten, and at least kMinMajorPx apart on screen; each space holds five minor ticks.
 
@@ -692,7 +702,7 @@ Scrollbar and pan dragging on top of ZoomView: what the pointer does to the view
 
 Declares: `enum class ViewDrag`, `class Viewport`
 
-### `core/viewport/zoom_view.hpp` (238 lines)
+### `core/viewport/zoom_view.hpp` (247 lines)
 Zoom, fit and scroll position of a page shown in a canvas. Pure arithmetic: no liteui, so it is unit-tested without a window. Viewport (viewport.hpp) adds scrollbar and pan dragging on top of this.  Units zoom      device pixels per document unit (1.0 = pixel-exact on any display) dpr       device pixels per logical unit, reported by the canvas on paint pxScale() logical units per document unit = zoom / dpr scroll*   top-left of the visible part, in zoomed-content logical units The scrollable content is the page plus kViewMargin on every side. An axis on which the content fits is centered and its scroll stays 0. The arithmetic that needs no state (where the bars are, how long a thumb is) is in view_geometry.hpp.
 
 Declares: `class ZoomView`
@@ -1034,8 +1044,8 @@ Between liteui's keys and the names a Chord uses (core/input/chord.hpp).
 
 Declares: `name()`, `key()`
 
-### `ui/paint_log.hpp` (54 lines)
-Measuring the canvas (docs/performance.md). Off unless the environment variable LITEVECTOR_PAINT_LOG names a file. While on, the canvas repaints every frame, so that there is something to time without touching the app, and a line is added to the file for every 30 paints (or 5 seconds).
+### `ui/paint_log.hpp` (87 lines)
+Measuring the canvas (docs/performance.md). Off unless the environment variable LITEVECTOR_PAINT_LOG names a file. While on, the canvas repaints every frame, so that there is something to time without touching the app, and a line is added to the file for every 30 paints (or 5 seconds). With LITEVECTOR_PAINT_PAN as well (a percentage of the fitted zoom, above 100) the view pans by itself instead, and only what a pan repaints is timed.
 
 Declares: `class PaintLog`
 
@@ -1081,7 +1091,7 @@ Declares: `installShortcuts()`, `installWindowBindings()`
 
 ## `src/ui/panels/`
 
-### `ui/panels/aids_paint.hpp` (153 lines)
+### `ui/panels/aids_paint.hpp` (157 lines)
 The drawing aids over the canvas: a grid, the guides, and the rulers along the top and left edges (View menu). All are placed from the page geometry, so they move with the view; none of them is part of an export.
 
 Declares: `rulerInset()`, `paintGrid()`, `paintGuides()`, `paintRulers()`
@@ -1101,6 +1111,11 @@ The artboards on the canvas: the white pages under the artwork, and over it thei
 
 Declares: `struct CanvasRect`, `onCanvas()`, `paintPages()`, `paintArtboardMarks()`
 
+### `ui/panels/artwork_repaint.hpp` (115 lines)
+How the artwork canvas gets from one frame to the next (docs/canvas-cache.md): a pan keeps its pixels and paints what comes into view, a zoom shows them stretched and repaints sharp once the zooming stops, an edit repaints its area.
+
+Declares: `class ArtworkRepaint`
+
 ### `ui/panels/breadcrumb.hpp` (64 lines)
 The strip across the top of the canvas while a group is being edited from inside: Layer 1 > Group > Group                              Esc: leave Each name but the last can be pressed to step out to it. paintBreadcrumb() leaves in `crumbs` where each one is, for the pointer to find.
 
@@ -1111,12 +1126,12 @@ What is drawn over the picture: selection outlines, the Select tool's box and ha
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `gradientLine()`, `paintOverlays()`
 
-### `ui/panels/canvas_paint.hpp` (213 lines)
+### `ui/panels/canvas_paint.hpp` (218 lines)
 Drawing code for the canvas panel: everything that calls CanvasContext.
 
-Declares: `toLayerBlend()`, `drawDropOverlay()`, `drawScrollbars()`, `struct CanvasExtras`, `paintPicture()`, `paintArtwork()`, `paintChrome()`
+Declares: `toLayerBlend()`, `drawDropOverlay()`, `drawScrollbars()`, `struct CanvasExtras`, `toLayerBounds()`, `paintPicture()`, `paintArtwork()`, `paintChrome()`
 
-### `ui/panels/canvas_panel.hpp` (247 lines)
+### `ui/panels/canvas_panel.hpp` (250 lines)
 The canvas: fills everything under the toolbars, right of the tool strip. It sets up the view, paints it and accepts dropped files; the picture, the selection and the view live in AppState, and pointer handling is in canvas_pointer.hpp. Pinned in memory, because the callbacks capture `this`.  The wheel zooms about the pointer.  Two canvases, one over the other: the artwork below, and above it everything else, which also gets the input. Each is repainted when its own revisions move (checked once per frame), so selecting or hovering does not repaint the artwork.
 
 Declares: `class CanvasPanel`
@@ -1186,8 +1201,8 @@ The "New document" dialog: a modal overlay (full-window Position::Absolute layer
 
 Declares: `class NewDocumentDialog`
 
-### `ui/panels/page_geometry.hpp` (29 lines)
-Where the page sits on the canvas, in logical units: its top-left corner, the document-to-canvas scale and its size. One definition for the code that paints the page and the code that says which part of it changed, so the two cannot disagree by a pixel.
+### `ui/panels/page_geometry.hpp` (32 lines)
+Where the page sits on the canvas, in logical units: its top-left corner, the document-to-canvas scale and its size. One definition for the code that paints the page and the code that says which part of it changed, so the two cannot disagree by a pixel. What surrounds the pages.
 
 Declares: `struct PageGeometry`, `pageGeometry()`
 

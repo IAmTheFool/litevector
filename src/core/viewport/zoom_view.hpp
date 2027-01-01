@@ -156,6 +156,15 @@ public:
         touch();
     }
 
+    // Scrolls to (x, y), as far as the scroll limits allow.
+    void scrollTo(double x, double y)
+    {
+        scrollX_ = x;
+        scrollY_ = y;
+        clampScroll();
+        touch();
+    }
+
     // ---- Canvas reports -------------------------------------------------------
 
     // Call from the canvas's layout callback with its final size.

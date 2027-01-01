@@ -7,6 +7,9 @@
 // document-to-canvas scale and its size. One definition for the code that
 // paints the page and the code that says which part of it changed, so the two
 // cannot disagree by a pixel.
+// What surrounds the pages.
+inline constexpr Color kBackdrop{30, 30, 30};
+
 struct PageGeometry
 {
     ViewGeometry view;

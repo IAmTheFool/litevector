@@ -9,7 +9,7 @@ Anything that behaves oddly or is missing on purpose.
 | The selection box, Align and snapping use the full bounds of a clip group, including what the mask cuts away. | Bounds are taken from every path. | Use the mask's bounds for a clip group. |
 | A clipping mask's own stroke and fill are not drawn. | The same as Illustrator when a mask is made. | Allow painting the mask. |
 | Ungroup drops the group's opacity; the shapes come out as solid as their own opacity says. | The opacity belongs to the group. The same in Illustrator. | None planned. |
-| Many see-through or blended objects make the canvas slower to redraw. | Each is drawn into its own window-sized layer and copied back. | Limit the copy to the group's bounds. |
+| Many see-through or blended objects make the canvas slower to redraw. | Each is drawn into its own layer and copied back. On Windows only the group's box is copied; on Linux the whole layer is. | Limit the copy on Linux too. |
 | A blend mode inside a clip group does not mix with what is outside the group. | The clip group is composited by itself, so that the canvas and SVG viewers agree. | Let clip groups pass blending through. |
 | You cannot scroll far outside the page, so a shape moved well away from it is hard to reach again. | The view's scroll range is the page plus a margin. | A scroll range that includes all shapes. |
 | Stroke width does not scale when you scale a shape with the Selection tool. | Matches Illustrator's default ("Scale Strokes & Effects" off). | An option. |

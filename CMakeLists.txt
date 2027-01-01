@@ -340,9 +340,10 @@ if(LITEVECTOR_TESTS)
         litevector_core litevector_warnings)
     litevector_enable_clang_tidy(litevector_perf)
 
-    # The glyph outlines need liteui and the platform's fonts, not a window.
+    # What needs liteui, but not a window: the glyph outlines and canvas scrolling.
     add_executable(litevector_glyph_test
         tests/platform/glyph_outline_test.cpp
+        tests/platform/canvas_scroll_test.cpp
         src/liteui_impl.cpp)
     target_link_libraries(litevector_glyph_test PRIVATE
         litevector_core litevector_settings litevector_warnings Catch2::Catch2WithMain)

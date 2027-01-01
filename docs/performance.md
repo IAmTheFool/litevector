@@ -25,6 +25,12 @@ LITEVECTOR_PAINT_LOG=/tmp/paint.log ./litevector big.litevector      (Linux)
 
 "paint" is the time inside the canvas's paint; "frame" is from the start of one paint to the next, so it also holds the rest of the window and the wait for the screen.
 
+To time panning instead, also set `LITEVECTOR_PAINT_PAN` to a zoom in percent of the fitted zoom, above 100. The view then scrolls by itself, and the canvas repaints only what a pan makes it repaint. These lines say "pan". The goal of step 11.7 is a frame median of 33 ms or less.
+
+```
+set LITEVECTOR_PAINT_PAN=125
+```
+
 On Windows, one script does all of this and writes the table for the Windows section below. Run it from the x64 Native Tools prompt:
 
 ```
@@ -92,6 +98,28 @@ Recorded 2026-12-30. MSVC 19.50 x64 release build, AMD Ryzen 7 7700, NVIDIA GeFo
 | Write / read `.litevector` | 19 / 14 ms |
 | Write SVG / PDF | 18 / 41 ms |
 | Render PNG pixels, 1x | 318 ms |
+
+## Panning, before step 11.7's pan reuse
+
+Recorded 2026-12-31 on the same Windows machine with `measure_windows.ps1`. The goal is a frame median of 33 ms or less.
+
+| Pan | Zoom | Paint, median (p95) | Frame, median (p95) |
+|---|---|---|---|
+| `big.litevector`, 125% of fit | 49% | 79 ms (88) | 89 ms (97) |
+| `big.litevector`, 250% of fit | 98% | 23 ms (26) | 32 ms (35) |
+| `big-see-through.litevector`, 125% of fit | 49% | 93 ms (108) | 102 ms (117) |
+
+## Panning, with step 11.7's pan reuse
+
+Recorded 2027-01-01, same machine and script. The frame time is now the screen's refresh (60 Hz), within the goal of 33 ms.
+
+| Pan | Paint, median (p95) | Frame, median (p95) |
+|---|---|---|
+| `big.litevector`, 125% of fit | 4.3 ms (8.2) | 16.4 ms (19.1) |
+| `big.litevector`, 250% of fit | 1.9 ms (4.3) | 16.5 ms (19.2) |
+| `big-see-through.litevector`, 125% of fit | 4.8 ms (10.0) | 16.5 ms (19.5) |
+
+A full repaint is unchanged: about 100 ms, and 130 ms with see-through groups.
 
 ## After step 10.2
 

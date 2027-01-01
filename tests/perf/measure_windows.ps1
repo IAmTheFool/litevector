@@ -19,11 +19,12 @@ function Invoke-Step([scriptblock]$Command)
 }
 
 # Opens the app, waits for enough paint log lines, returns the last one.
-function Measure-Paint([string]$File, [int]$Shapes)
+function Measure-Paint([string]$File, [int]$Shapes, [int]$Pan = 0)
 {
     $log = Join-Path $out 'paint.log'
     Remove-Item $log -ErrorAction SilentlyContinue
     $env:LITEVECTOR_PAINT_LOG = $log
+    if ($Pan) { $env:LITEVECTOR_PAINT_PAN = $Pan }
     $start = @{ FilePath = (Join-Path $build 'litevector.exe'); PassThru = $true }
     if ($File) { $start.ArgumentList = '"' + $File + '"' }
     $app = Start-Process @start
@@ -40,6 +41,7 @@ function Measure-Paint([string]$File, [int]$Shapes)
         if (-not $app.WaitForExit(15000)) { Stop-Process -Id $app.Id -Force }
     }
     Remove-Item Env:\LITEVECTOR_PAINT_LOG
+    Remove-Item Env:\LITEVECTOR_PAINT_PAN -ErrorAction SilentlyContinue
     if ($found.Count -eq 0) { return 'no measurement' }
     return ($found[-1] -replace '\|', ';')
 }
@@ -60,10 +62,13 @@ function Get-Time([string]$Name)
     return 'no measurement'
 }
 
-Write-Host 'Timing painting (three windows will open and close)...'
+Write-Host 'Timing painting (six windows will open and close)...'
 $empty = Measure-Paint '' 0
 $big = Measure-Paint (Join-Path $out 'big.litevector') 10000
 $through = Measure-Paint (Join-Path $out 'big-see-through.litevector') 10000
+$panNear = Measure-Paint (Join-Path $out 'big.litevector') 10000 125
+$panFar = Measure-Paint (Join-Path $out 'big.litevector') 10000 250
+$panThrough = Measure-Paint (Join-Path $out 'big-see-through.litevector') 10000 125
 
 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()
 $gpu = (Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join ' + '
@@ -75,6 +80,9 @@ $result = @(
     "| Paint, empty document | $empty |"
     "| Paint, ``big.litevector`` | $big |"
     "| Paint, ``big-see-through.litevector`` | $through |"
+    "| Pan at 125% of fit, ``big.litevector`` | $panNear |"
+    "| Pan at 250% of fit, ``big.litevector`` | $panFar |"
+    "| Pan at 125% of fit, ``big-see-through.litevector`` | $panThrough |"
     "| Click on empty pasteboard | $(Get-Time 'click on empty pasteboard') |"
     "| Drag step, all 10,000 | $(Get-Time 'drag step, all shapes') |"
 )

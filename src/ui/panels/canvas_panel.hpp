@@ -3,10 +3,12 @@
 #include <tuple>
 #include "liteui.hpp"
 #include "state/text_commands.hpp"
+#include "core/perf/pan_sweep.hpp"
 #include "core/tools/tool.hpp"
 #include "state/app_state.hpp"
 #include "state/file_jobs.hpp"
 #include "state/isolation_commands.hpp"
+#include "ui/panels/artwork_repaint.hpp"
 #include "ui/panels/guide_pointer.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/panels/canvas_paint.hpp"
@@ -71,9 +73,10 @@ public:
             // The display scale is only known here, not in onLayout.
             state_.viewport.setDpr(ctx.devicePixelRatio());
             const ToolOverlay none;
-            paintArtwork(ctx, state_.viewport, state_.drawing, cache_, extras(none));
+            const PageGeometry& pg = repaint_.geometry(state_.viewport, ctx.isFullRepaint());
+            paintArtwork(ctx, pg, state_.drawing, cache_, extras(none));
             if (PaintLog::enabled())
-                paintLog_.painted(began, state_.drawing.shapes().size(), state_.viewport.zoom());
+                paintLog_.painted(began);
         };
         artwork_.canvasRetained = true; // keeps its pixels: an edit repaints its area only
         artwork_.canvasDamage = damage.track([this](CanvasDamage& d) { reportArtwork(d); });
@@ -177,34 +180,32 @@ private:
                      state_.activeArtboard()};
     }
 
-    // Once per frame: a change of the view repaints the artwork, an edit its area.
+    // Once per frame: what changed since the last one, for ArtworkRepaint to act on.
     void reportArtwork(CanvasDamage& damage)
     {
+        paintLog_.endFrame(state_.drawing.shapes().size(), state_.viewport.zoom());
+        const int pan = PaintLog::panPercent();
+        if (pan)
+            panSweep_.step(state_.viewport, pan);
         ArtworkCache::Damage edit;
         if (editsSeen_ != state_.drawing.revision())
         {
             editsSeen_ = state_.drawing.revision();
             edit = cache_.update(state_.drawing.document());
         }
-        const ViewStamp view = viewStamp();
-        const bool all = PaintLog::enabled() || viewSeen_ != view || edit.full || (edit.area && state_.outlineMode);
-        viewSeen_ = view;
-        if (all)
-            damage.invalidateAll();
-        else if (edit.area)
-        {
-            const CanvasRect r = onCanvas(pageGeometry(state_.viewport), *edit.area);
-            damage.invalidate(r.x - 2, r.y - 2, r.w + 4, r.h + 4); // room for soft edges
-        }
+        const ViewStamp look = viewStamp();
+        // Timing full repaints repaints every frame; timing a pan must not.
+        const bool all = (PaintLog::enabled() && !pan) || lookSeen_ != look || (edit.area && state_.outlineMode);
+        lookSeen_ = look;
+        repaint_.report(damage, state_.viewport, edit, all);
     }
 
-    // How the artwork is looked at. All of it is in stamp() too.
-    using ViewStamp = std::tuple<unsigned, bool, NodeId, bool, double>;
+    // How the artwork is looked at, besides where. All of it is in stamp() too.
+    using ViewStamp = std::tuple<bool, NodeId, bool, double>;
     ViewStamp viewStamp() const
     {
-        return ViewStamp{state_.viewport.revision(), state_.outlineMode,
-                            state_.scope.isolation(state_.drawing.document()), state_.showGrid,
-                            static_cast<double>(state_.gridSpacing)};
+        return ViewStamp{state_.outlineMode, state_.scope.isolation(state_.drawing.document()), state_.showGrid,
+                         static_cast<double>(state_.gridSpacing)};
     }
 
     CanvasExtras extras(const ToolOverlay& overlay)
@@ -242,6 +243,8 @@ private:
     std::optional<Stamp> seen_; // what the upper layer last showed
     ArtworkCache cache_;
     std::optional<unsigned> editsSeen_; // the revision in cache_
-    std::optional<ViewStamp> viewSeen_;
+    std::optional<ViewStamp> lookSeen_;
+    ArtworkRepaint repaint_;
     PaintLog paintLog_;
+    perf::PanSweep panSweep_;
 };

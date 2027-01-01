@@ -85,6 +85,12 @@ struct CanvasExtras
     std::size_t artboard = 0;             // the active one
 };
 
+// A box of the artwork cache as beginLayer takes it; none: no limit.
+inline DirtyRect toLayerBounds(const std::optional<Bounds>& b)
+{
+    return b ? DirtyRect{toF(b->x0), toF(b->y0), toF(b->width()), toF(b->height())} : DirtyRect{};
+}
+
 // The picture, in document units, with its clip groups, see-through groups and
 // blend modes; what does not reach into `area` is left out. Outline view shows
 // every path, the masks too, and none of those. What is outside the group being
@@ -92,12 +98,12 @@ struct CanvasExtras
 inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkCache& cache, const Bounds& area,
                          bool outline, float px, NodeId isolation)
 {
-    auto draw = [&](const Shape& s)
+    auto draw = [&](const Shape& s, const std::optional<Bounds>& box)
     {
         // A blend mode mixes the shape as a whole, fill and stroke together.
         const bool blended = !outline && s.style.blend != BlendMode::Normal && drawable(s);
         if (blended)
-            ctx.beginLayer(1.0f, toLayerBlend(s.style.blend));
+            ctx.beginLayer(1.0f, toLayerBlend(s.style.blend), toLayerBounds(box));
         drawShape(ctx, s, outline, px, isolation == 0 || isBelow(doc, s.id, isolation) ? 1.0f : 0.3f);
         if (blended)
             ctx.endLayer();
@@ -105,7 +111,7 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkC
     if (outline)
     {
         for (const Shape* s : shownShapes(doc))
-            draw(*s);
+            draw(*s, std::nullopt); // outline view blends nothing
         return;
     }
     const auto& items = cache.items();
@@ -117,7 +123,7 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkC
         {
         case PaintStep::Kind::Shape:
             if (seen && item.shape)
-                draw(*item.shape);
+                draw(*item.shape, item.box);
             break;
         case PaintStep::Kind::ClipBegin:
             if (!seen || !item.shape)
@@ -134,7 +140,7 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkC
             if (!seen)
                 i = item.end;
             else
-                ctx.beginLayer(item.opacity, toLayerBlend(item.blend));
+                ctx.beginLayer(item.opacity, toLayerBlend(item.blend), toLayerBounds(item.box));
             break;
         case PaintStep::Kind::LayerEnd: ctx.endLayer(); break;
         }
@@ -146,13 +152,12 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkC
 
 // The lower layer: backdrop, page, grid and shapes (bottom first, also outside the
 // page: it is a pasteboard).
-inline void paintArtwork(CanvasContext& ctx, const Viewport& vp, const Drawing& drawing, const ArtworkCache& cache,
+inline void paintArtwork(CanvasContext& ctx, const PageGeometry& pg, const Drawing& drawing, const ArtworkCache& cache,
                          const CanvasExtras& x)
 {
-    ctx.setFillColor(Color{30, 30, 30});
+    ctx.setFillColor(kBackdrop);
     ctx.fillRect(0, 0, ctx.width(), ctx.height());
 
-    const PageGeometry pg = pageGeometry(vp);
     const ViewGeometry& g = pg.view;
     const Document& doc = drawing.document();
 
