@@ -3,7 +3,7 @@
 TEST_CASE("Shortcuts: chords are read back as written", "[keys]")
 {
     for (const char* text : {"V", "Ctrl+Shift+S", "Ctrl+=", "Ctrl+Alt+Shift+8", "Shift+\\", "Del", "F5"})
-        REQUIRE(Chord::parse(text).value().text() == text);
+        REQUIRE(valueOf(Chord::parse(text)).text() == text);
     for (const char* bad : {"", "Ctrl+", "Enter", "Esc", "Ctrl+Space", "Left", "Shift+Ctrl+S", "vv"})
         REQUIRE_FALSE(Chord::parse(bad).has_value());
 }
@@ -24,7 +24,7 @@ TEST_CASE("Shortcuts: command names are unique and defaults do not clash", "[key
 TEST_CASE("Shortcuts: a key belongs to one command", "[keys]")
 {
     KeyMap m;
-    const Chord ctrlD = Chord::parse("Ctrl+D").value();
+    const Chord ctrlD = valueOf(Chord::parse("Ctrl+D"));
     REQUIRE(m.assign("object.join", ctrlD) == "edit.duplicate");
     REQUIRE(m.commandFor(ctrlD) == "object.join");
     REQUIRE(m.chordFor("edit.duplicate").empty());
@@ -59,9 +59,9 @@ TEST_CASE("Shortcuts: a remapped key is kept between runs", "[keys][io]")
         store.load(s);
         shortcutcmd::open(s);
         s.recordingCommand = "view.zoom_in";
-        shortcutcmd::record(s, Chord::parse("Ctrl+=").value()); // its own: nothing changes
+        shortcutcmd::record(s, valueOf(Chord::parse("Ctrl+="))); // its own: nothing changes
         s.recordingCommand = "tool.pen";
-        shortcutcmd::record(s, Chord::parse("V").value());
+        shortcutcmd::record(s, valueOf(Chord::parse("V")));
         REQUIRE_FALSE(s.shortcutMessage.empty());
         store.sync(s);
     }

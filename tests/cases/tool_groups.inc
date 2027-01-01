@@ -78,7 +78,7 @@ TEST_CASE("every tool has its own cursor", "[tools][cursor]")
             continue;
         }
         REQUIRE(c.size == 32);
-        REQUIRE(c.rgba.size() == 32u * 32u * 4u);
+        REQUIRE(c.rgba.size() == std::size_t{32} * 32 * 4);
         CHECK(c.rgba[static_cast<std::size_t>(c.hotY * c.size + c.hotX) * 4 + 3] > 200); // the hot spot is marked
         CHECK(std::find(seen.begin(), seen.end(), c.rgba) == seen.end());
         seen.push_back(c.rgba);

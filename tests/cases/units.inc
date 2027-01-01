@@ -12,10 +12,10 @@ TEST_CASE("Units: a length is converted and shown in the chosen unit", "[units]"
 
 TEST_CASE("Units: typed text is read in the box's unit, and suffixes convert", "[units]")
 {
-    REQUIRE(*numinput::evaluate("10", "mm") == Catch::Approx(10));
-    REQUIRE(*numinput::evaluate("1in+2", "mm") == Catch::Approx(27.4));
-    REQUIRE(*numinput::evaluate("10mm*2", "mm") == Catch::Approx(20));
-    REQUIRE(*numinput::evaluate("96px", "in") == Catch::Approx(1));
+    REQUIRE(valueOf(numinput::evaluate("10", "mm")) == Catch::Approx(10));
+    REQUIRE(valueOf(numinput::evaluate("1in+2", "mm")) == Catch::Approx(27.4));
+    REQUIRE(valueOf(numinput::evaluate("10mm*2", "mm")) == Catch::Approx(20));
+    REQUIRE(valueOf(numinput::evaluate("96px", "in")) == Catch::Approx(1));
 }
 
 TEST_CASE("Units: a page size can be typed in any unit", "[units][page]")
@@ -35,12 +35,11 @@ TEST_CASE("Units: a size set in mm has that size in the PDF", "[units][pdf]")
     box.subpaths = {shape::rectPath(Bounds::fromCorners({0, 0}, {10, 10}))};
     const NodeId id = s.drawing.addShape(std::move(box));
     s.selection.only(id);
-    const double typed = *numinput::evaluate("50mm", "mm") * units::factor(LengthUnit::Mm);
+    const double typed = valueOf(numinput::evaluate("50mm", "mm")) * units::factor(LengthUnit::Mm);
     REQUIRE(xformcmd::apply(s, xform::Field::Width, typed));
-    const auto b = selops::selectionBounds(s.drawing, s.selection);
-    REQUIRE(b);
+    const auto b = valueOf(selops::selectionBounds(s.drawing, s.selection));
     // PDF points: 1/72 inch
-    REQUIRE((b->x1 - b->x0) * pdf::kPointsPerUnit == Catch::Approx(50.0 / 25.4 * 72.0));
+    REQUIRE((b.x1 - b.x0) * pdf::kPointsPerUnit == Catch::Approx(50.0 / 25.4 * 72.0));
 }
 
 TEST_CASE("Units: scaling scales strokes only when asked to", "[units]")

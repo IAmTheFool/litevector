@@ -15,6 +15,9 @@
 // State that only matters to what is on screen: the message line, which popups
 // and dialogs are open, and where the pointer is. None of it is part of the
 // document.
+// One of these exists, so the fields are grouped by what they are for, not
+// packed to save a few bytes of padding.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 struct UiState
 {
     Notice notice;

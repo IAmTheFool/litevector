@@ -3,6 +3,7 @@
 #include <numbers>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include "test_optional.hpp"
 
 #include <algorithm>
 #include <array>

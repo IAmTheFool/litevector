@@ -68,13 +68,12 @@ TEST_CASE("Pan reuse: only a move by whole device pixels keeps the picture", "[v
 {
     const ShownView was{10, 20, 0.5, 800, 600, 1.25};
     ShownView now = was;
-    REQUIRE((panDelta(was, now) && panDelta(was, now)->x == 0));
+    REQUIRE(valueOf(panDelta(was, now)).x == 0);
     now.ox -= 16; // 20 device pixels
     now.oy += 0.8; // 1 device pixel
-    const auto by = panDelta(was, now);
-    REQUIRE(by);
-    REQUIRE(std::abs(by->x + 16) < 1e-9);
-    REQUIRE(std::abs(by->y - 0.8) < 1e-9);
+    const auto by = valueOf(panDelta(was, now));
+    REQUIRE(std::abs(by.x + 16) < 1e-9);
+    REQUIRE(std::abs(by.y - 0.8) < 1e-9);
     now.ox = was.ox + 0.5; // not a whole device pixel
     REQUIRE_FALSE(panDelta(was, now));
     now = was;
@@ -96,12 +95,11 @@ TEST_CASE("Zoom preview: the stretched picture stands where a repaint would put 
     now.ox = -30;
     now.oy = 4;
     now.availW = 788; // a scrollbar appeared: still the same canvas
-    const auto s = zoomStretch(was, now);
-    REQUIRE(s);
+    const auto s = valueOf(zoomStretch(was, now));
     for (const double doc : {0.0, 100.0, 1920.0})
     {
-        REQUIRE(std::abs((was.ox + doc * was.k) * s->scale + s->offset.x - (now.ox + doc * now.k)) < 1e-9);
-        REQUIRE(std::abs((was.oy + doc * was.k) * s->scale + s->offset.y - (now.oy + doc * now.k)) < 1e-9);
+        REQUIRE(std::abs((was.ox + doc * was.k) * s.scale + s.offset.x - (now.ox + doc * now.k)) < 1e-9);
+        REQUIRE(std::abs((was.oy + doc * was.k) * s.scale + s.offset.y - (now.oy + doc * now.k)) < 1e-9);
     }
     now.viewW = 900; // the canvas was resized: its pixels are gone
     REQUIRE_FALSE(zoomStretch(was, now));

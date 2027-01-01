@@ -148,7 +148,7 @@ public:
             moved = {{source.panel}, source.panel};
         }
 
-        if (target.kind == DockTarget::Kind::Tab)
+        if (target.kind == DockTarget::Kind::Tab && target.anchor) // no anchor: returned above
         {
             DockGroup& into = groups_[groupOf(*target.anchor)];
             into.panels.insert(into.panels.end(), moved.panels.begin(), moved.panels.end());

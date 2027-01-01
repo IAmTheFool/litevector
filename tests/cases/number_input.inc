@@ -21,8 +21,8 @@ TEST_CASE("number input: units", "[numinput]")
     CHECK(evaluate("72pt", "px") == 96.0);
     CHECK(evaluate("6pc", "px") == 96.0);
     CHECK(evaluate("1in", "px") == 96.0);
-    CHECK(evaluate("25.4mm", "px").value() == Catch::Approx(96.0));
-    CHECK(evaluate("2.54 cm", "px").value() == Catch::Approx(96.0));
+    CHECK(valueOf(evaluate("25.4mm", "px")) == Catch::Approx(96.0));
+    CHECK(valueOf(evaluate("2.54 cm", "px")) == Catch::Approx(96.0));
     CHECK(evaluate("1in+4", "px") == 100.0);
     CHECK(evaluate("2*1in", "px") == 192.0);
     CHECK(evaluate("50%", "%") == 50.0);
