@@ -80,6 +80,9 @@ inline std::vector<Command> build()
         {"object.simplify", "Object", "Simplify", ""},
         {"object.offset_path", "Object", "Offset Path", ""},
     };
+    for (const char* name : {"Inverse", "Same Fill Color", "Same Stroke Color", "Same Stroke Width", "Same Opacity",
+                             "Same Blend Mode", "Same Type", "Save Selection", "Delete Saved Selection"})
+        all.push_back({"select." + slug(name), "Select", name, ""});
     for (const char* name : {"Unite", "Subtract", "Intersect", "Exclude", "Outline Stroke"})
         all.push_back({"pathfinder." + slug(name), "Pathfinder", name, ""});
     for (const char* name : {"Left", "Horizontal Center", "Right", "Top", "Vertical Center", "Bottom"})

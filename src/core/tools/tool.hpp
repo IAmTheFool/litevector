@@ -22,6 +22,9 @@ enum class ToolId
 {
     Select,
     DirectSelect,
+    GroupSelect,
+    Lasso,
+    MagicWand,
     Pen,
     Pencil,
     Rect,
@@ -64,7 +67,7 @@ inline constexpr std::array<ToolId, kToolCount> kAllTools = tool_detail::allTool
 // anchors are what Delete and Join work on.
 constexpr bool toolShowsAnchors(ToolId id)
 {
-    return id == ToolId::DirectSelect || id == ToolId::AnchorPoint || id == ToolId::Scissors;
+    return id == ToolId::DirectSelect || id == ToolId::AnchorPoint || id == ToolId::Scissors || id == ToolId::Lasso;
 }
 
 // Distances the tools measure on the SCREEN, so they feel the same at any zoom.
@@ -151,6 +154,7 @@ struct ToolOverlay
     std::optional<Shape> shape;      // a shape being made, painted like a real one
     std::optional<Bounds> artboard;  // the artboard being made, moved or resized
     std::optional<Bounds> marquee;   // a dashed selection rectangle
+    std::vector<Point> lasso;        // a dashed selection loop
     std::vector<Point> anchors;      // small squares (a path under construction)
     std::vector<std::pair<Point, Point>> handles; // (anchor, handle tip): a line and a knob
     std::optional<Point> origin; // the point a Rotate/Scale/Reflect/Shear tool works around

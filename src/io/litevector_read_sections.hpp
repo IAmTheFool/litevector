@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 #include "core/document/guide.hpp"
+#include "core/document/saved_selection.hpp"
 #include "core/document/swatches.hpp"
 #include "io/litevector_read_shape.hpp"
 #include "io/text_numbers.hpp"
@@ -50,25 +51,66 @@ inline bool readSwatches(textnum::TokenReader& t, std::vector<Paint>& swatches)
     return swatchesSane(swatches);
 }
 
-// The optional sections after the last layer (see writeDocument): the guides,
-// then the swatches, each at most once.
-inline bool readSections(textnum::TokenReader& t, std::vector<Guide>& guides, std::vector<Paint>& swatches)
+// The saved selections after their word "N". `last` is the highest node number
+// in the file; `readName(t, name)` reads a name.
+template <class ReadName>
+bool readSavedSelections(textnum::TokenReader& t, std::vector<SavedSelection>& sets, NodeId last, ReadName readName)
 {
-    std::string_view word;
-    if (t.atEnd())
-        return true;
-    if (!t.next(word))
+    std::size_t count = 0;
+    if (!t.readSize(count) || count < 1 || count > kMaxSavedSelections)
         return false;
-    if (word == "G")
+    for (std::size_t i = 0; i < count; ++i)
     {
-        if (!readGuides(t, guides))
+        SavedSelection set;
+        std::size_t members = 0;
+        if (!readName(t, set.name) || !t.readSize(members) || members > last)
             return false;
-        if (t.atEnd())
-            return true;
+        for (std::size_t m = 0; m < members; ++m)
+        {
+            std::size_t number = 0;
+            if (!t.readSize(number) || number < 2 || number > last)
+                return false;
+            set.ids.push_back(static_cast<NodeId>(number));
+        }
+        sets.push_back(std::move(set));
+    }
+    return savedSelectionsSane(sets);
+}
+
+// The optional sections after the last layer (see writeDocument): the guides,
+// the swatches and the saved selections, in that order, each at most once.
+template <class ReadName>
+bool readSections(textnum::TokenReader& t, std::vector<Guide>& guides, std::vector<Paint>& swatches,
+                  std::vector<SavedSelection>& sets, NodeId last, ReadName readName)
+{
+    int done = 0; // the place in the order of the last section read
+    std::string_view word;
+    while (!t.atEnd())
+    {
         if (!t.next(word))
             return false;
+        if (word == "G" && done < 1)
+        {
+            done = 1;
+            if (!readGuides(t, guides))
+                return false;
+        }
+        else if (word == "W" && done < 2)
+        {
+            done = 2;
+            if (!readSwatches(t, swatches))
+                return false;
+        }
+        else if (word == "N" && done < 3)
+        {
+            done = 3;
+            if (!readSavedSelections(t, sets, last, readName))
+                return false;
+        }
+        else
+            return false;
     }
-    return word == "W" && readSwatches(t, swatches);
+    return true;
 }
 } // namespace detail
 } // namespace litevector

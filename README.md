@@ -12,6 +12,8 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Text:** the Text tool (`T`) types point text, text boxes, text inside a shape or along a path, all editable, in any installed font.
 - **Panels:** tab, collapse, float and dock them by dragging; the Window menu shows and resets them. The layout is kept between runs.
 - **Combine shapes:** the Pathfinder panel unites, subtracts, intersects and excludes, and outlines strokes; the Shape Builder (`B`) merges or removes overlapping areas by dragging.
+- **Finer selection:** Group Selection picks one shape and widens to its groups click by click, Lasso selects anchors and segments inside a free-hand loop, Magic Wand selects everything that looks alike, and a click on a segment with Direct Selection picks it up.
+- **Select menu:** Inverse, Same (fill, stroke, width, opacity, blend mode, type) and named selections saved with the file.
 - **Continue, join and cut:** start the Pen on the end of an open path to extend it, `Ctrl+J` joins two paths, and the Scissors tool cuts a path anywhere.
 - **Gradients:** linear and radial fill and stroke, with editable stops in the color picker and a Gradient tool (`M`) to place them.
 - **Eyedropper and swatches:** the Eyedropper (`I`) copies the look of a shape you click (`Shift`: only the front color). Colors and gradients you want to reuse go in the Swatches panel and are saved with the drawing.
@@ -46,6 +48,7 @@ Download from the releases page:
 | `X` / `Shift+X` | bring the fill or the stroke to the front / swap their colors |
 | `/` | none (no fill, or no stroke) |
 | `Arrow keys` / `Shift+Arrow` | nudge the selection by 1 / 10 |
+| `Shift+A` `J` `Y` | group selection, lasso, magic wand |
 | `Delete` | delete the selection (the selected anchors, with the Direct Selection tool) |
 | `Ctrl+A` / `Ctrl+Shift+A` | select all / deselect |
 | `Ctrl+X` `Ctrl+C` `Ctrl+V` / `Ctrl+Shift+V` | cut, copy, paste / paste in place |

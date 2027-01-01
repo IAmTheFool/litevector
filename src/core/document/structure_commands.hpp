@@ -117,6 +117,21 @@ private:
     std::vector<Paint> before_, after_;
 };
 
+// Replaces the document's saved selections.
+class SetSavedSelectionsCommand final : public Command
+{
+public:
+    SetSavedSelectionsCommand(std::vector<SavedSelection> before, std::vector<SavedSelection> after)
+        : before_(std::move(before)), after_(std::move(after))
+    {
+    }
+    void apply(Document& doc) override { doc.savedSelections = after_; }
+    void revert(Document& doc) override { doc.savedSelections = before_; }
+
+private:
+    std::vector<SavedSelection> before_, after_;
+};
+
 // New looks (opacity, blend mode) for groups.
 class GroupLookCommand final : public Command
 {

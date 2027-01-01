@@ -17,6 +17,7 @@
 //   click an anchor          selects it (Shift toggles); Alt turns a corner smooth
 //                            and a smooth point back to a corner
 //   drag a selected anchor   moves every selected anchor (Shift: along one axis)
+//   click a segment          selects its two end anchors; drag to move it
 //   drag a handle            reshapes the curve; a smooth anchor keeps its
 //                            handles in line, Alt breaks them apart
 //   drag a shape             moves the whole selected shape
@@ -73,6 +74,12 @@ public:
         }
         if (const auto hit = ctx.hit(p))
         {
+            if (const Shape* s = ctx.drawing.find(*hit))
+                if (const auto seg = nearestSegment(*s, p, tol); seg && !onAnchor(*s, p, tol))
+                {
+                    pressSegment(ctx, *s, *seg, shift);
+                    return;
+                }
             if (shift)
                 ctx.selection.toggle(*hit);
             else if (!ctx.selection.has(*hit))
@@ -132,6 +139,34 @@ public:
 
 private:
     enum class Mode { None, Anchors, Shapes, Handle, Marquee };
+
+    static bool onAnchor(const Shape& s, Point p, double tolerance)
+    {
+        return std::any_of(s.subpaths.begin(), s.subpaths.end(),
+                           [&](const Path& path) { return hitAnchor(path, p, tolerance).has_value(); });
+    }
+
+    // A press on a segment selects its two end anchors, ready to be dragged.
+    void pressSegment(ToolContext& ctx, const Shape& s, const SegmentHit& seg, bool shift)
+    {
+        const AnchorRef a{s.id, seg.subpath, seg.segment};
+        const AnchorRef b{s.id, seg.subpath, (seg.segment + 1) % s.subpaths[seg.subpath].anchors.size()};
+        const bool both = ctx.selection.hasAnchor(a) && ctx.selection.hasAnchor(b);
+        if (shift && both)
+        {
+            ctx.selection.toggleAnchor(a);
+            ctx.selection.toggleAnchor(b);
+            return;
+        }
+        if (!shift && !both)
+            ctx.selection.only(a.shape);
+        ctx.selection.addAnchor(a);
+        ctx.selection.addAnchor(b);
+        mode_ = Mode::Anchors;
+        anchorStart_ = s.subpaths[a.subpath].anchors[a.index].pos;
+        snap_.begin(ctx, anchorShapes(ctx));
+        ctx.drawing.beginEdit(anchorShapes(ctx));
+    }
 
     static std::vector<NodeId> anchorShapes(ToolContext& ctx)
     {

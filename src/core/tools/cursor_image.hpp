@@ -78,11 +78,14 @@ inline CursorPixels cursorPixels(ToolId id, double scale)
         return out;
 
     std::vector<Segment> lines;
+    std::vector<Segment> outline; // the part that is filled white
     Point hot{10, 10};
     if (art.kind == CursorKind::HollowArrow)
     {
         hot = {4, 3};
         addStrokes(lines, "000d36598b6857a600", hot, 1.5);
+        outline = lines;
+        addStrokes(lines, art.strokes, {19, 19}, 0.85); // a badge, for the arrows that have one
     }
     else if (art.kind == CursorKind::Cross)
     {
@@ -111,7 +114,7 @@ inline CursorPixels cursorPixels(ToolId id, double scale)
             double d = 1e9;
             for (const Segment& s : lines)
                 d = std::min(d, distanceTo(s, p));
-            const bool fill = art.kind == CursorKind::HollowArrow && inside(lines, p);
+            const bool fill = art.kind == CursorKind::HollowArrow && inside(outline, p);
             const double ink = std::clamp((0.7 - d) * scale + 0.5, 0.0, 1.0);
             const double alpha = fill ? 1.0 : std::clamp((1.8 - d) * scale + 0.5, 0.0, 1.0);
             if (alpha <= 0)

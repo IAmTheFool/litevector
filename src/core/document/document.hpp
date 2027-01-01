@@ -7,6 +7,7 @@
 #include <vector>
 #include "core/document/guide.hpp"
 #include "core/document/node.hpp"
+#include "core/document/saved_selection.hpp"
 #include "core/document/swatches.hpp"
 
 // The part of a document that edits change: the tree of layers, groups and shapes,
@@ -23,6 +24,7 @@ struct Document
     std::vector<Artboard> artboards; // at least one
     std::vector<Guide> guides;       // see guide.hpp
     std::vector<Paint> swatches;     // see swatches.hpp
+    std::vector<SavedSelection> savedSelections; // see saved_selection.hpp
 
     // The first artboard: the only one the app shows for now.
     int width() const { return artboards.empty() ? 0 : artboards.front().width; }

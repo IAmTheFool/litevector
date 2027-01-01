@@ -38,6 +38,7 @@ inline View makeArtboardOptions(AppState& state)
                                   if (state.overlays().dialogOpen())
                                       return;
                                   state.renameArtboard = true;
+                                  state.namingSelection = false;
                                   state.openOverlay(Overlay::RenameDialog);
                               }));
     button("New", [&state] { artboardcmd::add(state); });

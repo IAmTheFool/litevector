@@ -68,22 +68,22 @@ Compound paths: one shape that holds several paths and is filled as a whole, so 
 
 Declares: `editableShapes()`, `makeCompound()`, `insertBeside()`, `releaseCompound()`
 
-### `core/document/document.hpp` (254 lines)
+### `core/document/document.hpp` (256 lines)
 The part of a document that edits change: the tree of layers, groups and shapes, and the artboards. A plain value, so a copy is a snapshot (undo needs none, but saving on another thread does). Rules for the tree are in docs/document-model.md; validateDocument() (document_check.hpp) checks them.  The table has no order: never loop over `nodes` for anything that depends on order, walk the tree.
 
 Declares: `struct Document`, `findNode()`, `findShape()`, `firstLayer()`, `indexInParent()`, `depthOf()`, `heightOf()`, `walkNodes()`, `shapesUnder()`, `allShapes()`, `toSubtree()`, `attachSubtree()`, `detachSubtree()`, `moveNode()`, `coverRoots()`, `makeDocument()`
 
-### `core/document/document_build.hpp` (62 lines)
+### `core/document/document_build.hpp` (64 lines)
 Making a whole document from plain values (New, Open), and giving subtrees their ids. The Drawing owns the id counter and passes it in.
 
 Declares: `assignIds()`, `oneLayer()`, `buildDocument()`
 
-### `core/document/document_check.hpp` (75 lines)
+### `core/document/document_check.hpp` (77 lines)
 Whether a document keeps the rules of docs/document-model.md, as the first problem found (a short sentence) or nothing when it is sound. The tests call it after every edit and every undo, and the file reader uses the same rules.
 
 Declares: `validName()`, `validateDocument()`
 
-### `core/document/drawing.hpp` (186 lines)
+### `core/document/drawing.hpp` (188 lines)
 The picture and every edit that adds, removes or restructures something. Each is one undo step (rule 17 of docs/architecture.md). Reading, live drags and undo are in DrawingState (drawing_state.hpp). Replacing the whole document (setDocument, reset: New and Open) starts a fresh history. Drawing owns commands, so it moves but cannot be copied.
 
 Declares: `class Drawing`
@@ -123,10 +123,10 @@ What is under a point. All distances are in document units; a tool turns its scr
 
 Declares: `enum class HitMode`, `nearPaths()`, `mayHit()`, `onPathLine()`, `hitShape()`, `hitAnchor()`, `enum class HandleSide`, `struct HandleHit`, `struct SegmentHit`, `nearestSegment()`, `hitSelectedAnchor()`, `hitHandle()`, `shapeTouchesBounds()`
 
-### `core/document/layer_ops.hpp` (137 lines)
+### `core/document/layer_ops.hpp` (145 lines)
 The edits the Layers panel needs beyond structure_ops.hpp, in the same form: the command that does it, or nothing when there is nothing to do.
 
-Declares: `nextLayerName()`, `insertLayer()`, `removeLayer()`, `moveLayer()`, `rename()`, `setFlags()`, `setGuides()`, `setSwatches()`, `resize()`, `modifyAndRemove()`
+Declares: `nextLayerName()`, `insertLayer()`, `removeLayer()`, `moveLayer()`, `rename()`, `setFlags()`, `setGuides()`, `setSavedSelections()`, `setSwatches()`, `resize()`, `modifyAndRemove()`
 
 ### `core/document/layer_rows.hpp` (74 lines)
 The document as the lines of the Layers panel: the top of the stack first, a layer or group followed by what is in it when it is open. Layers start open and groups closed; `toggled` holds the ids the user has flipped.
@@ -176,6 +176,11 @@ Measuring and moving paths. Pure functions of a Path; no document, no UI.
 
 Declares: `flatten()`, `pathBounds()`, `transformed()`, `distanceToPath()`, `windingNumber()`, `pathContains()`, `segmentTouchesBounds()`, `pathTouchesBounds()`, `pathsBounds()`, `distanceToPaths()`, `pathsContain()`, `pathsTouchBounds()`
 
+### `core/document/saved_selection.hpp` (34 lines)
+A named selection kept with the document. The ids may name nodes that have been deleted (undo can bring them back): whoever uses the list skips those.
+
+Declares: `struct SavedSelection`, `savedSelectionsSane()`
+
 ### `core/document/scope.hpp` (198 lines)
 What can be picked, and where (docs/document-model.md, section 5). Pure functions of a document: the selection, the tools and the clipboard all ask them, so the rules about groups, hiding and locking are written once.
 
@@ -206,10 +211,10 @@ What there is to snap to in a document: the guides, the artboards' edges and cen
 
 Declares: `gatherSnapTargets()`
 
-### `core/document/structure_commands.hpp` (164 lines)
+### `core/document/structure_commands.hpp` (179 lines)
 The commands that change the shape of the tree without making or deleting nodes.
 
-Declares: `class MoveNodesCommand`, `class ReorderChildrenCommand`, `class SetNodeInfoCommand`, `class SetGuidesCommand`, `class SetSwatchesCommand`, `class GroupLookCommand`, `class CompositeCommand`
+Declares: `class MoveNodesCommand`, `class ReorderChildrenCommand`, `class SetNodeInfoCommand`, `class SetGuidesCommand`, `class SetSwatchesCommand`, `class SetSavedSelectionsCommand`, `class GroupLookCommand`, `class CompositeCommand`
 
 ### `core/document/structure_ops.hpp` (205 lines)
 What the structural edits do to a document, as the command that does it (or nothing, when there is nothing to do). Pure: the Drawing only has to run the command. They take node ids, shapes or groups: a group in the list is one thing that moves, groups and arranges as a whole, wherever its shapes are. Ids that are not in the document, are hidden or locked, or lie inside another listed node are ignored (see orderedItems).
@@ -350,12 +355,12 @@ A keyboard shortcut as text: "Ctrl+Shift+S", "V", "Ctrl+]". Pure logic.
 
 Declares: `struct Chord`
 
-### `core/input/commands.hpp` (130 lines)
+### `core/input/commands.hpp` (133 lines)
 Every command that can have a shortcut: its stable name (what the preferences file and the menus use), its title and its default key. To add a command, add a row here and give its menu item the same name. Pure logic, no liteui.
 
 Declares: `struct Command`, `slug()`, `toolCommand()`, `build()`, `all()`, `find()`
 
-### `core/input/key_map.hpp` (127 lines)
+### `core/input/key_map.hpp` (129 lines)
 Which key runs which command: the defaults of core/input/commands.hpp plus what the user changed. A chord belongs to one command at a time. Pure logic.
 
 Declares: `class KeyMap`
@@ -424,6 +429,11 @@ One end of one open path of a shape.
 
 Declares: `struct PathEnd`, `openPath()`, `endPoint()`, `reversed()`, `append()`, `join()`, `close()`, `cutAtAnchor()`
 
+### `core/ops/select_same.hpp` (84 lines)
+Select > Same and Select > Inverse.
+
+Declares: `enum class SameBy`, `shapeType()`, `sameBy()`, `selectSame()`, `selectInverse()`
+
 ### `core/ops/selection_ops.hpp` (206 lines)
 Operations on the selection. Each one is a single undo step (or does nothing and records none), and leaves the selection pointing at what it should. A selected group is one thing for group, arrange, copy and delete, and its shapes are the shapes for move, style and align (Selection::shapeIds).
 
@@ -433,6 +443,11 @@ Declares: `selectedShapes()`, `selectionBounds()`, `selectAll()`, `expandToShape
 What the Shape Builder tool works with: the separate areas that the selected shapes cut each other into, and what happens to the shapes when some of those areas are merged or removed.
 
 Declares: `struct Region`, `sampled()`, `areaOf()`, `solid()`, `apply()`, `boxOf()`, `addRegions()`, `sources()`, `regionsOf()`, `regionAt()`, `applyRegions()`
+
+### `core/ops/style_match.hpp` (64 lines)
+Whether two shapes look alike (the Magic Wand). `tolerance` is a percentage: of the full range for a color channel, a gradient stop's place and opacity, and of the reference width for a stroke width.
+
+Declares: `colors()`, `paints()`, `similar()`
 
 ### `core/ops/transform_ops.hpp` (136 lines)
 What the Transform panel does with the numbers typed in it: X, Y, width, height and angle of the selection, measured at one of nine reference points of its bounds. Each function turns a typed value into the Affine that makes it true; the caller applies that to the selection as one step (selops::transform).
@@ -558,18 +573,18 @@ Puts the unit circle at `center`, with radius `r`, turned by `angle`.
 
 Declares: `aroundCenter()`, `class RectTool`, `class EllipseTool`, `class LineTool`, `class PolygonTool`, `class StarTool`
 
-### `core/tools/cursor_art.hpp` (72 lines)
+### `core/tools/cursor_art.hpp` (75 lines)
 The mouse cursor of every tool, as data: one row per ToolId, in the same order. cursor_image.hpp turns a row into pixels.  `strokes` are polylines separated by spaces; a point is two hex digits (x, y) on a grid of 0..f.
 
 Declares: `enum class CursorKind`, `struct CursorArt`, `artInOrder()`, `cursorArt()`, `isDrawnCursor()`
 
-### `core/tools/cursor_image.hpp` (125 lines)
+### `core/tools/cursor_image.hpp` (128 lines)
 A tool's cursor as pixels: black lines with a white edge, so they show on any artwork. 32 x 32 logical units, `scale` pixels to a unit.
 
 Declares: `struct CursorPixels`, `struct Segment`, `hexDigit()`, `addStrokes()`, `distanceTo()`, `inside()`, `cursorPixels()`
 
-### `core/tools/direct_select_tool.hpp` (221 lines)
-Edits the anchors and handles of paths (the white arrow).  click a shape            selects that shape alone, showing its anchors click an anchor          selects it (Shift toggles); Alt turns a corner smooth and a smooth point back to a corner drag a selected anchor   moves every selected anchor (Shift: along one axis) drag a handle            reshapes the curve; a smooth anchor keeps its handles in line, Alt breaks them apart drag a shape             moves the whole selected shape drag empty space         marquee: selects the anchors inside the box  It works on shapes, not on groups: a press first replaces a selected group by its shapes (selops::expandToShapes). Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  Like the Select tool, a drag is one undo step through the edit session.
+### `core/tools/direct_select_tool.hpp` (256 lines)
+Edits the anchors and handles of paths (the white arrow).  click a shape            selects that shape alone, showing its anchors click an anchor          selects it (Shift toggles); Alt turns a corner smooth and a smooth point back to a corner drag a selected anchor   moves every selected anchor (Shift: along one axis) click a segment          selects its two end anchors; drag to move it drag a handle            reshapes the curve; a smooth anchor keeps its handles in line, Alt breaks them apart drag a shape             moves the whole selected shape drag empty space         marquee: selects the anchors inside the box  It works on shapes, not on groups: a press first replaces a selected group by its shapes (selops::expandToShapes). Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  Like the Select tool, a drag is one undo step through the edit session.
 
 Declares: `class DirectSelectTool`
 
@@ -583,12 +598,27 @@ Places the gradient of the selected shapes. Drag from either end of the line to 
 
 Declares: `class GradientTool`
 
+### `core/tools/group_select_tool.hpp` (151 lines)
+Selects inside groups, one level per click.  click a shape         selects that shape alone, even inside a group click it again        selects the group around it, then the one around that Shift+click           adds the shape, or takes it out drag                  moves the selection (Shift: along one axis) drag empty space      marquee: selects the shapes the box touches
+
+Declares: `class GroupSelectTool`
+
 ### `core/tools/hand_tool.hpp` (14 lines)
 Moves the view. The canvas does the panning itself (view changes are not document changes), so this tool never receives events.
 
 Declares: `class HandTool`
 
-### `core/tools/option_defs.hpp` (54 lines)
+### `core/tools/lasso_tool.hpp` (157 lines)
+Selects anchors and segments inside a free-hand loop.  drag around anchors   selects them drag across segments  selects their two end anchors Shift                 adds to the selection Alt                   takes out of the selection click                 deselects (not with Shift or Alt)  The loop closes itself. Hidden and locked shapes are left, and inside an isolation root everything outside it.
+
+Declares: `class LassoTool`
+
+### `core/tools/magic_wand_tool.hpp` (53 lines)
+Selects everything that looks like the shape clicked (see stylematch; the options bar says what is compared and how closely).  click a shape        selects it and every shape like it Shift+click          adds them to the selection Alt+click            takes them out of the selection click empty space    deselects (not with Shift or Alt)  It selects shapes, also ones inside groups. Hidden and locked shapes, clip masks (their paint is not drawn) and shapes outside an isolation root are left.
+
+Declares: `class MagicWandTool`
+
+### `core/tools/option_defs.hpp` (56 lines)
 The options each tool has, as a table: the options bar is built from it, and setOption() keeps a value inside the limits. To add an option: add the field to ToolOptions and one row here.
 
 Declares: `struct OptionDef`, `hasOptions()`, `setOption()`, `optionFraction()`
@@ -643,17 +673,17 @@ What the keys do in a text session. Included at the end of text_tool.hpp.
 
 Declares: `key()`
 
-### `core/tools/tool.hpp` (212 lines)
+### `core/tools/tool.hpp` (216 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
 
-### `core/tools/tool_options.hpp` (15 lines)
-The settings of the shape tools, kept in ToolState and handed to a tool in the ToolContext. They apply to the shapes drawn from now on, not to ones already drawn. option_defs.hpp says which tool has which, and the limits.
+### `core/tools/tool_options.hpp` (21 lines)
+The settings of the tools that have any, kept in ToolState and handed to a tool in the ToolContext. They apply to the shapes drawn from now on, not to ones already drawn. option_defs.hpp says which tool has which, and the limits.
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (170 lines)
+### `core/tools/tool_registry.hpp` (177 lines)
 Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order, naming the group it shares a slot with. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a shortcut (the same letter with and without Shift counts as two).
 
 Declares: `enum class ToolGroup`, `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolGroup()`, `groupTools()`, `toolShortcut()`, `toolKey()`
@@ -741,20 +771,20 @@ Declares: `struct OpenedDocument`, `loadDocument()`
 
 Declares: `baseName()`, `isSvgName()`, `saveName()`, `exportName()`, `pngName()`, `pdfName()`, `artboardPaths()`
 
-### `io/litevector_file.hpp` (276 lines)
-The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W). A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
+### `io/litevector_file.hpp` (281 lines)
+The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor and after the last layer, each left out when empty, the guides (G) and the swatches (W), then the saved selections (N). A saved selection names nodes by their place in the file: the first layer is 2, and each node after it (parents before children) is one more. These are the ids the nodes get when read. A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
 
 Declares: `versionOf()`, `putChannels()`, `putPaint()`, `putName()`, `putLive()`, `putShapeBody()`, `putNode()`, `writeDocument()`, `write()`
 
-### `io/litevector_read.hpp` (273 lines)
+### `io/litevector_read.hpp` (285 lines)
 Reading and saving .litevector files; the writer is in litevector_file.hpp.
 
 Declares: `struct Loaded`, `readName()`, `readNode()`, `readArtboard()`, `parse()`, `read()`, `saveAtomically()`, `save()`, `loadFile()`, `load()`
 
-### `io/litevector_read_sections.hpp` (74 lines)
+### `io/litevector_read_sections.hpp` (116 lines)
 The optional sections after the last layer of a .litevector file.
 
-Declares: `readGuides()`, `readSwatches()`, `readSections()`
+Declares: `readGuides()`, `readSwatches()`, `readSavedSelections()`, `readSections()`
 
 ### `io/litevector_read_shape.hpp` (141 lines)
 Reading one shape of a .litevector file: its flags, colors, paths and (see litevector_file.hpp) what it was drawn as. Part of litevector_read.hpp.
@@ -765,6 +795,11 @@ Declares: `readFlag()`, `readChannels()`, `readPaint()`, `readAnchor()`, `readPa
 The text of a text shape: a prefix before its S or M line, T <text> <family> <size> <weight> <italic> <a> <b> <c> <d> <e> <f> with both strings as "<length in bytes> <the bytes>". A frame text has F instead, and after <f>: <flow> <start> <overflow> <count> and that many paths, its letters. The shape's own paths follow on its lines as for any shape, so no font is needed to open a file.
 
 Declares: `putString()`, `putPath()`, `putText()`, `readText()`
+
+### `io/litevector_write_selections.hpp` (53 lines)
+The saved selections section of a .litevector file.
+
+Declares: `numberNodes()`, `putSavedSelections()`
 
 ### `io/preferences_file.hpp` (108 lines)
 The settings kept between runs, as "name=value" lines. Unknown names and bad values are ignored, so a damaged or newer file never stops the app.
@@ -897,7 +932,7 @@ What a right click on the canvas does before its menu opens.
 
 Declares: `prepare()`
 
-### `state/document_session.hpp` (109 lines)
+### `state/document_session.hpp` (110 lines)
 The document being edited and where it lives on disk: the picture, what is selected, its name and path, and whether it has unsaved changes. It knows nothing about the view or about messages to the user: AppState adds those around these operations.
 
 Declares: `struct DocumentSession`
@@ -927,7 +962,7 @@ Working inside a group (isolation mode), as functions of the state so the tests 
 
 Declares: `enterAt()`, `leave()`, `goTo()`
 
-### `state/layer_commands.hpp` (163 lines)
+### `state/layer_commands.hpp` (164 lines)
 What the Layers panel does, as functions of the state, so the panel only paints and reports clicks and the tests run the same code. Each edit is one undo step.  The buttons act on the selection when there is one, otherwise on the active layer (clicking a layer's row clears the selection).
 
 Declares: `target()`, `canRename()`, `pinActiveLayer()`, `clickRow()`, `toggleOpen()`, `addLayer()`, `remove()`, `move()`, `toggleVisible()`, `toggleLocked()`, `rename()`, `askRename()`, `confirmRename()`
@@ -966,6 +1001,11 @@ Declares: `parseScale()`, `fits()`, `sizeText()`, `exportPngAsync()`, `exportAll
 Carries the settings between the file and the state: load() at start, then sync() once per frame, which notes opened and saved files and writes the file when something changed.
 
 Declares: `class PreferencesStore`
+
+### `state/select_commands.hpp` (97 lines)
+The Select menu: Same, Inverse and the named selections. Saving and deleting a name is one undo step each and is saved with the file; selecting is not.
+
+Declares: `same()`, `inverse()`, `saved()`, `canSave()`, `suggestedName()`, `save()`, `recall()`, `current()`, `removeCurrent()`
 
 ### `state/shortcut_editing.hpp` (30 lines)
 The Keyboard Shortcuts dialog's part of the state: a row is picked, the next key pressed becomes its shortcut.
@@ -1012,15 +1052,15 @@ What the Transform panel does, as functions of the state (see core/ops/transform
 
 Declares: `frame()`, `apply()`, `struct Drag`, `beginDrag()`, `dragTo()`, `endDrag()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (177 lines)
-State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document.
+### `state/ui_state.hpp` (181 lines)
+State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document. One of these exists, so the fields are grouped by what they are for, not packed to save a few bytes of padding. NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 
 Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (278 lines)
-The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is here with its command name, whose key (core/input/commands.hpp) is shown, and bound by installShortcuts (window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
+### `ui/app_menus.hpp` (276 lines)
+The menus of LiteVector: File, Edit, Select (select_menu.hpp), Object, Pathfinder, Align, View, Tool. Every command is here with its command name, whose key (core/input/commands.hpp) is shown, and bound by installShortcuts (window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `showKey()`, `makeToolItem()`, `makeAppMenus()`
 
@@ -1069,6 +1109,11 @@ Asks where to save and starts saving there (the write runs in the background, se
 
 Declares: `saveWithPicker()`, `exportSvgWithPicker()`, `exportPdfWithPicker()`
 
+### `ui/select_menu.hpp` (60 lines)
+The Select menu. The saved selections are one hidden row per slot, shown as the list fills.
+
+Declares: `makeSelectMenu()`
+
 ### `ui/text_input.hpp` (112 lines)
 The keyboard while a text is typed on the canvas: every key that edits it, and every typed character, goes to the text before any shortcut. Ctrl shortcuts that are not about the text (save, undo, zoom) still work.
 
@@ -1101,7 +1146,7 @@ First toolbar: the fill/stroke widget (click to pick a color), None and Swap, th
 
 Declares: `class AppearanceBar`
 
-### `ui/panels/artboard_options.hpp` (47 lines)
+### `ui/panels/artboard_options.hpp` (48 lines)
 The artboard "panel": the options bar's content while the Artboard tool is chosen. Which artboard is active, and what can be done with it.
 
 Declares: `makeArtboardOptions()`
@@ -1121,7 +1166,7 @@ The strip across the top of the canvas while a group is being edited from inside
 
 Declares: `struct Crumb`, `paintBreadcrumb()`, `crumbAt()`
 
-### `ui/panels/canvas_overlay.hpp` (253 lines)
+### `ui/panels/canvas_overlay.hpp` (266 lines)
 What is drawn over the picture: selection outlines, the Select tool's box and handles, the anchors and handles (Direct Selection, Anchor Point, Scissors), and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `gradientLine()`, `paintOverlays()`
@@ -1176,7 +1221,7 @@ The top of the color popup: Solid, Linear or Radial for the target paint, and fo
 
 Declares: `shown()`, `row()`, `kindButton()`, `stopBar()`, `makeGradientEditor()`
 
-### `ui/panels/guide_pointer.hpp` (82 lines)
+### `ui/panels/guide_pointer.hpp` (83 lines)
 The canvas pointer for guides: a press on a ruler pulls a guide out of it, a press on a guide (with a selection tool, and no shape under it) takes hold of it. The guide follows the pointer and is put in place, or taken away over a ruler, when the button is let go (see state/guide_commands.hpp). Checked before the tools see a press.
 
 Declares: `class GuidePointer`
@@ -1186,7 +1231,7 @@ What an import left out or approximated, one kind per line, as a modal dialog (O
 
 Declares: `class ImportReportDialog`
 
-### `ui/panels/info_bar.hpp` (77 lines)
+### `ui/panels/info_bar.hpp` (80 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.
 
 Declares: `class InfoBar`
@@ -1231,7 +1276,7 @@ Asked at start when a crash left unsaved work: Recover opens it, Discard throws 
 
 Declares: `class RecoveryDialog`
 
-### `ui/panels/rename_dialog.hpp` (121 lines)
+### `ui/panels/rename_dialog.hpp` (128 lines)
 The modal "Rename" dialog (Overlay::RenameDialog, zIndex 170) for the node in state.renameTarget. Enter or OK renames, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
 
 Declares: `class RenameDialog`
@@ -1266,12 +1311,12 @@ The options bar while there is text to set: font, size, bold, italic. Shown with
 
 Declares: `showsTextOptions()`, `makeTextOptions()`
 
-### `ui/panels/tool_options_bar.hpp` (89 lines)
+### `ui/panels/tool_options_bar.hpp` (91 lines)
 Third toolbar: the options of the active tool, a slider and its value for each (corner radius, polygon sides, star points and inner radius). Built from kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all the time and shows only while its tool is the active one, so the bar keeps its height. The values apply to shapes drawn from now on and to the selected shapes that were drawn with them (option_editing.hpp); with the Selection tool the bar shows the options of the selected shape.
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (192 lines)
+### `ui/panels/tool_strip.hpp` (196 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
@@ -1280,6 +1325,11 @@ Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
 The Transform panel: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.
 
 Declares: `class TransformPanel`
+
+### `ui/panels/wand_options.hpp` (27 lines)
+What the Magic Wand compares: a toggle for each, shown with that tool.
+
+Declares: `makeWandOptions()`
 
 ## `src/ui/text/`
 
@@ -1364,6 +1414,11 @@ Declares: `makeToggleButton()`
 The icon of each tool, drawn with the canvas path API in a w x h box (no image files). The table that pairs them with the tools is in ui/panels/tool_strip.hpp.
 
 Declares: `line()`, `begin()`, `arrow()`, `textIcon()`, `selectIcon()`, `directIcon()`, `penIcon()`, `pencilIcon()`, `rectIcon()`, `ellipseIcon()`, `lineIcon()`, `polygonIcon()`, `starIcon()`, `rotateIcon()`, `scaleIcon()`, `reflectIcon()`, `shearIcon()`, `gradientIcon()`, `eyedropperIcon()`, `anchorPointIcon()`, `scissorsIcon()`, `shapeBuilderIcon()`, `handIcon()`
+
+### `ui/widgets/tool_icons_pick.hpp` (34 lines)
+The icons of the tools that pick things out: Group Selection, Lasso, Magic Wand.
+
+Declares: `groupSelectIcon()`, `lassoIcon()`, `magicWandIcon()`
 
 ### `ui/widgets/topbar.hpp` (142 lines)
 The window's top bar. The window has no native title bar (App passes hideTitlebar = true), so LiteVector draws its own:  [ File Edit View   title ........ drag area ........ ][-][□][x]  makeTopBar(title, leading, onDragPress) leading      a View placed before the title: the menu headers onDragPress  runs when the empty drag area is pressed, e.g. to close an open menu  Add it as the FIRST child of the column root. Dragging the empty part moves the window; a quick second press toggles maximize. The top and right 6px of the bar are left free: they are the window's resize handles.

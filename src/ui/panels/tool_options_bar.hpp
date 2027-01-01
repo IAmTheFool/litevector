@@ -7,6 +7,7 @@
 #include "ui/damage_poller.hpp"
 #include "ui/panels/artboard_options.hpp"
 #include "ui/panels/text_options.hpp"
+#include "ui/panels/wand_options.hpp"
 #include "ui/widgets/bar.hpp"
 #include "ui/widgets/number_field.hpp"
 #include "ui/widgets/slider.hpp"
@@ -34,6 +35,7 @@ public:
         const NumberRing ring = makeNumberRing();
         for (const OptionDef& def : kOptionDefs)
             bar_.addChild(makeOption(state, damage, ring, def));
+        bar_.addChild(makeWandOptions(state));
         bar_.addChild(makeTextOptions(state, damage, ring));
         bar_.addChild(makeArtboardOptions(state));
     }

@@ -142,6 +142,7 @@ public:
     bool moveLayer(NodeId id, ZMove move) { return runIfAny(structure::moveLayer(document_, id, move)); }
     bool rename(NodeId id, const std::string& name) { return runIfAny(structure::rename(document_, id, name)); }
     bool setGuides(const std::vector<Guide>& guides) { return runIfAny(structure::setGuides(document_, guides)); } // one step
+    bool setSavedSelections(const std::vector<SavedSelection>& sets) { return runIfAny(structure::setSavedSelections(document_, sets)); }
     bool setSwatches(const std::vector<Paint>& swatches) { return runIfAny(structure::setSwatches(document_, swatches)); } // one step
     bool setNodeFlags(NodeId id, std::optional<bool> visible, std::optional<bool> locked)
     {
@@ -164,9 +165,10 @@ public:
     // artboards, guides and swatches. No layer: one empty layer; no artboard: one of the default
     // size. Starts a fresh history.
     void setDocument(std::vector<Subtree> layers, std::vector<Artboard> artboards, std::vector<Guide> guides = {},
-                     std::vector<Paint> swatches = {})
+                     std::vector<Paint> swatches = {}, std::vector<SavedSelection> savedSelections = {})
     {
-        document_ = buildDocument(std::move(layers), std::move(artboards), nextId_, std::move(guides), std::move(swatches));
+        document_ = buildDocument(std::move(layers), std::move(artboards), nextId_, std::move(guides), std::move(swatches),
+                                  std::move(savedSelections));
         history_.reset();
         edit_.discard();
         touch();

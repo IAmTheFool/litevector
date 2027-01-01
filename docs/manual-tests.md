@@ -158,3 +158,19 @@ On a machine that has never built LiteVector:
 - [ ] Pan reuse (step 11.7), on Windows at 100%, 125% and 150% display scale, zoomed in until both scrollbars show: pan with the middle button in every direction, diagonally, slowly and fast, then drag both scrollbar thumbs. No seams, smears or doubled lines, also along the scrollbars. Repeat with the grid on, with see-through groups and clip groups, and in isolation mode. Then edit a shape and pan again.
 - [ ] Zoom preview (step 11.7), on Windows with `big.litevector`: zoom with the wheel, a touchpad pinch, the zoom keys and Fit. Zooming in shows each step at once (stretched), and about 0.15 s after the last one the picture turns sharp, in the same place. Zooming out never flashes dark edges, here or in a drawing with a few shapes. The grid and selection outlines line up with it. Pan, edit with a shortcut (Delete, undo) and resize the window while it is still stretched: no stale or stretched picture stays.
 - [ ] Larger canvas (step 11.8): drag a shape far off the page in each direction: scrollbars appear and the page does not shift under the pointer. Scroll there with the bars, the Hand tool and the wheel-button drag, zoom to 3200% and move an anchor: it lands under the pointer. Delete the far shape: the view stays, and scrolling back removes the bars. Make a 16384 x 16384 document, and export it as PDF and SVG.
+
+## Selection tools (step 12.1)
+
+- [ ] Group Selection (`Shift+A`): in a group inside a group, click one shape: it alone is selected; click again: its group, then the outer group. Drag moves what is selected; one `Ctrl+Z`.
+- [ ] Lasso (`J`): draw a loop around some anchors: they fill. Across one segment: both its ends. Shift adds, Alt takes out. The dashed loop vanishes on release.
+- [ ] Magic Wand (`Y`): click a red shape: the similar reds are selected. Change Tolerance and the Fill, Stroke, Width, Opacity and Blend toggles and click again.
+- [ ] Direct Selection (`A`): drag the edge of a rectangle: that side moves. Press a corner of an unselected shape: the shape is selected, no anchor.
+- [ ] The tool strip shows the new icons and flyouts, and Group Selection's cursor has a plus.
+
+## Select menu (step 12.2)
+
+- [ ] The menu bar fits the window and the title is still readable. Select All and Deselect are under Select; `Ctrl+A` and `Ctrl+Shift+A` still work.
+- [ ] Each Same command selects the matching shapes, also inside groups. Inverse selects the rest.
+- [ ] Save Selection: the dialog says so and offers a free name; Enter saves. The name is listed, checked while selected, and clicking it selects the set. Delete Saved Selection removes it; `Ctrl+Z` brings it back.
+- [ ] Save, close and reopen the file: the names are there and select the same objects.
+- [ ] Renaming a layer or artboard still opens a dialog headed Rename.

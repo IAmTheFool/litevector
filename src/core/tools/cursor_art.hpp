@@ -30,6 +30,9 @@ struct CursorArt
 inline constexpr std::array<CursorArt, kToolCount> kCursorArt{{
     {ToolId::Select, CursorKind::Arrow, ""},
     {ToolId::DirectSelect, CursorKind::HollowArrow, ""},
+    {ToolId::GroupSelect, CursorKind::HollowArrow, "808f 08f8"},
+    {ToolId::Lasso, CursorKind::Cross, "61b1e3e6b969363361 495a5c4f"},
+    {ToolId::MagicWand, CursorKind::Tip, "3330 3336 3303 3363 55ee"},
     {ToolId::Pen, CursorKind::Tip, "00c4ea8e4c00 0077"},
     {ToolId::Pencil, CursorKind::Tip, "0062fbbf2600 6226"},
     {ToolId::Rect, CursorKind::Cross, "13d3dc1c13"},

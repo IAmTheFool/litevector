@@ -10,6 +10,7 @@
 #include "ui/widgets/icon_button.hpp"
 #include "ui/widgets/artboard_icon.hpp"
 #include "ui/widgets/tool_icons.hpp"
+#include "ui/widgets/tool_icons_pick.hpp"
 
 // The icon of every tool: one row per ToolId, in the same order.
 struct ToolIconRow
@@ -21,6 +22,9 @@ struct ToolIconRow
 inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::Select, tool_icons::selectIcon},
     {ToolId::DirectSelect, tool_icons::directIcon},
+    {ToolId::GroupSelect, tool_icons::groupSelectIcon},
+    {ToolId::Lasso, tool_icons::lassoIcon},
+    {ToolId::MagicWand, tool_icons::magicWandIcon},
     {ToolId::Pen, tool_icons::penIcon},
     {ToolId::Pencil, tool_icons::pencilIcon},
     {ToolId::Rect, tool_icons::rectIcon},

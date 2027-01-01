@@ -32,7 +32,8 @@ inline std::vector<Subtree> oneLayer(std::vector<Shape> shapes)
 // given anew from 1. Without a layer one empty layer is made, and without an
 // artboard one of the default size. Artboard sizes are clamped to the limits.
 inline Document buildDocument(std::vector<Subtree> layers, std::vector<Artboard> artboards, NodeId& next,
-                              std::vector<Guide> guides = {}, std::vector<Paint> swatches = {})
+                              std::vector<Guide> guides = {}, std::vector<Paint> swatches = {},
+                              std::vector<SavedSelection> savedSelections = {})
 {
     next = 1;
     Document doc;
@@ -58,5 +59,6 @@ inline Document buildDocument(std::vector<Subtree> layers, std::vector<Artboard>
     doc.artboards = std::move(artboards);
     doc.guides = std::move(guides);
     doc.swatches = std::move(swatches);
+    doc.savedSelections = std::move(savedSelections);
     return doc;
 }

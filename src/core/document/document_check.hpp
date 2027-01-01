@@ -30,6 +30,8 @@ inline std::optional<std::string> validateDocument(const Document& doc)
     if (doc.guides.size() > kMaxGuides ||
         !std::all_of(doc.guides.begin(), doc.guides.end(), [](const Guide& g) { return guideSane(g); }))
         return "bad guides";
+    if (!savedSelectionsSane(doc.savedSelections))
+        return "bad saved selections";
     if (!swatchesSane(doc.swatches))
         return "bad swatches";
 

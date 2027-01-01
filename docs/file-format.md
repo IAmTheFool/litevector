@@ -183,6 +183,17 @@ A text box, filled shape or text on a path has `F` in place of `T`: the same fie
 
 A shape or group that does not use Normal has `B <mode>` in front of its line (`B 1 S 1 0 …`). `mode` is 1 multiply, 2 screen, 3 overlay, 4 darken, 5 lighten, 6 color-dodge, 7 color-burn, 8 hard-light, 9 soft-light, 10 difference, 11 exclusion.
 
+### Saved selections (optional trailing section)
+
+After the swatches (or the guides, or the last layer) a file may end with its saved selections. Left out when there are none.
+
+```
+N <count>
+<name> <members> <node> ...        (one line per set)
+```
+
+`count` is 1 to 10, and no name appears twice. A node is named by its place in the file: the first layer is 2, and each node after it (parents before their children) is one more. Deleted nodes are not written, so `members` can be 0.
+
 ### Swatches (optional trailing section)
 
 After the guides (or the last layer) a file may end with its swatches. Left out when there are none.

@@ -152,6 +152,7 @@ inline void askRename(AppState& s, NodeId id)
         return;
     s.renameTarget = id;
     s.renameArtboard = false;
+    s.namingSelection = false;
     s.openOverlay(Overlay::RenameDialog);
 }
 

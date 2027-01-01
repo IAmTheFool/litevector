@@ -20,7 +20,9 @@ struct OptionDef
     bool length = false;               // a length in document units, shown in the preferred unit
 };
 
-inline constexpr std::array<OptionDef, 5> kOptionDefs{{
+inline constexpr std::array<OptionDef, 6> kOptionDefs{{
+    {ToolId::MagicWand, "Tolerance", "%", 0, 100, [](const ToolOptions& o) { return static_cast<double>(o.wandTolerance); },
+     [](ToolOptions& o, double v) { o.wandTolerance = static_cast<int>(v); }},
     {ToolId::Pencil, "Smoothness", " px", 1, 20, [](const ToolOptions& o) { return static_cast<double>(o.pencilSmoothness); },
      [](ToolOptions& o, double v) { o.pencilSmoothness = static_cast<int>(v); }},
     {ToolId::Rect, "Corner radius", " px", 0, 200, [](const ToolOptions& o) { return o.cornerRadius; },

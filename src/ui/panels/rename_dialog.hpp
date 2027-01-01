@@ -5,6 +5,7 @@
 #include "core/document/node_name.hpp"
 #include "state/artboard_commands.hpp"
 #include "state/layer_commands.hpp"
+#include "state/select_commands.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/button.hpp"
 
@@ -39,7 +40,7 @@ public:
         panel.style.borderRadius = 10.0f;
 
         Text heading;
-        heading.label = std::string("Rename");
+        heading.label = [&state] { return std::string(state.namingSelection ? "Save Selection" : "Rename"); };
         heading.fontSize = 18;
         heading.color = Color{240, 240, 242};
         panel.addChild(heading);
@@ -75,7 +76,12 @@ private:
     bool open() const { return state_.overlays().isOpen(Overlay::RenameDialog); }
     void confirm()
     {
-        if (state_.renameArtboard)
+        if (state_.namingSelection)
+        {
+            selectcmd::save(state_, field_->text);
+            state_.closeOverlay(Overlay::RenameDialog);
+        }
+        else if (state_.renameArtboard)
         {
             artboardcmd::rename(state_, field_->text);
             state_.closeOverlay(Overlay::RenameDialog);
@@ -102,7 +108,8 @@ private:
                 {
                     seenOpenings_ = openings;
                     const Node* n = findNode(state_.drawing.document(), state_.renameTarget);
-                    field_->text = state_.renameArtboard ? state_.currentArtboard().name
+                    field_->text = state_.namingSelection  ? selectcmd::suggestedName(state_)
+                                   : state_.renameArtboard ? state_.currentArtboard().name
                                    : n                   ? n->info.name
                                                          : std::string();
                     field_->cursor = field_->text.size();

@@ -80,7 +80,8 @@ struct DocumentSession
     // worker) the document. Clean afterwards.
     void adoptLoaded(litevector::Loaded&& loaded, const std::string& path)
     {
-        drawing.setDocument(std::move(loaded.layers), std::move(loaded.artboards), std::move(loaded.guides), std::move(loaded.swatches));
+        drawing.setDocument(std::move(loaded.layers), std::move(loaded.artboards), std::move(loaded.guides), std::move(loaded.swatches),
+                            std::move(loaded.savedSelections));
         selection.clear();
         scope = EditScope{};
         // Start on the top layer, so new shapes are not drawn under the others.

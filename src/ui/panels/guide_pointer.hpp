@@ -27,7 +27,8 @@ public:
             guidecmd::begin(state_, true, -1, p.x); // from the left ruler: a vertical one
         else if (state_.showRulers && (e.x < inset || e.y < inset))
             return true; // the corner: nothing
-        else if (state_.activeTool == ToolId::Select || state_.activeTool == ToolId::DirectSelect)
+        else if (state_.activeTool == ToolId::Select || state_.activeTool == ToolId::DirectSelect ||
+                 state_.activeTool == ToolId::GroupSelect)
         {
             const double px = 1.0 / state_.viewport.pxScale();
             const auto index = guidecmd::guideAt(state_, p, px);

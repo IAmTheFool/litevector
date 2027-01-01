@@ -10,7 +10,10 @@
 #include "core/tools/direct_select_tool.hpp"
 #include "core/tools/eyedropper_tool.hpp"
 #include "core/tools/gradient_tool.hpp"
+#include "core/tools/group_select_tool.hpp"
 #include "core/tools/hand_tool.hpp"
+#include "core/tools/lasso_tool.hpp"
+#include "core/tools/magic_wand_tool.hpp"
 #include "core/tools/pen_tool.hpp"
 #include "core/tools/pencil_tool.hpp"
 #include "core/tools/scissors_tool.hpp"
@@ -33,6 +36,7 @@ enum class ToolGroup
 {
     Select,
     DirectSelect,
+    Pick,
     Pen,
     Pencil,
     Line,
@@ -71,6 +75,9 @@ std::unique_ptr<Tool> makeTool()
 inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Select, "Selection", 'V', makeTool<SelectTool>, ToolGroup::Select},
     {ToolId::DirectSelect, "Direct Selection", 'A', makeTool<DirectSelectTool>, ToolGroup::DirectSelect},
+    {ToolId::GroupSelect, "Group Selection", 'A', makeTool<GroupSelectTool>, ToolGroup::DirectSelect, true},
+    {ToolId::Lasso, "Lasso", 'J', makeTool<LassoTool>, ToolGroup::Pick},
+    {ToolId::MagicWand, "Magic Wand", 'Y', makeTool<MagicWandTool>, ToolGroup::Pick},
     {ToolId::Pen, "Pen", 'P', makeTool<PenTool>, ToolGroup::Pen},
     {ToolId::Pencil, "Pencil", 'N', makeTool<PencilTool>, ToolGroup::Pencil},
     {ToolId::Rect, "Rectangle", 'R', makeTool<RectTool>, ToolGroup::Shape},

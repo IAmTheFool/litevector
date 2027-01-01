@@ -101,6 +101,14 @@ inline std::unique_ptr<Command> setGuides(const Document& doc, const std::vector
     return std::make_unique<SetGuidesCommand>(doc.guides, guides);
 }
 
+// Replaces the saved selections (see savedSelectionsSane). Nothing when they are the same.
+inline std::unique_ptr<Command> setSavedSelections(const Document& doc, const std::vector<SavedSelection>& sets)
+{
+    if (sets == doc.savedSelections || !savedSelectionsSane(sets))
+        return nullptr;
+    return std::make_unique<SetSavedSelectionsCommand>(doc.savedSelections, sets);
+}
+
 // Replaces all the swatches (see swatchesSane). Nothing when they are the same.
 inline std::unique_ptr<Command> setSwatches(const Document& doc, const std::vector<Paint>& swatches)
 {

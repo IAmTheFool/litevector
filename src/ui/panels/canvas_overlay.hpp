@@ -155,6 +155,19 @@ inline void toolOverlay(CanvasContext& ctx, const ToolOverlay& o, bool outlineMo
         ctx.strokeRect(toF(m.x0), toF(m.y0), toF(m.width()), toF(m.height()));
         ctx.setLineDash({});
     }
+    if (o.lasso.size() > 1)
+    {
+        ctx.setStrokeColor(kBlue);
+        ctx.setLineWidth(px);
+        ctx.setLineDash({4.0f * px, 3.0f * px});
+        ctx.beginPath();
+        ctx.moveTo(toF(o.lasso.front().x), toF(o.lasso.front().y));
+        for (const Point& p : o.lasso)
+            ctx.lineTo(toF(p.x), toF(p.y));
+        ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash({});
+    }
     if (o.origin) // the point a transform tool works around: a ring with a cross
     {
         const float x = toF(o.origin->x), y = toF(o.origin->y), r = 6.0f * px;

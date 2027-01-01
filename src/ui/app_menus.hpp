@@ -6,13 +6,14 @@
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
+#include "ui/select_menu.hpp"
 #include "state/guide_commands.hpp"
 #include "state/path_commands.hpp"
 #include "state/shortcut_editing.hpp"
 #include "ui/file_commands.hpp"
 #include "ui/widgets/menu_model.hpp"
 
-// The menus of LiteVector: File, Edit, Object, Pathfinder, Align, View, Tool. Every command is
+// The menus of LiteVector: File, Edit, Select (select_menu.hpp), Object, Pathfinder, Align, View, Tool. Every command is
 // here with its command name, whose key (core/input/commands.hpp) is shown, and
 // bound by installShortcuts (window_bindings.hpp).
 //
@@ -126,9 +127,6 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     edit.items.emplace_back("Duplicate", "edit.duplicate", [&state] { editcmd::duplicate(state); }, onSelection);
     edit.items.emplace_back("Delete", "edit.delete", [&state] { editcmd::deleteSelection(state); },
                             [&state, noOverlay] { return noOverlay() && editcmd::canDelete(state); });
-    edit.items.push_back(MenuItem::sep());
-    edit.items.emplace_back("Select All", "edit.select_all", [&state] { editcmd::selectAll(state); }, noDialog);
-    edit.items.emplace_back("Deselect", "edit.deselect", [&state] { editcmd::deselect(state); }, onSelection);
     edit.items.push_back(MenuItem::sep());
     edit.items.emplace_back("Preferences...", "edit.preferences",
                             [&state]
@@ -268,7 +266,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                               },
                               noOverlay);
 
-    std::vector<Menu> menus{std::move(file), std::move(edit), std::move(object), std::move(pathfinder), std::move(align),
+    std::vector<Menu> menus{std::move(file), std::move(edit), makeSelectMenu(state), std::move(object), std::move(pathfinder), std::move(align),
             std::move(blend), std::move(view), std::move(tool),
             std::move(window)};
     for (Menu& m : menus)

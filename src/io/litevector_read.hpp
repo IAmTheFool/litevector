@@ -16,6 +16,7 @@ struct Loaded
     std::vector<Artboard> artboards;
     std::vector<Guide> guides;
     std::vector<Paint> swatches;
+    std::vector<SavedSelection> savedSelections;
 
     int width() const { return artboards.front().width; }
     int height() const { return artboards.front().height; }
@@ -185,7 +186,16 @@ inline std::optional<Loaded> parse(std::istream& in)
         loaded.layers.push_back(std::move(layer));
     }
 
-    if (!detail::readSections(tokens, loaded.guides, loaded.swatches))
+    NodeId last = 1; // the root; every node read gets the next number
+    const auto count = [&last](const auto& self, const Subtree& t) -> void
+    {
+        ++last;
+        for (const Subtree& child : t.children)
+            self(self, child);
+    };
+    for (const Subtree& layer : loaded.layers)
+        count(count, layer);
+    if (!detail::readSections(tokens, loaded.guides, loaded.swatches, loaded.savedSelections, last, detail::readName))
         return std::nullopt;
 
     // A file cut off inside its last number would still read as a number, and
@@ -201,7 +211,8 @@ inline bool read(std::istream& in, Drawing& drawing)
     std::optional<Loaded> loaded = parse(in);
     if (!loaded)
         return false;
-    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides), std::move(loaded->swatches));
+    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides), std::move(loaded->swatches),
+                        std::move(loaded->savedSelections));
     return true;
 }
 
@@ -267,7 +278,8 @@ inline bool load(Drawing& drawing, const std::string& path)
     std::optional<Loaded> loaded = loadFile(path);
     if (!loaded)
         return false;
-    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides), std::move(loaded->swatches));
+    drawing.setDocument(std::move(loaded->layers), std::move(loaded->artboards), std::move(loaded->guides), std::move(loaded->swatches),
+                        std::move(loaded->savedSelections));
     return true;
 }
 } // namespace litevector

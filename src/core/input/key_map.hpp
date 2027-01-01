@@ -72,10 +72,12 @@ public:
             {"tool.anchor_point", "Shift+C"},
             {"tool.shape_builder", "Shift+M"},
             {"tool.artboard", "Shift+O"},
+            {"tool.lasso", "Q"},
             // Illustrator has no key for these, or gives their letter to another tool
             {"tool.polygon", ""},
             {"tool.star", ""},
             {"tool.shear", ""},
+            {"tool.group_selection", ""},
         };
         reset();
         for (const auto& k : kKeys)

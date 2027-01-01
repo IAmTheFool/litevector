@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 #include <vector>
+#include "io/litevector_write_selections.hpp"
 #include "core/document/document_check.hpp"
 #include "core/document/drawing.hpp"
 #include "io/litevector_text.hpp"
@@ -32,7 +33,9 @@
 //   <closed> <anchorCount>                       one line per path of a shape,
 //   <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor
 // and after the last layer, each left out when empty, the guides (G) and the
-// swatches (W).
+// swatches (W), then the saved selections (N). A saved selection names nodes by
+// their place in the file: the first layer is 2, and each node after it (parents
+// before children) is one more. These are the ids the nodes get when read.
 // A name is written as "<length in bytes> <the bytes>". Coordinates are in document
 // units, the handles are offsets from their anchor. Numbers are written in the
 // shortest form that reads back as exactly the same number, the same way on every
@@ -260,6 +263,8 @@ inline void writeDocument(std::ostream& out, const Document& doc)
             out.put('\n');
         }
     }
+    if (!doc.savedSelections.empty()) // optional trailing section, after the swatches
+        putSavedSelections(out, doc, putName);
 }
 } // namespace detail
 
