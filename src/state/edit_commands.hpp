@@ -1,6 +1,5 @@
 #pragma once
 #include "core/ops/create_outlines_ops.hpp"
-#include "core/ops/align_ops.hpp"
 #include "core/ops/boolean_selection_ops.hpp"
 #include "core/ops/clipboard_ops.hpp"
 #include "core/ops/compound_selection_ops.hpp"
@@ -8,6 +7,7 @@
 #include "core/ops/outline_stroke_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "state/artboard_commands.hpp"
+#include "state/align_commands.hpp"
 #include "state/app_state.hpp"
 #include "state/style_editing.hpp"
 #include "state/system_clipboard.hpp"
@@ -129,7 +129,7 @@ inline void createOutlines(AppState& s)
     s.finishTool(); // a text still being typed is done
     selops::createOutlines(s.drawing, s.selection, s.fonts);
 }
-inline void align(AppState& s, Alignment a) { alignops::align(s.drawing, s.selection, a, s.activeArtboard()); }
+inline void align(AppState& s, Alignment a) { aligncmd::align(s, a); }
 inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }
 inline void rotate90(AppState& s, bool clockwise) { selops::rotate90(s.drawing, s.selection, clockwise); }
 inline void join(AppState& s)

@@ -64,6 +64,16 @@ inline void selectionOutlines(CanvasContext& ctx, const Drawing& d, const Select
                 addPath(ctx, path);
             ctx.stroke();
         }
+    // The key object's outline again, thicker.
+    ctx.setLineWidth(3.0f * px);
+    for (NodeId id : editableShapesUnder(d.document(), sel.key()))
+        if (const Shape* s = d.find(id))
+        {
+            ctx.beginPath();
+            for (const Path& path : s->subpaths)
+                addPath(ctx, path);
+            ctx.stroke();
+        }
 }
 
 // The Select tool: the box around the selection and its eight scale handles.

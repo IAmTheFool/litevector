@@ -186,7 +186,7 @@ What can be picked, and where (docs/document-model.md, section 5). Pure function
 
 Declares: `isVisible()`, `isLocked()`, `shownShapes()`, `isEditable()`, `isBelow()`, `isSelectable()`, `selectionUnit()`, `orderedItems()`, `editableShapesUnder()`, `toEditableSubtree()`, `emptiedGroups()`
 
-### `core/document/selection.hpp` (175 lines)
+### `core/document/selection.hpp` (198 lines)
 One anchor of one path of one shape.
 
 Declares: `struct AnchorRef`, `class Selection`
@@ -355,7 +355,7 @@ A keyboard shortcut as text: "Ctrl+Shift+S", "V", "Ctrl+]". Pure logic.
 
 Declares: `struct Chord`
 
-### `core/input/commands.hpp` (133 lines)
+### `core/input/commands.hpp` (136 lines)
 Every command that can have a shortcut: its stable name (what the preferences file and the menus use), its title and its default key. To add a command, add a row here and give its menu item the same name. Pure logic, no liteui.
 
 Declares: `struct Command`, `slug()`, `toolCommand()`, `build()`, `all()`, `find()`
@@ -374,10 +374,10 @@ Declares: `class Notice`
 
 ## `src/core/ops/`
 
-### `core/ops/align_ops.hpp` (88 lines)
-Moves every selected thing so its box lines up on one side or centre. A group is one thing: its shapes move together. With two or more things selected they line up with the box around all of them; a single one lines up with the page. One undo step. False when nothing moved.
+### `core/ops/align_ops.hpp` (239 lines)
+What Align and Distribute work against.
 
-Declares: `enum class Alignment`, `align()`
+Declares: `enum class Alignment`, `enum class AlignTo`, `enum class Axis`, `struct AlignSettings`, `struct Unit`, `units()`, `keyUnit()`, `boundsOfAll()`, `boardBox()`, `apply()`, `low()`, `high()`, `along()`, `holdKey()`, `align()`, `distribute()`, `distributeSpacing()`
 
 ### `core/ops/anchor_ops.hpp` (117 lines)
 Editing the anchors of one path. Each function returns the changed path and leaves its argument alone, so a tool can recompute from the path as it was when the drag began instead of piling up rounding errors. Pure, no document.
@@ -643,8 +643,8 @@ The eight scale handles around the selection's box, and the rotate zone just out
 
 Declares: `enum class BoxHandle`, `position()`, `opposite()`, `hit()`, `scale()`, `rotate()`
 
-### `core/tools/select_tool.hpp` (193 lines)
-Selects and transforms whole shapes (the black arrow).  click a shape        selects what the click stands for (selectionUnit): the outermost group it is in, as one thing, or the shape itself; inside an isolated group, the child it is in (Shift toggles) click empty space    deselects (Shift keeps the selection) drag a shape         moves the selection (Shift: along one axis) drag a box handle    scales (Shift: proportional, Alt: from the center) drag outside a corner  rotates (Shift: in 15 degree steps) drag empty space     marquee: selects every thing the box touches  Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  A move, scale or rotate is one undo step: the shapes are changed live through the drawing's edit session and recorded when the pointer is released.
+### `core/tools/select_tool.hpp` (200 lines)
+Selects and transforms whole shapes (the black arrow).  click a shape        selects what the click stands for (selectionUnit): the outermost group it is in, as one thing, or the shape itself; inside an isolated group, the child it is in (Shift toggles) click a selected one of several   narrows to it, or, while Align To is Key Object, makes it the key object click empty space    deselects (Shift keeps the selection) drag a shape         moves the selection (Shift: along one axis) drag a box handle    scales (Shift: proportional, Alt: from the center) drag outside a corner  rotates (Shift: in 15 degree steps) drag empty space     marquee: selects every thing the box touches  Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  A move, scale or rotate is one undo step: the shapes are changed live through the drawing's edit session and recorded when the pointer is released.
 
 Declares: `class SelectTool`
 
@@ -673,7 +673,7 @@ What the keys do in a text session. Included at the end of text_tool.hpp.
 
 Declares: `key()`
 
-### `core/tools/tool.hpp` (216 lines)
+### `core/tools/tool.hpp` (217 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
@@ -749,7 +749,7 @@ Where the dock's groups, tabs and buttons are, and where a dragged panel would l
 
 Declares: `struct Place`, `hasColumn()`, `columnWidth()`, `place()`, `struct Tab`, `tabStrip()`, `struct HeaderHit`, `hitHeader()`, `struct Drop`, `dropAt()`
 
-### `core/workspace/panel_registry.hpp` (42 lines)
+### `core/workspace/panel_registry.hpp` (44 lines)
 The panels of the dock, one table row each (like the tool table). A new panel is a new PanelId, a row here, and its view in ui/root_view.hpp.
 
 Declares: `enum class PanelId`, `struct PanelInfo`, `panelInfo()`, `panelFromKey()`
@@ -907,6 +907,16 @@ Declares: `struct XmlNode`, `class XmlReader`
 
 ## `src/state/`
 
+### `state/align_commands.hpp` (63 lines)
+Align and Distribute as functions of the state, so the Align menu, the panel and the tests run the same code. `can...` say whether there is enough to work on; the menu and the panel grey their items with them.
+
+Declares: `things()`, `missingKey()`, `gap()`, `canAlign()`, `canDistribute()`, `canDistributeSpacing()`, `setAlignTo()`, `setSpacing()`, `toggleAutoSpacing()`, `align()`, `distribute()`, `distributeSpacing()`
+
+### `state/align_grid.hpp` (55 lines)
+Where the buttons of the Align panel are, so that painting, pressing and the tests agree. Top to bottom: Align To, the six alignments, the six distributions, and the two spacing buttons with Auto. The gap's number box is a view of its own under these.
+
+Declares: `struct Box`, `box()`, `hit()`
+
 ### `state/app_state.hpp` (260 lines)
 Single source of truth for the app. UI code gets this by reference.  It is the four parts below, side by side, plus the view of the page and the few operations that need more than one part (open a file AND re-fit the view AND tell the user). The parts do not know about each other or about AppState, so each is testable alone and a function that needs only one can take it:  DocumentSession  the drawing, the selection, its name and path, unsaved changes ToolState        the style, tools, active tool, recent colors, clipboard UiState          the notice, dialogs that are open, the hover position PendingAction    an action waiting for the "Save changes?" answer BackgroundState  the file job running on a worker thread, if any (a member, `background`, not a base: its few names are not the state's)  AppState derives from the first three so `state.drawing`, `state.brush`, `state.notice` and so on stay as they are; PendingAction is a private member reached through guard() and friends. What the user is told about the state (status bar text) is in state/status_text.hpp, not here.
 
@@ -1042,7 +1052,7 @@ What the text bar, the keyboard and a double-click do, without UI.
 
 Declares: `tool()`, `useFonts()`, `editing()`, `type()`, `key()`, `sync()`, `editAt()`, `shownFont()`, `changeFont()`
 
-### `state/tool_state.hpp` (60 lines)
+### `state/tool_state.hpp` (62 lines)
 What the user draws with: the look new shapes get, which of its two colors the palette changes, the tools and which one is active, the colors used recently, and the clipboard.
 
 Declares: `struct ToolState`
@@ -1059,7 +1069,12 @@ Declares: `struct UiState`
 
 ## `src/ui/`
 
-### `ui/app_menus.hpp` (276 lines)
+### `ui/align_menu.hpp` (43 lines)
+The Align menu below its six alignments: the distributions and Align To.
+
+Declares: `addDistribute()`
+
+### `ui/app_menus.hpp` (278 lines)
 The menus of LiteVector: File, Edit, Select (select_menu.hpp), Object, Pathfinder, Align, View, Tool. Every command is here with its command name, whose key (core/input/commands.hpp) is shown, and bound by installShortcuts (window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `showKey()`, `makeToolItem()`, `makeAppMenus()`
@@ -1099,7 +1114,7 @@ The menus that open where they are asked for: a flyout for every group of the to
 
 Declares: `class PopupMenus`
 
-### `ui/root_view.hpp` (125 lines)
+### `ui/root_view.hpp` (127 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -1141,6 +1156,11 @@ The drawing aids over the canvas: a grid, the guides, and the rulers along the t
 
 Declares: `rulerInset()`, `paintGrid()`, `paintGuides()`, `paintRulers()`
 
+### `ui/panels/align_panel.hpp` (213 lines)
+The Align panel: what to align to (the selection, the artboard or the key object), six alignments, six distributions, and distribute spacing with a typed gap or Auto. The buttons are one canvas (state/align_grid.hpp says where); the gap is a number box under it. Pinned in memory: the callbacks capture `this`.
+
+Declares: `class AlignPanel`
+
 ### `ui/panels/appearance_bar.hpp` (61 lines)
 First toolbar: the fill/stroke widget (click to pick a color), None and Swap, the palette, and on the right the notice line (open/save results) or the zoom. A swatch sets the color of whichever square is in front.
 
@@ -1166,7 +1186,7 @@ The strip across the top of the canvas while a group is being edited from inside
 
 Declares: `struct Crumb`, `paintBreadcrumb()`, `crumbAt()`
 
-### `ui/panels/canvas_overlay.hpp` (266 lines)
+### `ui/panels/canvas_overlay.hpp` (276 lines)
 What is drawn over the picture: selection outlines, the Select tool's box and handles, the anchors and handles (Direct Selection, Anchor Point, Scissors), and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `gradientLine()`, `paintOverlays()`

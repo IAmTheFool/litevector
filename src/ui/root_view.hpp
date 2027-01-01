@@ -3,6 +3,7 @@
 #include <vector>
 #include "liteui.hpp"
 #include "state/app_state.hpp"
+#include "ui/panels/align_panel.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/panels/appearance_bar.hpp"
 #include "ui/panels/canvas_panel.hpp"
@@ -41,7 +42,7 @@ public:
     RootView(AppState& state, DamagePoller& damage, Autosave& autosave)
         : menus_(makeAppMenus(state))
         , popups_(state, menus_)
-        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state, popups_), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave), preferences_(state, damage), shortcuts_(state)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state, popups_), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), align_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view(), &align_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave), preferences_(state, damage), shortcuts_(state)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
@@ -111,6 +112,7 @@ private:
     LayersPanel layers_;
     SwatchesPanel swatches_;
     PathfinderPanel pathfinder_;
+    AlignPanel align_;
     DockView dock_; // after the panels: its constructor copies their views
     RenameDialog rename_;
     PathDialog pathDialog_;

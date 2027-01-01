@@ -66,7 +66,7 @@ private:
     dock::Heights heights() const
     {
         return {TransformPanel::kHeight, swatchgrid::height(state_.drawing.document().swatches.size()),
-                pathfindergrid::kHeight, 0.0f};
+                pathfindergrid::kHeight, 0.0f, AlignPanel::kHeight};
     }
 
     std::vector<dock::Place> places() const { return dock::place(state_.dock, heights(), areaW_, areaH_); }

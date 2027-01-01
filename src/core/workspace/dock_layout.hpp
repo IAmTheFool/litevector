@@ -47,11 +47,11 @@ struct DockTarget
 class DockLayout
 {
 public:
-    // The usual arrangement: Transform, Swatches and Pathfinder sharing a
-    // place, then the Layers.
+    // The usual arrangement: Transform and Align sharing a place, Swatches and
+    // Pathfinder another, then the Layers.
     DockLayout()
     {
-        groups_ = {{{PanelId::Transform}, PanelId::Transform},
+        groups_ = {{{PanelId::Transform, PanelId::Align}, PanelId::Transform},
                    {{PanelId::Swatches, PanelId::Pathfinder}, PanelId::Swatches},
                    {{PanelId::Layers}, PanelId::Layers}};
     }

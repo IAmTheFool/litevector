@@ -321,6 +321,7 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/selection_tools.inc"
 #include "state/select_commands.hpp"
 #include "cases/select_same.inc"
+#include "cases/align.inc"
 #include "io/pdf/export.hpp"
 #include "state/transform_commands.hpp"
 #include "cases/units.inc"

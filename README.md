@@ -23,7 +23,7 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Pencil tool:** draw freehand; the stroke becomes a few smooth curves, with a Smoothness setting.
 - **Simplify and Offset Path:** reduce the anchors of heavy art, or make a parallel outline at a distance (Object menu).
 - **Appearance:** fill and stroke (with an Illustrator-style fill/stroke widget and "none"), stroke width, line cap, line join and opacity. The controls show, and change, the selected shapes.
-- **Object commands:** group and ungroup, four arrange commands (bring to front/forward, send backward/to back), six align commands, flip, rotate 90°, join, copy, cut, paste, paste in place, duplicate, arrow-key nudging.
+- **Object commands:** group and ungroup, four arrange commands (bring to front/forward, send backward/to back), six align commands (to the selection, the artboard or a key object), distribute objects and spacing (with a typed gap), flip, rotate 90°, join, copy, cut, paste, paste in place, duplicate, arrow-key nudging.
 - **Outline view** (`Ctrl+Shift+Y`), zoom about the pointer, pan, scrollbars.
 - **Undo and redo**, one step per gesture: a whole drag or color-picker drag is one step.
 - **Files:** save and open `.litevector` (a small text format, see [docs/file-format.md](docs/file-format.md)) **open and export SVG**, **export PNG** (any scale, optionally transparent) and **export vector PDF** (one artboard, or all of them as pages). Saving is atomic, so a failed save never damages your file, and both run in the background. Drop a file on the window, or pass it on the command line, to open it. The app asks "Save changes?" before anything that would discard your work.

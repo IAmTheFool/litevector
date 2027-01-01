@@ -14,6 +14,8 @@
 //   click a shape        selects what the click stands for (selectionUnit): the
 //                        outermost group it is in, as one thing, or the shape itself;
 //                        inside an isolated group, the child it is in (Shift toggles)
+//   click a selected one of several   narrows to it, or, while Align To is Key
+//                        Object, makes it the key object
 //   click empty space    deselects (Shift keeps the selection)
 //   drag a shape         moves the selection (Shift: along one axis)
 //   drag a box handle    scales (Shift: proportional, Alt: from the center)
@@ -116,7 +118,12 @@ public:
     void pointerUp(ToolContext& ctx, Point, const PointerInfo&) override
     {
         if (mode_ == Mode::Move && !moved_ && clickSelect_)
-            ctx.selection.only(*clickSelect_);
+        {
+            if (ctx.picksKeyObject)
+                ctx.selection.setKey(*clickSelect_);
+            else
+                ctx.selection.only(*clickSelect_);
+        }
         end(ctx);
     }
 
@@ -185,7 +192,7 @@ private:
     bool moved_ = false;
     BoxHandle handle_ = BoxHandle::None;
     Bounds box_;
-    std::optional<NodeId> clickSelect_; // the thing a plain click narrows to
+    std::optional<NodeId> clickSelect_; // the selected thing a plain click was on
     std::vector<NodeId> live_;          // the shapes of the open edit
     std::vector<NodeId> initial_;
     std::optional<Bounds> marquee_;

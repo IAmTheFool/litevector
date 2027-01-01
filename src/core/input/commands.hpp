@@ -85,7 +85,10 @@ inline std::vector<Command> build()
         all.push_back({"select." + slug(name), "Select", name, ""});
     for (const char* name : {"Unite", "Subtract", "Intersect", "Exclude", "Outline Stroke"})
         all.push_back({"pathfinder." + slug(name), "Pathfinder", name, ""});
-    for (const char* name : {"Left", "Horizontal Center", "Right", "Top", "Vertical Center", "Bottom"})
+    for (const char* name : {"Left", "Horizontal Center", "Right", "Top", "Vertical Center", "Bottom", "Distribute Left",
+                             "Distribute Horizontal Center", "Distribute Right", "Distribute Top", "Distribute Vertical Center",
+                             "Distribute Bottom", "Distribute Horizontal Spacing", "Distribute Vertical Spacing",
+                             "To Selection", "To Artboard", "To Key Object"})
         all.push_back({"align." + slug(name), "Align", name, ""});
     for (const auto& blend : kBlendModes)
         all.push_back({"blend." + slug(blend.label), "Blend", blend.label, ""});

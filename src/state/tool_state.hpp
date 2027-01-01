@@ -2,6 +2,7 @@
 #include <array>
 #include <optional>
 #include "core/color/recent_colors.hpp"
+#include "core/ops/align_ops.hpp"
 #include "core/ops/clipboard_ops.hpp"
 #include "core/style/style_defaults.hpp"
 #include "core/tools/option_defs.hpp"
@@ -35,6 +36,7 @@ struct ToolState
     FontSpec font;                        // the font new text gets
     RecentColors recentColors; // colors applied, newest first
     Clipboard clipboard;
+    AlignSettings align; // what Align and Distribute work against (state/align_commands.hpp)
 
     // What the style was last copied from (see styleedit::syncFromSelection): the
     // selection's and the drawing's revisions.

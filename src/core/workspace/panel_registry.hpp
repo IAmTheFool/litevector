@@ -13,6 +13,7 @@ enum class PanelId
     Swatches,
     Pathfinder,
     Layers,
+    Align,
 };
 
 struct PanelInfo
@@ -23,11 +24,12 @@ struct PanelInfo
     bool fills;        // takes the height the panels around it leave free
 };
 
-inline constexpr std::array<PanelInfo, 4> kPanelInfos{{
+inline constexpr std::array<PanelInfo, 5> kPanelInfos{{
     {PanelId::Transform, "transform", "Transform", false},
     {PanelId::Swatches, "swatches", "Swatches", false},
     {PanelId::Pathfinder, "pathfinder", "Pathfinder", false},
     {PanelId::Layers, "layers", "Layers", true},
+    {PanelId::Align, "align", "Align", false},
 }};
 inline constexpr std::size_t kPanelCount = kPanelInfos.size();
 

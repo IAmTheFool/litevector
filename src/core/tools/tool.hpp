@@ -119,6 +119,7 @@ struct ToolContext
     const GlyphOutliner* fonts = nullptr; // for the Text tool; null: no text
     FontSpec font = {};                   // the font new text gets
     bool scaleStrokes = false;            // scaling a shape scales its stroke too
+    bool picksKeyObject = false;          // Align To is Key Object: a click picks the key
 
     // What counts as being on a shape right now (see HitMode).
     HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }

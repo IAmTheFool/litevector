@@ -174,3 +174,10 @@ On a machine that has never built LiteVector:
 - [ ] Save Selection: the dialog says so and offers a free name; Enter saves. The name is listed, checked while selected, and clicking it selects the set. Delete Saved Selection removes it; `Ctrl+Z` brings it back.
 - [ ] Save, close and reopen the file: the names are there and select the same objects.
 - [ ] Renaming a layer or artboard still opens a dialog headed Rename.
+
+## Align and distribute (step 12.3)
+
+- [ ] Align panel (tab beside Transform): with nothing selected the buttons are grey. Select three objects: every align, distribute and spacing button works, each as one `Ctrl+Z`.
+- [ ] Key Object: the front object gets a thick outline; click another selected object and the outline moves to it. Align and spacing never move it. Switch to Selection: the outline goes, and a click on one of several narrows to it again.
+- [ ] Gap: type 20, then Horizontal straight away (no Enter): the gaps are 20 and Auto is off. Auto on again shares out the room.
+- [ ] Artboard: one object aligns and two objects distribute to the artboard's sides.

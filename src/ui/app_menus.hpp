@@ -6,6 +6,7 @@
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
+#include "ui/align_menu.hpp"
 #include "ui/select_menu.hpp"
 #include "state/guide_commands.hpp"
 #include "state/path_commands.hpp"
@@ -209,7 +210,8 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                    {"Top", Alignment::Top},       {"Vertical Center", Alignment::VCenter},   {"Bottom", Alignment::Bottom}};
     for (const auto& a : kAligns)
         align.items.emplace_back(a.name, "align." + commands::slug(a.name), [&state, how = a.how] { editcmd::align(state, how); },
-                                 onSelection);
+                                 [&state, noDialog] { return noDialog() && aligncmd::canAlign(state); });
+    app_menus_detail::addDistribute(align, state, noDialog);
 
     Menu view{"View", {}};
     view.items.emplace_back("Zoom In", "view.zoom_in", [zoomBy] { zoomBy(kButtonZoomStep); });

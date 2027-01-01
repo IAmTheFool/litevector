@@ -69,12 +69,24 @@ public:
         return false;
     }
 
+    // The key object: the one selected thing the others align to (it stays put).
+    // 0 when there is none. It is always one of at least two selected things.
+    NodeId key() const { return key_; }
+    void setKey(NodeId id)
+    {
+        if (id == key_ || (id != 0 && (nodes_.size() < 2 || !has(id))))
+            return;
+        key_ = id;
+        ++revision_;
+    }
+
     void clear()
     {
         if (nodes_.empty() && anchors_.empty())
             return;
         nodes_.clear();
         anchors_.clear();
+        key_ = 0;
         ++revision_;
     }
     void only(NodeId id) { set({id}); }
@@ -85,6 +97,7 @@ public:
             return;
         nodes_ = std::move(next);
         anchors_.clear();
+        dropStaleKey();
         ++revision_;
     }
     void add(NodeId id)
@@ -97,6 +110,7 @@ public:
         if (nodes_.erase(id) == 0)
             return;
         std::erase_if(anchors_, [id](const AnchorRef& a) { return a.shape == id; });
+        dropStaleKey();
         ++revision_;
     }
     void toggle(NodeId id)
@@ -152,6 +166,7 @@ public:
                 kept.insert(id);
         bool changed = kept != nodes_;
         nodes_ = std::move(kept);
+        dropStaleKey();
         for (auto it = anchors_.begin(); it != anchors_.end();)
         {
             const Shape* shape = findShape(doc, it->shape);
@@ -169,6 +184,14 @@ public:
     }
 
 private:
+    // The key object goes when it is no longer one of several selected things.
+    void dropStaleKey()
+    {
+        if (nodes_.size() < 2 || !nodes_.contains(key_))
+            key_ = 0;
+    }
+
+    NodeId key_ = 0;
     std::set<NodeId> nodes_;
     std::set<AnchorRef> anchors_;
     unsigned revision_ = 0;
