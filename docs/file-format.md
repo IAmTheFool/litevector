@@ -33,7 +33,7 @@ for older files); see rule 16 of `architecture.md`.
 | Field | Meaning | Range |
 |---|---|---|
 | `artboardCount` | artboards (pages) | 1 to 1024 |
-| `x y width height` | an artboard's position and size in document units | `x`, `y` within 10,000,000 of 0; size whole numbers, 1 to 8192 |
+| `x y width height` | an artboard's position and size in document units | `x`, `y` within 10,000,000 of 0; size whole numbers, 1 to 16384 |
 | `layerCount` | layers at the top level | 1 or more; the file must hold exactly this many |
 | `L`, `G`, `H`, `S`, `M` | the kind of node: layer, group, shape, or a shape that is its group's clipping mask (written like `S`); `H` is a see-through group: like `G`, with its opacity (0 up to, not including, 1) before the child count | anything else rejects the file |
 | `visible`, `locked` | the node's flags (not acted on by the canvas yet) | `0` or `1` |
@@ -147,7 +147,7 @@ Opening a `.svg` file reads it into a new, unsaved drawing (`src/io/svg_import/`
 
 | In the SVG | In LiteVector |
 |---|---|
-| `width`, `height`, `viewBox` | one artboard (at most 8192 a side; larger pages are shrunk to fit) |
+| `width`, `height`, `viewBox` | one artboard (at most 16384 a side; larger pages are shrunk to fit) |
 | Inkscape layers | layers; other art goes into numbered layers |
 | `<g>`, `<a>`, nested `<svg>` | groups (empty ones are dropped) |
 | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>` | plain paths with the transforms applied |

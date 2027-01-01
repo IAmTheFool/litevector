@@ -11,9 +11,10 @@
 inline constexpr double kPageW = 816.0;
 inline constexpr double kPageH = 1056.0;
 
-// The page may be any whole number of document units from 1 to 8192.
+// The page may be any whole number of document units from 1 to 16384:
+// the longest side a PNG export takes, and within PDF's 14400 point page.
 inline constexpr int kMinPageSize = 1;
-inline constexpr int kMaxPageSize = 8192;
+inline constexpr int kMaxPageSize = 16384;
 
 // The colour of the page.
 inline constexpr Rgba8 kPageColor{255, 255, 255, 255};

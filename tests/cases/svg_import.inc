@@ -245,7 +245,7 @@ TEST_CASE("SVG import: viewBox, units and page size", "[svg][import]")
     const auto big = imported("<rect width='20000' height='10000'/>", "width='20000' height='10000'");
     REQUIRE(big.document.width() == kMaxPageSize);
     REQUIRE(big.report.count("page shrunk to fit") == 1);
-    requireBox(big.document.shapes()[0], 0, 0, 8192, 4096);
+    requireBox(big.document.shapes()[0], 0, 0, 16384, 8192);
 }
 
 TEST_CASE("SVG import: groups keep their nesting, names and effects", "[svg][import]")

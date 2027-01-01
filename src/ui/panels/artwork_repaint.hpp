@@ -25,6 +25,9 @@ public:
         return shown_->page;
     }
 
+    // Tells how long a full repaint took.
+    void fullRepaintTook(double ms) { repaintMs_ = ms; }
+
     // Once per frame. `all`: something besides the view and `edit` changed.
     void report(CanvasDamage& damage, const Viewport& vp, const ArtworkCache::Damage& edit, bool all)
     {
@@ -38,7 +41,8 @@ public:
         if (!all && moved && (previewing_ || now.view.k != shown_->view.k))
         {
             const auto stretch = zoomStretch(shown_->view, now.view);
-            if (stretch && !edit.area && LiteUI::current())
+            if (stretch && !edit.area && LiteUI::current() &&
+                previewsZoom(*stretch, now.view.viewW, now.view.viewH, repaintMs_))
             {
                 damage.preview(toF(stretch->scale), toF(stretch->offset.x), toF(stretch->offset.y), kBackdrop);
                 previewing_ = true;
@@ -56,18 +60,21 @@ public:
         }
         else if (previewing_)
             return; // nothing new to show
-        else if (moved)
+        else
         {
-            const std::optional<Point> by = panDelta(shown_->view, now.view);
-            if (!by || edit.area)
+            // The view can change without the picture moving (the scroll range
+            // grew): then only the edit is repainted.
+            const std::optional<Point> by = moved ? panDelta(shown_->view, now.view) : std::optional<Point>{Point{}};
+            const bool shifted = by && (by->x != 0 || by->y != 0);
+            if (!by || (shifted && edit.area))
                 damage.invalidateAll();
-            else if (by->x != 0 || by->y != 0) // keep the pixels, paint what comes into view
+            else if (shifted) // keep the pixels, paint what comes into view
                 damage.scroll({0, 0, toF(now.view.availW), toF(now.view.availH)}, toF(by->x), toF(by->y));
-        }
-        else if (edit.area)
-        {
-            const CanvasRect r = onCanvas(now.page, *edit.area);
-            damage.invalidate(r.x - 2, r.y - 2, r.w + 4, r.h + 4); // room for soft edges
+            else if (edit.area)
+            {
+                const CanvasRect r = onCanvas(now.page, *edit.area);
+                damage.invalidate(r.x - 2, r.y - 2, r.w + 4, r.h + 4); // room for soft edges
+            }
         }
         shown_ = now;
     }
@@ -82,7 +89,7 @@ private:
     static Shown shownNow(const Viewport& vp)
     {
         const PageGeometry p = pageGeometry(vp);
-        return {p, ShownView{static_cast<double>(p.ox), static_cast<double>(p.oy), static_cast<double>(p.k),
+        return {p, ShownView{p.exactX, p.exactY, vp.pxScale(),
                              p.view.availW, p.view.availH, vp.dpr(), vp.viewW(), vp.viewH()}};
     }
 
@@ -110,6 +117,7 @@ private:
     std::optional<Shown> shown_; // how the canvas was last painted or scrolled to
     unsigned revisionSeen_ = 0;  // of the viewport
     double zoomSeen_ = 0;
+    double repaintMs_ = 0; // of the last full repaint
     bool previewing_ = false, settled_ = false;
     int timer_ = -1;
 };

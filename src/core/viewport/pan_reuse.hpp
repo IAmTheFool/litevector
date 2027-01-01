@@ -49,3 +49,13 @@ inline std::optional<Point> panDelta(const ShownView& was, const ShownView& now)
         return std::nullopt;
     return Point{wx / now.dpr, wy / now.dpr};
 }
+
+// A zoom step shows the stretched picture only if a repaint is too slow to do at
+// every step (30 frames a second), and the picture fills the whole canvas.
+// Zooming out usually leaves blank edges until the repaint, which flashes.
+inline bool previewsZoom(const Stretch& s, double viewW, double viewH, double repaintMs)
+{
+    constexpr double kSlowMs = 33, kSlack = 0.5;
+    return repaintMs > kSlowMs && s.offset.x <= kSlack && s.offset.y <= kSlack &&
+           s.offset.x + viewW * s.scale >= viewW - kSlack && s.offset.y + viewH * s.scale >= viewH - kSlack;
+}

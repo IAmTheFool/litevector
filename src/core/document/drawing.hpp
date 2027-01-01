@@ -171,7 +171,7 @@ public:
         edit_.discard();
         touch();
     }
-    // A new empty document of this size (clamped to 1..8192), with no undo history.
+    // A new empty document of this size (clamped to 1..16384), with no undo history.
     void reset(int width, int height) { setDocument(std::vector<Shape>{}, width, height); }
     // Changes the page size and keeps every shape (shapes outside a smaller page
     // are kept), as one undo step. Does nothing when the size is already this.

@@ -9,6 +9,7 @@
 #include "state/overlays.hpp"
 #include "state/pending_action.hpp"
 #include "state/style_editing.hpp"
+#include "core/document/artwork_cache.hpp"
 #include "core/viewport/ruler.hpp"
 #include "state/tool_state.hpp"
 #include "state/ui_state.hpp"
@@ -53,15 +54,26 @@ struct AppState : DocumentSession, ToolState, UiState
     }
     void fitAllArtboards() { viewport.focusOn(artboardArea(drawing.document())); }
 
-    // The view scrolls over all artboards. Call after anything that can change
-    // them: it keeps what is on screen where it is.
-    void syncViewportToDrawing() { viewport.keepArea(artboardArea(drawing.document())); }
+    // The view is laid out by all artboards and scrolls to all artwork. Call
+    // after anything that can change either: what is on screen stays where it is.
+    void syncViewportToDrawing()
+    {
+        viewport.keepArea(artboardArea(drawing.document()));
+        if (reachSeen_ != drawing.revision()) // once per edit: it walks every shape
+        {
+            reachSeen_ = drawing.revision();
+            viewport.setReach(artworkBounds(drawing.document()));
+        }
+    }
 
     // For a document that was just made or opened: its first artboard, whole.
     void showNewDocument()
     {
         scope.artboard = 0;
+        reachSeen_.reset();
+        viewport.setReach(std::nullopt);
         viewport.showArea(artboardArea(drawing.document()), artboardBounds(currentArtboard()));
+        syncViewportToDrawing();
     }
 
     // Undo and redo. They can change the page size (a Resize step), so the
@@ -244,4 +256,5 @@ private:
     }
 
     PendingAction pending_;
+    std::optional<unsigned> reachSeen_; // the revision the scroll reach was taken from
 };

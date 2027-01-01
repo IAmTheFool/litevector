@@ -23,11 +23,11 @@ public:
 
     Thumb verticalThumb(const ViewGeometry& g) const
     {
-        return scrollbarThumb(g.availH, g.ch, scrollY_, g.maxY);
+        return scrollbarThumb(g.availH, g.availH + g.maxY - g.minY, scrollY_ - g.minY, g.maxY - g.minY);
     }
     Thumb horizontalThumb(const ViewGeometry& g) const
     {
-        return scrollbarThumb(g.availW, g.cw, scrollX_, g.maxX);
+        return scrollbarThumb(g.availW, g.availW + g.maxX - g.minX, scrollX_ - g.minX, g.maxX - g.minX);
     }
 
     // A press on a scrollbar starts a thumb drag, or pages on the track.
@@ -46,8 +46,7 @@ public:
             }
             else // click on the track: one page up/down
             {
-                scrollY_ += (y < t.pos ? -g.availH : g.availH);
-                clampScroll();
+                moveScroll(scrollX_, scrollY_ + (y < t.pos ? -g.availH : g.availH));
                 touch();
             }
             return true;
@@ -63,8 +62,7 @@ public:
             }
             else
             {
-                scrollX_ += (x < t.pos ? -g.availW : g.availW);
-                clampScroll();
+                moveScroll(scrollX_ + (x < t.pos ? -g.availW : g.availW), scrollY_);
                 touch();
             }
             return true;
@@ -86,18 +84,19 @@ public:
         if (drag_ == ViewDrag::None)
             return;
         const ViewGeometry g = geometry();
+        double toX = scrollX_, toY = scrollY_;
         switch (drag_)
         {
         case ViewDrag::Pan:
-            scrollX_ = dragScrollX_ - (x - dragX_);
-            scrollY_ = dragScrollY_ - (y - dragY_);
+            toX = dragScrollX_ - (x - dragX_);
+            toY = dragScrollY_ - (y - dragY_);
             break;
         case ViewDrag::VThumb:
         {
             const Thumb t = verticalThumb(g);
             const double range = g.availH - t.len;
             if (range > 0)
-                scrollY_ = dragScrollY_ + (y - dragY_) / range * g.maxY;
+                toY = dragScrollY_ + (y - dragY_) / range * (g.maxY - g.minY);
             break;
         }
         case ViewDrag::HThumb:
@@ -105,13 +104,13 @@ public:
             const Thumb t = horizontalThumb(g);
             const double range = g.availW - t.len;
             if (range > 0)
-                scrollX_ = dragScrollX_ + (x - dragX_) / range * g.maxX;
+                toX = dragScrollX_ + (x - dragX_) / range * (g.maxX - g.minX);
             break;
         }
         default:
             break;
         }
-        clampScroll();
+        moveScroll(toX, toY);
         touch();
     }
 

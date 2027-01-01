@@ -140,3 +140,59 @@ TEST_CASE("scrollbarThumb: nothing to scroll puts the thumb at the start", "[vie
     REQUIRE(t.len == 400.0);
     REQUIRE(scrollbarThumb(0.0, 0.0, 0.0, 0.0).len == 0.0); // an empty track: no NaN
 }
+
+TEST_CASE("Scroll reach: artwork off the page widens the range without moving the page", "[viewport][geometry]")
+{
+    Viewport vp(800, 600);
+    vp.setViewSize(1000, 800); // the page fits at 100%
+    const ViewGeometry before = vp.geometry();
+    REQUIRE_FALSE((before.hbar || before.vbar));
+    const Point origin = vp.toDoc(0, 0);
+
+    vp.setReach(Bounds{100, 100, 200, 200}); // on the page: nothing changes
+    REQUIRE_FALSE((vp.geometry().hbar || vp.geometry().vbar));
+
+    vp.setReach(Bounds{-5000, 100, 3000, 200});
+    const ViewGeometry g = vp.geometry();
+    REQUIRE(g.hbar);
+    REQUIRE((g.minX < 0 && g.maxX > 0));
+    REQUIRE((g.offX == before.offX && g.offY == before.offY));
+    REQUIRE((vp.toDoc(0, 0).x == origin.x && vp.toDoc(0, 0).y == origin.y));
+
+    // Both ends can be brought into view, and no further.
+    vp.scrollTo(-1e9, 0);
+    REQUIRE(std::abs(vp.toDoc(kViewMargin, 0).x + 5000) < 1e-9);
+    vp.scrollTo(1e9, 0);
+    REQUIRE(std::abs(vp.toDoc(vp.geometry().availW - kViewMargin, 0).x - 3000) < 1e-9);
+}
+
+TEST_CASE("Scroll reach: deleting far artwork leaves the view, which can only come back", "[viewport][geometry]")
+{
+    Viewport vp(800, 600);
+    vp.setViewSize(1000, 800);
+    vp.setReach(Bounds{4000, 0, 5000, 100});
+    vp.scrollTo(3000, 0);
+    const double x = vp.scrollX();
+    vp.setReach(std::nullopt);
+    REQUIRE(vp.scrollX() == x);
+    REQUIRE(vp.geometry().hbar); // the way back
+    vp.scrollTo(x + 500, 0);
+    REQUIRE(vp.scrollX() == x);
+    vp.scrollTo(x - 500, 0);
+    REQUIRE(vp.scrollX() == x - 500);
+    vp.scrollTo(0, 0);
+    REQUIRE_FALSE(vp.geometry().hbar);
+}
+
+TEST_CASE("Scroll reach: the thumb covers the whole range, and dragging it gets there", "[viewport][geometry]")
+{
+    Viewport vp(800, 600);
+    vp.setViewSize(1000, 800);
+    vp.setReach(Bounds{-3000, 0, 800, 600});
+    const ViewGeometry g = vp.geometry();
+    const Thumb t = vp.horizontalThumb(g);
+    REQUIRE(std::abs(t.pos + t.len - g.availW) < 1e-6); // at the right end
+    REQUIRE(vp.pressScrollbar(t.pos + 1, 800 - 1));
+    vp.dragTo(-2000, 800 - 1);
+    REQUIRE(std::abs(vp.scrollX() - g.minX) < 1e-6);
+}

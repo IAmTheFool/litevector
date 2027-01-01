@@ -11,7 +11,7 @@ Anything that behaves oddly or is missing on purpose.
 | Ungroup drops the group's opacity; the shapes come out as solid as their own opacity says. | The opacity belongs to the group. The same in Illustrator. | None planned. |
 | Many see-through or blended objects make the canvas slower to redraw. | Each is drawn into its own layer and copied back. On Windows only the group's box is copied; on Linux the whole layer is. | Limit the copy on Linux too. |
 | A blend mode inside a clip group does not mix with what is outside the group. | The clip group is composited by itself, so that the canvas and SVG viewers agree. | Let clip groups pass blending through. |
-| You cannot scroll far outside the page, so a shape moved well away from it is hard to reach again. | The view's scroll range is the page plus a margin. | A scroll range that includes all shapes. |
+| Beyond about 100,000 units from the origin, art is drawn a fraction of a pixel off at high zoom, and further out it gets worse. The document itself stays exact. | The canvas draws in 32-bit floats. | Draw relative to a point near the view. |
 | Stroke width does not scale when you scale a shape with the Selection tool. | Matches Illustrator's default ("Scale Strokes & Effects" off). | An option. |
 | Select All followed by a scale uses the box of the paths, not of their strokes, so thick strokes poke outside the box. | Boxes are geometry only. | Optional "preview bounds". |
 | The arrow-key nudge is one undo step per key press. | Each press is its own command. | Merge presses that come close together. |

@@ -22,6 +22,16 @@ inline std::optional<Bounds> paintBounds(const Shape& s)
     return box;
 }
 
+// The box around everything visible that is painted; empty for none.
+inline std::optional<Bounds> artworkBounds(const Document& doc)
+{
+    std::optional<Bounds> all;
+    for (const PaintStep& step : paintSteps(doc))
+        if (step.kind == PaintStep::Kind::Shape)
+            all = unitedBounds(all, paintBounds(*step.shape));
+    return all;
+}
+
 class ArtworkCache
 {
 public:

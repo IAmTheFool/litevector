@@ -75,6 +75,8 @@ public:
             const ToolOverlay none;
             const PageGeometry& pg = repaint_.geometry(state_.viewport, ctx.isFullRepaint());
             paintArtwork(ctx, pg, state_.drawing, cache_, extras(none));
+            if (ctx.isFullRepaint())
+                repaint_.fullRepaintTook(std::chrono::duration<double, std::milli>(PaintLog::Clock::now() - began).count());
             if (PaintLog::enabled())
                 paintLog_.painted(began);
         };

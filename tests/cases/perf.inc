@@ -107,6 +107,14 @@ TEST_CASE("Zoom preview: the stretched picture stands where a repaint would put 
     REQUIRE_FALSE(zoomStretch(was, now));
 }
 
+TEST_CASE("Zoom preview: only for a slow drawing, and only without blank edges", "[viewport]")
+{
+    const Stretch in{1.1, {-40, -30}}, out{1 / 1.1, {36, 27}};
+    REQUIRE(previewsZoom(in, 800, 600, 100));
+    REQUIRE_FALSE(previewsZoom(in, 800, 600, 5)); // quick to repaint sharp
+    REQUIRE_FALSE(previewsZoom(out, 800, 600, 100)); // would flash at the edges
+}
+
 TEST_CASE("Perf: the paint log gives a line per batch", "[perf]")
 {
     perf::FrameTimes times(2);

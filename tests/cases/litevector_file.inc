@@ -172,7 +172,7 @@ TEST_CASE("litevector refuses what is not a version it knows", "[io][litevector]
 
 TEST_CASE("litevector refuses page sizes out of range", "[io][litevector]")
 {
-    for (const char* size : {"0 10", "10 0", "8193 10", "10 8193", "-5 10", "1.5 10", "x 10"})
+    for (const char* size : {"0 10", "10 0", "16385 10", "10 16385", "-5 10", "1.5 10", "x 10"})
         REQUIRE_FALSE(parsed(std::string("LITEVECTOR1\n1\n0 0 ") + size + " 0 \n1\nL 1 0 0  0\n").has_value());
     REQUIRE(parsed("LITEVECTOR1\n1\n0 0 8192 1 0 \n1\nL 1 0 0  0\n").has_value());
 }

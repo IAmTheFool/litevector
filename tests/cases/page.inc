@@ -3,18 +3,18 @@
 
 // ---- parsePageSize and presets ----
 
-TEST_CASE("parsePageSize accepts whole numbers from 1 to 8192", "[page]")
+TEST_CASE("parsePageSize accepts whole numbers from 1 to 16384", "[page]")
 {
     REQUIRE(parsePageSize("1") == 1);
     REQUIRE(parsePageSize("816") == 816);
-    REQUIRE(parsePageSize("8192") == 8192);
+    REQUIRE(parsePageSize("16384") == 16384);
     REQUIRE(parsePageSize("  640 ") == 640);
     REQUIRE(parsePageSize("0042") == 42);
 }
 
 TEST_CASE("parsePageSize rejects everything else", "[page]")
 {
-    for (const char* bad : {"", " ", "0", "8193", "99999", "100000", "12a", "-5", "+5", "1e3", "3.5", "1 2", "٣"})
+    for (const char* bad : {"", " ", "0", "16385", "99999", "100000", "12a", "-5", "+5", "1e3", "3.5", "1 2", "٣"})
         REQUIRE_FALSE(parsePageSize(bad).has_value());
 }
 

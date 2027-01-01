@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include "core/geometry/bounds.hpp"
 #include "core/viewport/view_geometry.hpp"
 
@@ -14,7 +15,8 @@
 //   pxScale() logical units per document unit = zoom / dpr
 //   scroll*   top-left of the visible part, in zoomed-content logical units
 // The scrollable content is the page plus kViewMargin on every side. An axis on
-// which the content fits is centered and its scroll stays 0. The arithmetic that
+// which the content fits is centered at scroll 0. Artwork outside the page widens
+// the scroll range (below 0 to the left and above). The arithmetic that
 // needs no state (where the bars are, how long a thumb is) is in view_geometry.hpp.
 
 inline constexpr double kMinZoom = 0.05;
@@ -40,7 +42,20 @@ public:
 
     double pxScale() const { return zoom_ / dpr_; }
 
-    ViewGeometry geometry() const { return computeViewGeometry(docW_, docH_, pxScale(), viewW_, viewH_); }
+    // The range covers the page, the artwork, and where the view already is.
+    ViewGeometry geometry() const { return geometryAt(scrollX_, scrollY_); }
+
+    // The box around all artwork, in document units: scrolling reaches it. What
+    // is on screen stays where it is.
+    void setReach(const std::optional<Bounds>& art)
+    {
+        const auto same = [](const Bounds& a, const Bounds& b)
+        { return a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1; };
+        if (art.has_value() == art_.has_value() && (!art || same(*art, *art_)))
+            return;
+        art_ = art;
+        touch();
+    }
 
     // Canvas-local position -> document units. Mirrors where the canvas puts
     // the page (ignoring the sub-pixel device rounding it applies).
@@ -63,9 +78,8 @@ public:
         // scrollbar or the edge still behaves sensibly.
         ax = std::clamp(ax, 0.0, a.availW);
         ay = std::clamp(ay, 0.0, a.availH);
-        // Document point under the anchor. offX is 0 on an overflowing axis and
-        // scroll is 0 on a fitting one, so one formula covers both. It may lie
-        // outside the page when the pointer is over the margin.
+        // Document point under the anchor. It may lie outside the page when the
+        // pointer is over the margin or the pasteboard.
         const double dx = (scrollX_ + ax - a.offX - kViewMargin) / pxScale();
         const double dy = (scrollY_ + ay - a.offY - kViewMargin) / pxScale();
 
@@ -159,9 +173,7 @@ public:
     // Scrolls to (x, y), as far as the scroll limits allow.
     void scrollTo(double x, double y)
     {
-        scrollX_ = x;
-        scrollY_ = y;
-        clampScroll();
+        moveScroll(x, y);
         touch();
     }
 
@@ -204,11 +216,31 @@ public:
 protected:
     void touch() { ++revision_; }
 
+    ViewGeometry geometryAt(double scrollX, double scrollY) const
+    {
+        const double k = pxScale();
+        ScrollReach reach{std::nullopt, scrollX, scrollY};
+        if (art_)
+            reach.art = Bounds{(art_->x0 - originX_) * k, (art_->y0 - originY_) * k, (art_->x1 - originX_) * k,
+                               (art_->y1 - originY_) * k};
+        return computeViewGeometry(docW_, docH_, k, viewW_, viewH_, reach);
+    }
+
+    // Back inside the range of the page and the artwork.
     void clampScroll()
     {
-        const ViewGeometry g = geometry();
-        scrollX_ = std::clamp(scrollX_, 0.0, g.maxX);
-        scrollY_ = std::clamp(scrollY_, 0.0, g.maxY);
+        const ViewGeometry g = geometryAt(0, 0);
+        scrollX_ = std::clamp(scrollX_, g.minX, g.maxX);
+        scrollY_ = std::clamp(scrollY_, g.minY, g.maxY);
+    }
+
+    // Scrolling by hand. A view left beyond the range (the artwork there was
+    // deleted) may stay or come back, but not go further.
+    void moveScroll(double x, double y)
+    {
+        const ViewGeometry g = geometryAt(0, 0);
+        scrollX_ = std::clamp(x, std::min(g.minX, scrollX_), std::max(g.maxX, scrollX_));
+        scrollY_ = std::clamp(y, std::min(g.minY, scrollY_), std::max(g.maxY, scrollY_));
     }
 
     void fit()
@@ -237,6 +269,7 @@ protected:
     double docW_, docH_;
     double originX_ = 0, originY_ = 0;
     Bounds focus_{}; // what fit() shows; empty: the whole area
+    std::optional<Bounds> art_; // see setReach
     double zoom_ = 1.0;
     double dpr_ = 1.0;
     bool dprKnown_ = false;
