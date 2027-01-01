@@ -4,6 +4,7 @@
 #include <vector>
 #include "core/geometry/affine.hpp"
 #include "core/ops/selection_ops.hpp"
+#include "core/tools/move_drag.hpp"
 #include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
 
@@ -12,7 +13,7 @@
 //   click a shape         selects that shape alone, even inside a group
 //   click it again        selects the group around it, then the one around that
 //   Shift+click           adds the shape, or takes it out
-//   drag                  moves the selection (Shift: along one axis)
+//   drag                  moves the selection (Shift: along one axis, Alt: a copy)
 //   drag empty space      marquee: selects the shapes the box touches
 class GroupSelectTool final : public Tool
 {
@@ -23,6 +24,7 @@ public:
         moved_ = false;
         mode_ = Mode::None;
         clickSelect_.reset();
+        move_.reset();
         const bool shift = info.mods.shift;
         const Document& doc = ctx.drawing.document();
 
@@ -60,7 +62,7 @@ public:
             ctx.drawing.beginEdit(live_);
             if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
                 box_ = *box;
-            snap_.begin(ctx, live_);
+            snap_.begin(ctx, info.mods.alt ? std::vector<NodeId>{} : live_);
             return;
         }
         if (!shift)
@@ -98,38 +100,38 @@ public:
             (horizontal ? across : along) = false;
         }
         d = snap_.moved(box_, d, along, across);
-        for (const NodeId id : live_)
-            if (const Shape* before = ctx.drawing.editStart(id))
-            {
-                Shape s = *before;
-                transformShape(s, Affine::translation(d), ctx.scaleStrokes);
-                ctx.drawing.editShape(s);
-            }
+        move_.to(ctx, live_, d, info.mods.alt);
     }
 
-    void pointerUp(ToolContext& ctx, Point, const PointerInfo&) override
+    void pointerUp(ToolContext& ctx, Point p, const PointerInfo& info) override
     {
+        if (move_.moving() && info.mods.alt != move_.copying())
+            pointerMove(ctx, p, info);
         if (mode_ == Mode::Move && !moved_ && clickSelect_)
             ctx.selection.only(*clickSelect_);
         end(ctx);
     }
 
-    void cancel(ToolContext& ctx) override { end(ctx); }
+    void cancel(ToolContext& ctx) override { end(ctx, true); }
 
     void overlay(ToolOverlay& out) const override
     {
         out.marquee = marquee_;
         out.snapMarks = snap_.marks();
+        out.ghosts = move_.ghosts();
     }
-    unsigned previewRevision() const override { return rev_ + snap_.revision(); }
+    unsigned previewRevision() const override { return rev_ + snap_.revision() + move_.revision(); }
 
 private:
     enum class Mode { None, Move, Marquee };
 
-    void end(ToolContext& ctx)
+    void end(ToolContext& ctx, bool cancelled = false)
     {
         snap_.end();
-        ctx.drawing.commitEdit();
+        if (move_.moving())
+            move_.finish(ctx, cancelled);
+        else
+            ctx.drawing.commitEdit();
         if (marquee_)
         {
             marquee_.reset();
@@ -139,6 +141,7 @@ private:
     }
 
     SnapSession snap_;
+    MoveDrag move_;
     Mode mode_ = Mode::None;
     Point start_;
     bool moved_ = false;

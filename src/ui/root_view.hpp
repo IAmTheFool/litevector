@@ -14,6 +14,7 @@
 #include "ui/panels/font_picker.hpp"
 #include "ui/panels/new_document_dialog.hpp"
 #include "ui/panels/path_dialog.hpp"
+#include "ui/panels/transform_dialog.hpp"
 #include "ui/panels/png_dialog.hpp"
 #include "ui/panels/preferences_dialog.hpp"
 #include "ui/panels/shortcuts_dialog.hpp"
@@ -42,7 +43,7 @@ public:
     RootView(AppState& state, DamagePoller& damage, Autosave& autosave)
         : menus_(makeAppMenus(state))
         , popups_(state, menus_)
-        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state, popups_), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), align_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view(), &align_.view()}), rename_(state, damage), pathDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave), preferences_(state, damage), shortcuts_(state)
+        , appearance_(state, damage), strokeBar_(state, damage), styleBar_(state, damage), optionsBar_(state, damage), info_(state), toolStrip_(state, popups_), canvas_(state, damage), colorPopup_(state, damage), newDialog_(state, damage), confirm_(state), transform_(state, damage), layers_(state, damage), swatches_(state, damage), pathfinder_(state, damage), align_(state, damage), dock_(state, damage, {&transform_.view(), &swatches_.view(), &pathfinder_.view(), &layers_.view(), &align_.view()}), rename_(state, damage), pathDialog_(state, damage), transformDialog_(state, damage), fontPicker_(state, damage), importReport_(state), pngDialog_(state, damage), recovery_(state, autosave), preferences_(state, damage), shortcuts_(state)
     {
         root_.style.direction = FlexDirection::Column;
         root_.style.width = Size::full();
@@ -80,6 +81,7 @@ public:
         root_.addChild(newDialog_.view()); // zIndex 150
         root_.addChild(rename_.view());    // zIndex 170
         root_.addChild(pathDialog_.view()); // zIndex 180
+        root_.addChild(transformDialog_.view()); // zIndex 180
         root_.addChild(pngDialog_.view());
         root_.addChild(preferences_.view());
         root_.addChild(shortcuts_.view());
@@ -116,6 +118,7 @@ private:
     DockView dock_; // after the panels: its constructor copies their views
     RenameDialog rename_;
     PathDialog pathDialog_;
+    TransformDialog transformDialog_;
     FontPicker fontPicker_;
     ImportReportDialog importReport_;
     PngDialog pngDialog_;

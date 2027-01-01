@@ -25,12 +25,12 @@ TEST_CASE("Shortcuts: a key belongs to one command", "[keys]")
 {
     KeyMap m;
     const Chord ctrlD = valueOf(Chord::parse("Ctrl+D"));
-    REQUIRE(m.assign("object.join", ctrlD) == "edit.duplicate");
+    REQUIRE(m.assign("object.join", ctrlD) == "transform.again");
     REQUIRE(m.commandFor(ctrlD) == "object.join");
-    REQUIRE(m.chordFor("edit.duplicate").empty());
+    REQUIRE(m.chordFor("transform.again").empty());
     REQUIRE(m.assign("no.such_command", ctrlD).empty());
     m.reset();
-    REQUIRE(m.commandFor(ctrlD) == "edit.duplicate");
+    REQUIRE(m.commandFor(ctrlD) == "transform.again");
     REQUIRE(m.lines().empty());
 }
 

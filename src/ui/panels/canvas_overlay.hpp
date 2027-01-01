@@ -124,6 +124,26 @@ inline void toolOverlay(CanvasContext& ctx, const ToolOverlay& o, bool outlineMo
 {
     if (o.shape)
         drawShape(ctx, *o.shape, outlineMode, px);
+    if (!o.ghosts.empty()) // where an Alt-drag will put the copies
+    {
+        ctx.setStrokeColor(kBlue);
+        ctx.setLineWidth(px);
+        for (const Path& path : o.ghosts)
+        {
+            if (path.anchors.empty())
+                continue;
+            ctx.beginPath();
+            ctx.moveTo(toF(path.anchors.front().pos.x), toF(path.anchors.front().pos.y));
+            const std::size_t count = path.anchors.size();
+            for (std::size_t i = 0; i + (path.closed ? 0 : 1) < count; ++i)
+            {
+                const Anchor &a = path.anchors[i], &b = path.anchors[(i + 1) % count];
+                const Point c1 = a.pos + a.out, c2 = b.pos + b.in;
+                ctx.bezierCurveTo(toF(c1.x), toF(c1.y), toF(c2.x), toF(c2.y), toF(b.pos.x), toF(b.pos.y));
+            }
+            ctx.stroke();
+        }
+    }
     for (const auto& [from, to] : o.handles)
         handleLine(ctx, from, to, px);
     for (const Point& p : o.anchors)

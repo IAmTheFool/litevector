@@ -37,7 +37,10 @@ inline bool apply(AppState& s, xform::Field field, double value)
     if (!m)
         return false;
     s.finishTool();
-    return selops::transform(s.drawing, s.selection, *m, s.scaleStrokes);
+    if (!selops::transform(s.drawing, s.selection, *m, s.scaleStrokes))
+        return false;
+    s.lastTransform = xform::Repeat{*m, false};
+    return true;
 }
 
 // Scrubbing a field: many values, one undo step. Each value is applied to the shapes
@@ -46,6 +49,7 @@ struct Drag
 {
     Bounds box;
     std::vector<Shape> start;
+    mutable std::optional<Affine> applied = std::nullopt; // the last value taken
 };
 
 // Opens the drawing's edit session. Nothing when there is nothing to transform.
@@ -69,6 +73,7 @@ inline void dragTo(AppState& s, const Drag& drag, xform::Field field, double val
     const auto m = xform::affineFor(drag.box, s.transformRef, field, value, s.transformLinked);
     if (!m)
         return;
+    drag.applied = *m;
     for (Shape shape : drag.start)
     {
         transformShape(shape, *m, s.scaleStrokes);
@@ -76,7 +81,11 @@ inline void dragTo(AppState& s, const Drag& drag, xform::Field field, double val
     }
 }
 
-inline void endDrag(AppState& s) { s.drawing.commitEdit(); }
+inline void endDrag(AppState& s, const Drag* drag = nullptr)
+{
+    if (s.drawing.commitEdit() && drag && drag->applied)
+        s.lastTransform = xform::Repeat{*drag->applied, false};
+}
 
 inline void setRef(AppState& s, xform::Ref r)
 {

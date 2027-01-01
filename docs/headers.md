@@ -355,7 +355,7 @@ A keyboard shortcut as text: "Ctrl+Shift+S", "V", "Ctrl+]". Pure logic.
 
 Declares: `struct Chord`
 
-### `core/input/commands.hpp` (136 lines)
+### `core/input/commands.hpp` (143 lines)
 Every command that can have a shortcut: its stable name (what the preferences file and the menus use), its title and its default key. To add a command, add a row here and give its menu item the same name. Pure logic, no liteui.
 
 Declares: `struct Command`, `slug()`, `toolCommand()`, `build()`, `all()`, `find()`
@@ -429,15 +429,20 @@ One end of one open path of a shape.
 
 Declares: `struct PathEnd`, `openPath()`, `endPoint()`, `reversed()`, `append()`, `join()`, `close()`, `cutAtAnchor()`
 
+### `core/ops/repeat_transform.hpp` (153 lines)
+A transform that can be done again (Transform Again): one Affine for the whole selection, or Transform Each, and whether it moves the objects or a copy of them.
+
+Declares: `struct Each`, `struct Repeat`, `radians()`, `eachAffine()`, `reflection()`, `shearing()`, `boundsOf()`, `place()`, `placeTree()`, `enum class Outcome`, `perform()`
+
 ### `core/ops/select_same.hpp` (84 lines)
 Select > Same and Select > Inverse.
 
 Declares: `enum class SameBy`, `shapeType()`, `sameBy()`, `selectSame()`, `selectInverse()`
 
-### `core/ops/selection_ops.hpp` (206 lines)
+### `core/ops/selection_ops.hpp` (223 lines)
 Operations on the selection. Each one is a single undo step (or does nothing and records none), and leaves the selection pointing at what it should. A selected group is one thing for group, arrange, copy and delete, and its shapes are the shapes for move, style and align (Selection::shapeIds).
 
-Declares: `selectedShapes()`, `selectionBounds()`, `selectAll()`, `expandToShapes()`, `deleteShapes()`, `deleteAnchors()`, `transform()`, `flip()`, `rotate90()`, `arrange()`, `group()`, `makeClip()`, `canReleaseClip()`, `ungroup()`, `closePaths()`
+Declares: `selectedShapes()`, `selectionBounds()`, `selectAll()`, `expandToShapes()`, `deleteShapes()`, `deleteAnchors()`, `transform()`, `flipMatrix()`, `quarterTurnMatrix()`, `flip()`, `rotate90()`, `arrange()`, `group()`, `makeClip()`, `canReleaseClip()`, `ungroup()`, `closePaths()`
 
 ### `core/ops/shape_builder_ops.hpp` (261 lines)
 What the Shape Builder tool works with: the separate areas that the selected shapes cut each other into, and what happens to the shapes when some of those areas are merged or removed.
@@ -598,8 +603,8 @@ Places the gradient of the selected shapes. Drag from either end of the line to 
 
 Declares: `class GradientTool`
 
-### `core/tools/group_select_tool.hpp` (151 lines)
-Selects inside groups, one level per click.  click a shape         selects that shape alone, even inside a group click it again        selects the group around it, then the one around that Shift+click           adds the shape, or takes it out drag                  moves the selection (Shift: along one axis) drag empty space      marquee: selects the shapes the box touches
+### `core/tools/group_select_tool.hpp` (154 lines)
+Selects inside groups, one level per click.  click a shape         selects that shape alone, even inside a group click it again        selects the group around it, then the one around that Shift+click           adds the shape, or takes it out drag                  moves the selection (Shift: along one axis, Alt: a copy) drag empty space      marquee: selects the shapes the box touches
 
 Declares: `class GroupSelectTool`
 
@@ -617,6 +622,11 @@ Declares: `class LassoTool`
 Selects everything that looks like the shape clicked (see stylematch; the options bar says what is compared and how closely).  click a shape        selects it and every shape like it Shift+click          adds them to the selection Alt+click            takes them out of the selection click empty space    deselects (not with Shift or Alt)  It selects shapes, also ones inside groups. Hidden and locked shapes, clip masks (their paint is not drawn) and shapes outside an isolation root are left.
 
 Declares: `class MagicWandTool`
+
+### `core/tools/move_drag.hpp` (64 lines)
+The move part of a drag by the Selection and Group Selection tools. With Alt the originals stay, outlines show where the copies will land, and the copies are made on release, as one undo step.
+
+Declares: `class MoveDrag`
 
 ### `core/tools/option_defs.hpp` (56 lines)
 The options each tool has, as a table: the options bar is built from it, and setOption() keeps a value inside the limits. To add an option: add the field to ToolOptions and one row here.
@@ -643,8 +653,8 @@ The eight scale handles around the selection's box, and the rotate zone just out
 
 Declares: `enum class BoxHandle`, `position()`, `opposite()`, `hit()`, `scale()`, `rotate()`
 
-### `core/tools/select_tool.hpp` (200 lines)
-Selects and transforms whole shapes (the black arrow).  click a shape        selects what the click stands for (selectionUnit): the outermost group it is in, as one thing, or the shape itself; inside an isolated group, the child it is in (Shift toggles) click a selected one of several   narrows to it, or, while Align To is Key Object, makes it the key object click empty space    deselects (Shift keeps the selection) drag a shape         moves the selection (Shift: along one axis) drag a box handle    scales (Shift: proportional, Alt: from the center) drag outside a corner  rotates (Shift: in 15 degree steps) drag empty space     marquee: selects every thing the box touches  Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  A move, scale or rotate is one undo step: the shapes are changed live through the drawing's edit session and recorded when the pointer is released.
+### `core/tools/select_tool.hpp` (213 lines)
+Selects and transforms whole shapes (the black arrow).  click a shape        selects what the click stands for (selectionUnit): the outermost group it is in, as one thing, or the shape itself; inside an isolated group, the child it is in (Shift toggles) click a selected one of several   narrows to it, or, while Align To is Key Object, makes it the key object click empty space    deselects (Shift keeps the selection) drag a shape         moves the selection (Shift: along one axis, Alt: a copy) drag a box handle    scales (Shift: proportional, Alt: from the center) drag outside a corner  rotates (Shift: in 15 degree steps) drag empty space     marquee: selects every thing the box touches  Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  A move, scale or rotate is one undo step: the shapes are changed live through the drawing's edit session and recorded when the pointer is released.
 
 Declares: `class SelectTool`
 
@@ -673,7 +683,7 @@ What the keys do in a text session. Included at the end of text_tool.hpp.
 
 Declares: `key()`
 
-### `core/tools/tool.hpp` (217 lines)
+### `core/tools/tool.hpp` (220 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
@@ -693,7 +703,7 @@ One instance of every tool, made from the rows of kToolInfos. Tools may keep sta
 
 Declares: `class ToolSet`
 
-### `core/tools/transform_tools.hpp` (175 lines)
+### `core/tools/transform_tools.hpp` (178 lines)
 The Rotate, Scale, Reflect and Shear tools: transform the selection around a point the user places. A click puts the origin there (until then it is the middle of the selection, and it is forgotten when the selection changes); a drag builds a transform from where the button went down and where the pointer is (core/geometry/transform_gestures.hpp) and applies it to the selection's shapes as they were at the press, live. One drag is one undo step; Esc cancels. The pointer snaps like the other tools'. The four differ only in build().
 
 Declares: `class TransformTool`, `class RotateTool`, `class ScaleTool`, `class ReflectTool`, `class ShearTool`
@@ -947,10 +957,10 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (140 lines)
+### `state/edit_commands.hpp` (145 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
-Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `nudge()`, `nudgeSteps()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
+Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `duplicate()`, `transformAndRemember()`, `nudge()`, `nudgeSteps()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
 ### `state/file_jobs.hpp` (193 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
@@ -982,7 +992,7 @@ Changing the tool options (the options bar) also changes the selected shapes tha
 
 Declares: `beginGesture()`, `endGesture()`, `set()`, `barTool()`, `syncFromSelection()`
 
-### `state/overlays.hpp` (78 lines)
+### `state/overlays.hpp` (79 lines)
 The popups and dialogs that can cover the window. The order IS the priority: a later one is shown over an earlier one (it matches their zIndex in the UI), takes the Escape key first, and counts as "on top".
 
 Declares: `enum class Overlay`, `class Overlays`
@@ -1057,12 +1067,17 @@ What the user draws with: the look new shapes get, which of its two colors the p
 
 Declares: `struct ToolState`
 
-### `state/transform_commands.hpp` (92 lines)
+### `state/transform_commands.hpp` (101 lines)
 What the Transform panel does, as functions of the state (see core/ops/transform_ops.hpp for the maths). Each change of the selection is one undo step.
 
 Declares: `frame()`, `apply()`, `struct Drag`, `beginDrag()`, `dragTo()`, `endDrag()`, `setRef()`, `toggleLinked()`
 
-### `state/ui_state.hpp` (181 lines)
+### `state/transform_dialog_commands.hpp` (220 lines)
+Transform Again, and the Move, Rotate, Scale, Reflect, Shear and Transform Each dialogs. A dialog is up to five numbers (`Fields`), read back by confirm().
+
+Declares: `struct Fields`, `title()`, `hasTarget()`, `run()`, `again()`, `open()`, `fields()`, `confirm()`
+
+### `state/ui_state.hpp` (200 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document. One of these exists, so the fields are grouped by what they are for, not packed to save a few bytes of padding. NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 
 Declares: `struct UiState`
@@ -1074,7 +1089,7 @@ The Align menu below its six alignments: the distributions and Align To.
 
 Declares: `addDistribute()`
 
-### `ui/app_menus.hpp` (278 lines)
+### `ui/app_menus.hpp` (279 lines)
 The menus of LiteVector: File, Edit, Select (select_menu.hpp), Object, Pathfinder, Align, View, Tool. Every command is here with its command name, whose key (core/input/commands.hpp) is shown, and bound by installShortcuts (window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `showKey()`, `makeToolItem()`, `makeAppMenus()`
@@ -1114,7 +1129,7 @@ The menus that open where they are asked for: a flyout for every group of the to
 
 Declares: `class PopupMenus`
 
-### `ui/root_view.hpp` (127 lines)
+### `ui/root_view.hpp` (130 lines)
 Top-level layout and wiring only. Pinned in memory (no copy/move).
 
 Declares: `class RootView`
@@ -1143,6 +1158,11 @@ Declares: `toF()`
 The cursor the canvas shows for every tool: the system's where it has a fitting one, else the picture from core/tools/cursor_art.hpp.
 
 Declares: `addToolCursors()`
+
+### `ui/transform_menu.hpp` (26 lines)
+The Transform menu of the menu bar.
+
+Declares: `makeTransformMenu()`
 
 ### `ui/window_bindings.hpp` (123 lines)
 The window's keys, from the key map (core/input/key_map.hpp). Called again when the map changes. Menu commands run their menu item, so a key and its entry cannot disagree. Escape, Enter, Backspace and the arrows are fixed.
@@ -1186,7 +1206,7 @@ The strip across the top of the canvas while a group is being edited from inside
 
 Declares: `struct Crumb`, `paintBreadcrumb()`, `crumbAt()`
 
-### `ui/panels/canvas_overlay.hpp` (276 lines)
+### `ui/panels/canvas_overlay.hpp` (296 lines)
 What is drawn over the picture: selection outlines, the Select tool's box and handles, the anchors and handles (Direct Selection, Anchor Point, Scissors), and whatever the active tool shows (a live shape, the Pen's path, a marquee). Editing aids only: none of it is part of the document or of an export.
 
 Declares: `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `toolOverlay()`, `gradientLine()`, `paintOverlays()`
@@ -1340,6 +1360,11 @@ Declares: `class ToolOptionsBar`
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
+
+### `ui/panels/transform_dialog.hpp` (168 lines)
+The modal dialog of the Transform menu (Overlay::TransformDialog, zIndex 180). Enter or OK transforms the selection, Copy transforms a copy, Esc or Cancel does neither. There is no live preview.  Pinned in memory: the callbacks capture `this`.
+
+Declares: `class TransformDialog`
 
 ### `ui/panels/transform_panel.hpp` (184 lines)
 The Transform panel: X, Y, width, height and angle of the selection, and the nine points (the grid) that X, Y, the stretch and the turn are measured at. Each is a number box (ui/widgets/number_field.hpp): Enter or leaving applies (one undo step), Esc drops what was typed, a drag across a box is one step. The angle turns the selection by that many degrees, clockwise, and reads 0 again afterwards. "Link" keeps width and height in proportion. See core/ops/transform_ops.hpp for what each field does. Pinned in memory: the callbacks capture `this`.

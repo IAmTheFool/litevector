@@ -44,6 +44,7 @@ public:
         }
         cur_ = snap_.point(docPos);
         const std::optional<Affine> m = build(origin_, start_, cur_, info, minDist_);
+        applied_ = m;
         for (NodeId id : live_)
             if (const Shape* before = ctx.drawing.editStart(id))
             {
@@ -61,7 +62,8 @@ public:
         if (moved_)
         {
             pointerMove(ctx, docPos, info);
-            ctx.drawing.commitEdit();
+            if (ctx.drawing.commitEdit() && applied_ && ctx.lastTransform)
+                *ctx.lastTransform = xform::Repeat{*applied_, false};
         }
         else
         {
@@ -133,6 +135,7 @@ private:
     std::optional<Point> explicit_, shown_;
     unsigned explicitFor_ = 0;
     Point start_, cur_, origin_;
+    std::optional<Affine> applied_;
     double minDist_ = 0, dragDist_ = 0;
     bool pressed_ = false, moved_ = false;
     unsigned rev_ = 0;

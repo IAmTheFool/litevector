@@ -3,6 +3,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "core/ops/repeat_transform.hpp"
 #include "core/document/node_id.hpp"
 #include "core/ops/transform_ops.hpp"
 #include "core/raster/render.hpp"
@@ -140,6 +141,24 @@ struct UiState
     xform::Ref transformRef = xform::Ref::Center;
     bool transformLinked = false;
     unsigned transformRevision = 0;
+
+    // Transform Again, and the transform dialogs: which one is open, and what was
+    // last entered in them. Angles are degrees, clockwise; scales are percent.
+    std::optional<xform::Repeat> lastTransform;
+    enum class TransformCommand
+    {
+        Move,
+        Rotate,
+        Scale,
+        Reflect,
+        Shear,
+        Each,
+    } transformCommand = TransformCommand::Move;
+    struct TransformValues
+    {
+        double moveX = 0, moveY = 0, rotate = 0, scaleX = 100, scaleY = 100, reflectAxis = 90, shear = 0, shearAxis = 0;
+        xform::Each each;
+    } transformValues;
 
     // The popups and dialogs. Read them through overlays(); open and close the
     // color picker and the New dialog with openOverlay / closeOverlay. (The

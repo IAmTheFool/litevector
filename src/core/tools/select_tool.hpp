@@ -5,6 +5,7 @@
 #include "core/document/shape_transform.hpp"
 #include "core/document/path_geometry.hpp"
 #include "core/ops/selection_ops.hpp"
+#include "core/tools/move_drag.hpp"
 #include "core/tools/select_handles.hpp"
 #include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
@@ -17,7 +18,7 @@
 //   click a selected one of several   narrows to it, or, while Align To is Key
 //                        Object, makes it the key object
 //   click empty space    deselects (Shift keeps the selection)
-//   drag a shape         moves the selection (Shift: along one axis)
+//   drag a shape         moves the selection (Shift: along one axis, Alt: a copy)
 //   drag a box handle    scales (Shift: proportional, Alt: from the center)
 //   drag outside a corner  rotates (Shift: in 15 degree steps)
 //   drag empty space     marquee: selects every thing the box touches
@@ -36,6 +37,8 @@ public:
         moved_ = false;
         mode_ = Mode::None;
         clickSelect_.reset();
+        applied_.reset();
+        move_.reset();
         const bool shift = info.mods.shift;
 
         if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
@@ -67,7 +70,7 @@ public:
             beginLive(ctx);
             if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
                 box_ = *box;
-            snap_.begin(ctx, live_);
+            snap_.begin(ctx, info.mods.alt ? std::vector<NodeId>{} : live_); // a copy may snap to the originals
             return;
         }
         if (!shift)
@@ -96,7 +99,7 @@ public:
                 (horizontal ? across : along) = false;
             }
             d = snap_.moved(box_, d, along, across);
-            applyLive(ctx, Affine::translation(d));
+            move_.to(ctx, live_, d, info.mods.alt);
             break;
         }
         case Mode::Scale:
@@ -115,8 +118,10 @@ public:
         }
     }
 
-    void pointerUp(ToolContext& ctx, Point, const PointerInfo&) override
+    void pointerUp(ToolContext& ctx, Point p, const PointerInfo& info) override
     {
+        if (move_.moving() && info.mods.alt != move_.copying())
+            pointerMove(ctx, p, info); // Alt pressed or let go since the last move
         if (mode_ == Mode::Move && !moved_ && clickSelect_)
         {
             if (ctx.picksKeyObject)
@@ -128,14 +133,15 @@ public:
     }
 
     // A cancelled gesture keeps what was done so far.
-    void cancel(ToolContext& ctx) override { end(ctx); }
+    void cancel(ToolContext& ctx) override { end(ctx, true); }
 
     void overlay(ToolOverlay& out) const override
     {
         out.marquee = marquee_;
         out.snapMarks = snap_.marks();
+        out.ghosts = move_.ghosts();
     }
-    unsigned previewRevision() const override { return rev_ + snap_.revision(); }
+    unsigned previewRevision() const override { return rev_ + snap_.revision() + move_.revision(); }
 
 private:
     enum class Mode { None, Move, Scale, Rotate, Marquee };
@@ -150,6 +156,7 @@ private:
     // Puts every shape of the open edit where `m` takes it from where it started.
     void applyLive(ToolContext& ctx, const Affine& m)
     {
+        applied_ = m;
         for (NodeId id : live_)
             if (const Shape* before = ctx.drawing.editStart(id))
             {
@@ -174,10 +181,14 @@ private:
         return ids;
     }
 
-    void end(ToolContext& ctx)
+    void end(ToolContext& ctx, bool cancelled = false)
     {
         snap_.end();
-        ctx.drawing.commitEdit();
+        if (move_.moving())
+            move_.finish(ctx, cancelled);
+        else if (ctx.drawing.commitEdit() && applied_ && ctx.lastTransform)
+            *ctx.lastTransform = xform::Repeat{*applied_, false};
+        applied_.reset();
         if (marquee_)
         {
             marquee_.reset();
@@ -187,6 +198,8 @@ private:
     }
 
     SnapSession snap_;
+    MoveDrag move_;
+    std::optional<Affine> applied_; // the last scale or turn of this drag
     Mode mode_ = Mode::None;
     Point start_;
     bool moved_ = false;

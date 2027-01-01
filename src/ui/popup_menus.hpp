@@ -79,7 +79,7 @@ private:
     {
         static constexpr Entry kSelected[] = {
             {"Edit", "Undo"}, {"Edit", "Redo"}, {},
-            {"Edit", "Cut"}, {"Edit", "Copy"}, {"Edit", "Paste"}, {"Edit", "Duplicate"}, {"Edit", "Delete"}, {},
+            {"Edit", "Cut"}, {"Edit", "Copy"}, {"Edit", "Paste"}, {"Edit", "Duplicate"}, {"Edit", "Delete"}, {"Transform", "Transform Again"}, {},
             {"Object", "Group"}, {"Object", "Ungroup"}, {"Object", "Make Clipping Mask"},
             {"Object", "Release Clipping Mask"}, {"Object", "Make Compound Path"}, {"Object", "Release Compound Path"}, {},
             {"Object", "Bring to Front"}, {"Object", "Bring Forward"}, {"Object", "Send Backward"},

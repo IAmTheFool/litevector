@@ -14,6 +14,7 @@ enum class Overlay : std::uint8_t
     NewDialog,   // a dialog: it needs an answer first
     RenameDialog, // the name of a layer or object
     PathDialog,   // the number for Simplify or Offset Path
+    TransformDialog, // Move, Rotate, Scale, Reflect, Shear, Transform Each
     PngDialog, // the scale for Export PNG
     Preferences, // Edit > Preferences
     Shortcuts,   // Edit > Keyboard Shortcuts
@@ -22,7 +23,7 @@ enum class Overlay : std::uint8_t
     ConfirmSave, // the "Save changes?" question: shown over everything else
 };
 
-inline constexpr std::size_t kOverlayCount = 11;
+inline constexpr std::size_t kOverlayCount = 12;
 
 struct AppState;
 
@@ -46,7 +47,7 @@ public:
 
     // A dialog (New, Rename, a path command's number, or the "Save changes?" question) is open: it needs an
     // answer, so the file shortcuts wait. A popup alone does not count.
-    bool dialogOpen() const { return isOpen(Overlay::NewDialog) || isOpen(Overlay::RenameDialog) || isOpen(Overlay::PathDialog) || isOpen(Overlay::ImportReport) ||
+    bool dialogOpen() const { return isOpen(Overlay::NewDialog) || isOpen(Overlay::RenameDialog) || isOpen(Overlay::PathDialog) || isOpen(Overlay::TransformDialog) || isOpen(Overlay::ImportReport) ||
                                        isOpen(Overlay::PngDialog) || isOpen(Overlay::Preferences) || isOpen(Overlay::Shortcuts) || isOpen(Overlay::Recovery) ||
                                        isOpen(Overlay::ConfirmSave); }
 

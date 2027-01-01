@@ -6,6 +6,7 @@
 #include <optional>
 #include <utility>
 #include <vector>
+#include "core/ops/repeat_transform.hpp"
 #include "core/document/drawing.hpp"
 #include "core/document/edit_scope.hpp"
 #include "core/document/hit_test.hpp"
@@ -120,6 +121,7 @@ struct ToolContext
     FontSpec font = {};                   // the font new text gets
     bool scaleStrokes = false;            // scaling a shape scales its stroke too
     bool picksKeyObject = false;          // Align To is Key Object: a click picks the key
+    std::optional<xform::Repeat>* lastTransform = nullptr; // what Transform Again repeats
 
     // What counts as being on a shape right now (see HitMode).
     HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }
@@ -159,6 +161,7 @@ struct ToolOverlay
     std::vector<Point> anchors;      // small squares (a path under construction)
     std::vector<std::pair<Point, Point>> handles; // (anchor, handle tip): a line and a knob
     std::optional<Point> origin; // the point a Rotate/Scale/Reflect/Shear tool works around
+    std::vector<Path> ghosts;        // outlines of the copies an Alt-drag will make
     std::vector<SnapMark> snapMarks; // temporary alignment lines: what the pointer snapped to
     std::optional<std::pair<Point, Point>> textCaret;     // the Text tool's caret
     std::vector<std::array<Point, 4>> textSelection;      // and its selected parts, as quads

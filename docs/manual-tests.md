@@ -24,6 +24,10 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 ## Objects
 - [ ] Group, Ungroup, the four Arrange items, the Align menu, Flip, Rotate 90°, Join, Duplicate, Copy/Cut/Paste, Paste in Place, Delete, Select All, Deselect. Items that need a selection are greyed without one.
 - [ ] Arrow keys nudge by 1 (`Shift`: 10).
+- [ ] Transform menu: Move, Rotate, Scale, Reflect and Shear each work with OK and with Copy, one `Ctrl+Z` each; `Esc` or Cancel changes nothing. Items are greyed without a selection.
+- [ ] Rotate 30 with Copy about a point below the shape, then `Ctrl+D` ten times: a ring of twelve.
+- [ ] Transform Each on several shapes: each one changes about its own reference point.
+- [ ] `Alt`+drag with the Selection and Group Selection tools: the original stays, an outline follows, release makes the copy; `Ctrl+D` repeats the step.
 
 ## View and files
 - [ ] Wheel zooms about the pointer; scrollbars and middle/right-drag pan; `Space`+drag pans; `Ctrl+0` fits. View > Outline shows hairlines without fills.

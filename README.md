@@ -52,7 +52,9 @@ Download from the releases page:
 | `Delete` | delete the selection (the selected anchors, with the Direct Selection tool) |
 | `Ctrl+A` / `Ctrl+Shift+A` | select all / deselect |
 | `Ctrl+X` `Ctrl+C` `Ctrl+V` / `Ctrl+Shift+V` | cut, copy, paste / paste in place |
-| `Ctrl+D` | duplicate |
+| `Ctrl+D` / `Ctrl+Alt+D` | transform again / duplicate |
+| `Ctrl+Shift+M` / `Ctrl+Alt+Shift+D` | Move dialog / Transform Each |
+| `Alt` + drag | move a copy (Selection and Group Selection tools) |
 | `Ctrl+G` / `Ctrl+Shift+G` | group / ungroup |
 | `Ctrl+]` `Ctrl+[` (add `Shift` for all the way) | bring forward / send backward |
 | `Ctrl+J` | join two open paths, or close them |

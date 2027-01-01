@@ -143,7 +143,7 @@ private:
              .end =
                  [this]
              {
-                 xformcmd::endDrag(state_);
+                 xformcmd::endDrag(state_, drag_ ? &*drag_ : nullptr);
                  drag_.reset();
                  turned_ = 0;
              },

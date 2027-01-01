@@ -77,7 +77,12 @@ inline void duplicate(AppState& s)
 }
 
 // The arrow keys: moves the selection by (dx, dy) document units.
-inline void nudge(AppState& s, double dx, double dy) { selops::transform(s.drawing, s.selection, Affine::translation(Point{dx, dy})); }
+inline void transformAndRemember(AppState& s, const std::optional<Affine>& m)
+{
+    if (m && selops::transform(s.drawing, s.selection, *m))
+        s.lastTransform = xform::Repeat{*m, false};
+}
+inline void nudge(AppState& s, double dx, double dy) { transformAndRemember(s, Affine::translation(Point{dx, dy})); }
 // The arrow keys: `dx`, `dy` count steps of the preferred distance.
 inline void nudgeSteps(AppState& s, double dx, double dy) { nudge(s, dx * s.nudgeDistance, dy * s.nudgeDistance); }
 
@@ -130,8 +135,8 @@ inline void createOutlines(AppState& s)
     selops::createOutlines(s.drawing, s.selection, s.fonts);
 }
 inline void align(AppState& s, Alignment a) { aligncmd::align(s, a); }
-inline void flip(AppState& s, bool horizontal) { selops::flip(s.drawing, s.selection, horizontal); }
-inline void rotate90(AppState& s, bool clockwise) { selops::rotate90(s.drawing, s.selection, clockwise); }
+inline void flip(AppState& s, bool horizontal) { transformAndRemember(s, selops::flipMatrix(s.drawing, s.selection, horizontal)); }
+inline void rotate90(AppState& s, bool clockwise) { transformAndRemember(s, selops::quarterTurnMatrix(s.drawing, s.selection, clockwise)); }
 inline void join(AppState& s)
 {
     selops::join(s.drawing, s.selection, toolShowsAnchors(s.activeTool));

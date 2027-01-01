@@ -8,6 +8,7 @@
 #include "state/edit_commands.hpp"
 #include "ui/align_menu.hpp"
 #include "ui/select_menu.hpp"
+#include "ui/transform_menu.hpp"
 #include "state/guide_commands.hpp"
 #include "state/path_commands.hpp"
 #include "state/shortcut_editing.hpp"
@@ -268,7 +269,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                               },
                               noOverlay);
 
-    std::vector<Menu> menus{std::move(file), std::move(edit), makeSelectMenu(state), std::move(object), std::move(pathfinder), std::move(align),
+    std::vector<Menu> menus{std::move(file), std::move(edit), makeSelectMenu(state), std::move(object), app_menus_detail::makeTransformMenu(state, noDialog), std::move(pathfinder), std::move(align),
             std::move(blend), std::move(view), std::move(tool),
             std::move(window)};
     for (Menu& m : menus)

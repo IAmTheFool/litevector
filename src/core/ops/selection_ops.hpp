@@ -122,18 +122,35 @@ inline bool transform(Drawing& d, const Selection& sel, const Affine& m, bool sc
     return true;
 }
 
-inline bool flip(Drawing& d, const Selection& sel, bool horizontal)
+// The mirror and the quarter turn about the middle of the selection's box.
+inline std::optional<Affine> flipMatrix(const Drawing& d, const Selection& sel, bool horizontal)
 {
     const auto b = selectionBounds(d, sel);
-    return b && transform(d, sel, Affine::scaling(b->center(), horizontal ? -1.0 : 1.0, horizontal ? 1.0 : -1.0));
+    if (!b)
+        return std::nullopt;
+    return Affine::scaling(b->center(), horizontal ? -1.0 : 1.0, horizontal ? 1.0 : -1.0);
+}
+
+inline std::optional<Affine> quarterTurnMatrix(const Drawing& d, const Selection& sel, bool clockwise)
+{
+    const auto b = selectionBounds(d, sel);
+    if (!b)
+        return std::nullopt;
+    constexpr double kQuarter = std::numbers::pi / 2;
+    return Affine::rotation(b->center(), clockwise ? kQuarter : -kQuarter);
+}
+
+inline bool flip(Drawing& d, const Selection& sel, bool horizontal)
+{
+    const auto m = flipMatrix(d, sel, horizontal);
+    return m && transform(d, sel, *m);
 }
 
 // Turns the selection a quarter turn about the middle of its box.
 inline bool rotate90(Drawing& d, const Selection& sel, bool clockwise)
 {
-    const auto b = selectionBounds(d, sel);
-    constexpr double kQuarter = std::numbers::pi / 2;
-    return b && transform(d, sel, Affine::rotation(b->center(), clockwise ? kQuarter : -kQuarter));
+    const auto m = quarterTurnMatrix(d, sel, clockwise);
+    return m && transform(d, sel, *m);
 }
 
 inline void arrange(Drawing& d, const Selection& sel, ZMove move) { d.reorder(sel.ids(), move); }
