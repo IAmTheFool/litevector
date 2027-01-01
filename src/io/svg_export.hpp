@@ -240,7 +240,7 @@ inline void writeSvg(std::ostream& out, const Document& doc, std::size_t artboar
     out << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << width << "\" height=\"" << height
         << "\" viewBox=\"" << page.x << ' ' << page.y << ' ' << width << ' ' << height << "\">\n";
     std::size_t index = 0;
-    for (const PaintStep& step : paintSteps(doc))
+    for (const PaintStep& step : paintSteps(doc, PaintTarget::Export))
         if (step.kind == PaintStep::Kind::ClipBegin)
             putClipStart(out, *step.shape, index++);
         else if (step.kind == PaintStep::Kind::LayerBegin)

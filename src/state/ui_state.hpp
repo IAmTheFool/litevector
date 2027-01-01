@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include "core/ops/repeat_transform.hpp"
-#include "core/document/node_id.hpp"
+#include "core/document/node.hpp"
 #include "core/ops/transform_ops.hpp"
 #include "core/raster/render.hpp"
 #include "core/notice/notice.hpp"
@@ -44,11 +44,15 @@ struct UiState
     double layersScroll = 0;
     NodeId renameTarget = 0;
     unsigned layersRevision = 0;
+    // Layer Options: the layer it is for, and what the dialog shows until OK.
+    NodeId optionsTarget = 0;
+    Layer optionsDraft;
     void resetLayersView()
     {
         layersToggled.clear();
         layersScroll = 0;
         renameTarget = 0;
+        optionsTarget = 0;
         ++layersRevision;
     }
 

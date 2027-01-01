@@ -43,6 +43,7 @@ public:
         BlendMode blend = BlendMode::Normal;
         std::optional<Bounds> box; // the shape's; for a LayerBegin or ClipBegin, of all inside
         std::size_t end = 0;       // for a LayerBegin or ClipBegin: its closing step
+        bool dimmed = false;       // see PaintStep
     };
     // What an update changed: everything, the area, or (neither) nothing.
     struct Damage
@@ -89,7 +90,7 @@ private:
         return std::equal(steps.begin(), steps.end(), items_.begin(), items_.end(),
                           [](const PaintStep& a, const Item& b)
                           {
-                              return a.kind == b.kind && a.opacity == b.opacity && a.blend == b.blend &&
+                              return a.kind == b.kind && a.opacity == b.opacity && a.blend == b.blend && a.dimmed == b.dimmed &&
                                      (a.shape != nullptr) == b.shape.has_value() &&
                                      (!a.shape || a.shape->id == b.shape->id);
                           });
@@ -101,7 +102,7 @@ private:
         items_.reserve(steps.size());
         for (const PaintStep& step : steps)
         {
-            Item item{step.kind, std::nullopt, step.opacity, step.blend, std::nullopt, 0};
+            Item item{step.kind, std::nullopt, step.opacity, step.blend, std::nullopt, 0, step.dimmed};
             if (step.shape)
                 item.shape = *step.shape;
             if (step.kind == PaintStep::Kind::Shape)

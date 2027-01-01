@@ -156,6 +156,25 @@ private:
     std::vector<Change> changes_;
 };
 
+// A layer's color and switches (its name and lock are SetNodeInfoCommand's).
+class SetLayerCommand final : public Command
+{
+public:
+    SetLayerCommand(NodeId id, Layer before, Layer after) : id_(id), before_(before), after_(after) {}
+    void apply(Document& doc) override { set(doc, after_); }
+    void revert(Document& doc) override { set(doc, before_); }
+
+private:
+    void set(Document& doc, const Layer& value)
+    {
+        if (Node* n = findNode(doc, id_))
+            if (Layer* layer = std::get_if<Layer>(&n->content))
+                *layer = value;
+    }
+    NodeId id_;
+    Layer before_, after_;
+};
+
 // Several commands that are one step: applied in order, reverted in the reverse
 // order. (Between its parts the document may break a rule, an empty group for
 // one; it must be whole again when the last part is done.)

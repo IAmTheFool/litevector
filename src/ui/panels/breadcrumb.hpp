@@ -40,7 +40,7 @@ inline void paintBreadcrumb(CanvasContext& ctx, const Document& doc, const std::
         ctx.fillText(label, x, y);
         if (!last)
         {
-            crumbs.push_back({i == 0 ? NodeId{0} : trail[i], x - 4, x + w + 4});
+            crumbs.push_back({n && isLayer(n->content) ? NodeId{0} : trail[i], x - 4, x + w + 4});
             ctx.setFillColor(Color{130, 130, 135});
             ctx.fillText(">", x + w + 8, y);
         }

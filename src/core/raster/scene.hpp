@@ -149,7 +149,7 @@ inline void addShape(std::vector<Step>& out, const Shape& shape, double scale, P
 inline std::vector<Step> buildScene(const Document& doc, double scale, Point origin = {})
 {
     std::vector<Step> out;
-    for (const PaintStep& step : paintSteps(doc))
+    for (const PaintStep& step : paintSteps(doc, PaintTarget::Export))
         switch (step.kind)
         {
         case PaintStep::Kind::Shape: detail::addShape(out, *step.shape, scale, origin); break;

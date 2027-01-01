@@ -53,7 +53,7 @@ What the unit tests cannot see: drawing, input and layout. Run it after changing
 - [ ] Nested groups: group a group with a loose shape. Click selects the outer group. Arrange (Bring to Front) moves the outer group as one. Align Left with a group and a loose shape moves the group as one object (its shapes keep their gaps). Ungroup selects the members; Ungroup again on the inner group works.
 - [ ] Group and Delete: select shapes that come from two different groups plus a loose shape and Group: the groups they came out of are gone if that left them empty, and Undo brings everything back. Delete a selected group, Undo, Cut and Paste a group: the pasted group is selected as one.
 - [ ] Direct Selection on a selected group shows the anchors of all its shapes; a click on a shape outside the group selects that one shape alone.
-- [ ] Layers panel (step 2.1), on the right: layers and what is in them, top of the stack first; groups start closed (click the triangle). A click on a row selects it (`Ctrl`/`Shift` adds); on a layer row it makes that layer the active one (blue bar) and deselects. Draw a shape: it goes into the active layer. Scroll the wheel over a long list.
+- [ ] Layers panel (step 2.1), on the right: layers and what is in them, top of the stack first; groups start closed (click the triangle). A click on a row selects it (`Ctrl`/`Shift` adds); on a layer row it makes that layer the active one (its color bar gets wider) and deselects. Draw a shape: it goes into the active layer. Scroll the wheel over a long list.
 - [ ] New adds "Layer N" above the active layer and activates it. Delete removes the selection, or with nothing selected the active layer with everything in it; the last layer cannot be deleted. Up and Down move the selection among its neighbours, or the active layer among the layers. Each is one `Ctrl+Z`.
 - [ ] Rename (button, or double-click a row): the box has the name; type, Backspace, Left and Right work; Enter or OK renames, Esc or Cancel does not; one undo. While it is open, tool letters and Delete do nothing to the drawing.
 - [ ] Open a file with several layers: new shapes go to the top layer. Select Delete Anchors on points that empty one shape and trim another: one `Ctrl+Z` restores both.
@@ -192,3 +192,13 @@ On a machine that has never built LiteVector:
 - [ ] Preferences > Use preview bounds: the selection box of a thick-stroked shape grows at once; drag a handle and the painted edge follows the pointer.
 - [ ] Make a clipping mask: the box, Align and snapping follow the mask.
 - [ ] Ctrl+F and Ctrl+B put the copy just above or below the selection, in place. Ctrl+Alt+Shift+V puts one on every artboard.
+
+## Sublayers and layer options (step 13.1)
+
+- [ ] Sublayer adds a layer inside the active one; draw in it. New then adds a layer beside it. The rows are indented and open and close. Delete and Up/Down work among neighbours, each as one `Ctrl+Z`.
+- [ ] Double-click a layer (or Options): the name is filled in, the current color and switches are marked. Enter or OK applies as one `Ctrl+Z`; Esc or Cancel changes nothing.
+- [ ] Pick another color: the row bars, selection outline, box handles and Direct Selection anchors use it.
+- [ ] Dim: the layer and its sublayers fade at once, and come back with `Ctrl+Z`.
+- [ ] Template: the layer locks and its objects leave the selection; SVG, PNG and PDF leave it out. Unchecking unlocks it.
+- [ ] Print off: gone from PDF, still in PNG and SVG.
+- [ ] Group inside a sublayer and double-click into it: pressing a layer name in the breadcrumb leaves the group.

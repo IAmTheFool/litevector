@@ -70,7 +70,7 @@ TEST_CASE("canContain is the one rule of what holds what", "[tree]")
     {
         REQUIRE(canContain(parent, group));
         REQUIRE(canContain(parent, shape));
-        REQUIRE_FALSE(canContain(parent, layer));
+        REQUIRE(canContain(parent, layer) == isLayer(parent)); // sublayers
         REQUIRE_FALSE(canContain(parent, root));
     }
     REQUIRE_FALSE(canContain(shape, shape));

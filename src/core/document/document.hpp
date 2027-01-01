@@ -61,6 +61,21 @@ inline NodeId firstLayer(const Document& doc)
     const Node* r = findNode(doc, doc.root);
     return r && !r->children.empty() ? r->children.front() : 0;
 }
+// The nearest layer at or above the node (0 when there is none).
+inline NodeId layerOf(const Document& doc, NodeId id)
+{
+    for (const Node* n = findNode(doc, id); n; n = findNode(doc, n->parent))
+        if (isLayer(n->content))
+            return n->id;
+    return 0;
+}
+// The color of that layer: what its selected objects are outlined in.
+inline Rgba8 layerColorOf(const Document& doc, NodeId id)
+{
+    const Node* n = findNode(doc, layerOf(doc, id));
+    const Layer* layer = n ? std::get_if<Layer>(&n->content) : nullptr;
+    return layer ? layer->color : kLayerColors[0];
+}
 // Where the node is among its parent's children (0 when it has none).
 inline std::size_t indexInParent(const Document& doc, NodeId id)
 {

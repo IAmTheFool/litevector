@@ -50,10 +50,7 @@ inline void clickRow(AppState& s, NodeId id, bool extend)
     {
         if (iso != 0 && id != iso && !isBelow(doc, id, iso))
             s.scope.isolationRoot = 0; // a row outside the group being edited
-        NodeId layer = id;
-        for (const Node* up = findNode(doc, id); up && !isLayer(up->content); up = findNode(doc, up->parent))
-            layer = up->parent;
-        s.scope.activeLayer = layer;
+        s.scope.activeLayer = layerOf(doc, id);
         if (extend)
             s.selection.toggle(id);
         else
@@ -70,18 +67,37 @@ inline void toggleOpen(AppState& s, NodeId id)
     ++s.layersRevision;
 }
 
-// A new layer above the active one, which it replaces as the active layer.
+// A new layer above the active one, beside it, which becomes the active layer.
 inline void addLayer(AppState& s)
 {
     s.finishTool();
     pinActiveLayer(s);
     s.scope.activeLayer = s.drawing.addLayer(s.scope.activeLayer);
+    s.scope.isolationRoot = 0; // or new shapes would still go into the group
     s.selection.clear();
     ++s.layersRevision;
 }
 
-// Deletes the selection, or without one the active layer (never the last layer).
-// The layer below the deleted one becomes active.
+// A new layer inside the active one, which becomes the active layer. Nothing when
+// the active layer is hidden or locked.
+inline void addSublayer(AppState& s)
+{
+    s.finishTool();
+    pinActiveLayer(s);
+    const NodeId parent = s.scope.activeLayer;
+    const NodeId id = s.drawing.addSublayer(parent);
+    if (id == 0)
+        return;
+    s.layersToggled.erase(parent); // open, so the new layer shows
+    s.scope.activeLayer = id;
+    s.scope.isolationRoot = 0;
+    s.selection.clear();
+    ++s.layersRevision;
+}
+
+// Deletes the selection, or without one the active layer (never the last top-level
+// one). The layer below it among its siblings becomes active, else the one above,
+// else the layer it was in.
 inline void remove(AppState& s)
 {
     s.finishTool();
@@ -91,19 +107,26 @@ inline void remove(AppState& s)
     else
     {
         const NodeId id = s.scope.activeLayer;
-        const std::size_t at = indexInParent(s.drawing.document(), id);
+        const Document& doc = s.drawing.document();
+        const Node* gone = findNode(doc, id);
+        const NodeId parent = gone ? gone->parent : 0;
+        const std::size_t at = indexInParent(doc, id);
         if (s.drawing.removeLayer(id))
         {
-            const Document& doc = s.drawing.document();
-            s.scope.activeLayer = findNode(doc, doc.root)->children[at > 0 ? at - 1 : 0];
+            const std::vector<NodeId>& rest = findNode(doc, parent)->children;
+            NodeId next = 0;
+            for (std::size_t i = 0; i < rest.size(); ++i) // the nearest layer below, else the first above
+                if (isLayer(findNode(doc, rest[i])->content) && (i < at || next == 0))
+                    next = rest[i];
+            s.scope.activeLayer = next != 0 ? next : parent;
         }
     }
     s.pruneToDocument();
     ++s.layersRevision;
 }
 
-// Up or down in the stack: the selection among its siblings, or without one the
-// active layer among the layers.
+// Up or down in the stack: the selection, or without one the active layer, among
+// its siblings.
 inline void move(AppState& s, ZMove m)
 {
     s.finishTool();
@@ -154,6 +177,29 @@ inline void askRename(AppState& s, NodeId id)
     s.renameArtboard = false;
     s.namingSelection = false;
     s.openOverlay(Overlay::RenameDialog);
+}
+
+// Opens Layer Options for the layer `id`, hidden or locked ones too.
+inline void askOptions(AppState& s, NodeId id)
+{
+    const Node* n = findNode(s.drawing.document(), id);
+    const Layer* layer = n ? std::get_if<Layer>(&n->content) : nullptr;
+    if (!layer)
+        return;
+    s.optionsTarget = id;
+    s.optionsDraft = *layer;
+    s.openOverlay(Overlay::LayerOptions);
+}
+
+// The dialog's OK: the draft and the name, as one step.
+inline void confirmOptions(AppState& s, const std::string& name)
+{
+    s.finishTool();
+    pinActiveLayer(s);
+    s.drawing.setLayerOptions(s.optionsTarget, name, s.optionsDraft);
+    s.pruneToDocument(); // a template is locked: its objects leave the selection
+    ++s.layersRevision;
+    s.closeOverlay(Overlay::LayerOptions);
 }
 
 inline void confirmRename(AppState& s, const std::string& name)

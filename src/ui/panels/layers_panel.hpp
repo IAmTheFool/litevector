@@ -6,14 +6,16 @@
 #include <vector>
 #include "liteui.hpp"
 #include "state/layer_commands.hpp"
+#include "ui/color_convert.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/button.hpp"
 
 // The Layers panel: the layers and what is in them, top of the stack
-// first, with buttons to add, delete, move and rename. The list is one canvas
+// first, with buttons to add (beside or inside), delete, move, rename and set options. The list is one canvas
 // that paints only the rows in view. Press a row to select it (Ctrl or Shift
 // adds), its triangle to open or close it, the eye to show or hide it, the lock
-// to lock or unlock it, double-click to rename.
+// to lock or unlock it, double-click to rename (a layer: its options). The bar at
+// the left is the color of the row's layer, wider on the active layer.
 // Pinned in memory: the callbacks capture `this`.
 class LayersPanel
 {
@@ -101,7 +103,13 @@ private:
         list.onDoubleClick = [this](PointerEvent& e)
         {
             if (const auto row = rowAt(e.y); row && !onArrow(*row, e.x) && e.x < width_ - 2 * kIcon)
-                layercmd::askRename(state_, row->id);
+            {
+                const Node* n = findNode(state_.drawing.document(), row->id);
+                if (n && isLayer(n->content))
+                    layercmd::askOptions(state_, row->id);
+                else
+                    layercmd::askRename(state_, row->id);
+            }
         };
         list.onWheel = [this](WheelEvent& e)
         {
@@ -144,11 +152,8 @@ private:
                 ctx.setFillColor(Color{62, 62, 68});
                 ctx.fillRect(0, y, ctx.width(), kRow);
             }
-            if (r.id == active)
-            {
-                ctx.setFillColor(Color{40, 140, 255});
-                ctx.fillRect(0, y, 3, kRow);
-            }
+            ctx.setFillColor(toColor(layerColorOf(doc, r.id)));
+            ctx.fillRect(0, y, r.id == active ? 6.0f : 3.0f, kRow);
             if (r.container && !n->children.empty())
                 triangle(ctx, x + kArrow / 2 + 1, y + kRow / 2, r.open);
             ctx.save(); // a long name stops short of the icons
@@ -234,7 +239,7 @@ private:
         ctx.fill();
     }
 
-    // Two rows: one does not fit the panel's width.
+    // Three rows: fewer do not fit the panel's width.
     View makeButtons()
     {
         View box;
@@ -243,12 +248,16 @@ private:
         box.style.padding = EdgeInsets{6, 6, 6, 6};
         View edit = buttonRow();
         add(edit, "New", [this] { layercmd::addLayer(state_); });
+        add(edit, "Sublayer", [this] { layercmd::addSublayer(state_); });
         add(edit, "Delete", [this] { layercmd::remove(state_); });
-        add(edit, "Rename", [this] { layercmd::askRename(state_, layercmd::target(state_)); });
+        View about = buttonRow();
+        add(about, "Rename", [this] { layercmd::askRename(state_, layercmd::target(state_)); });
+        add(about, "Options", [this] { layercmd::askOptions(state_, state_.scope.layer(state_.drawing.document())); });
         View order = buttonRow();
         add(order, "Up", [this] { layercmd::move(state_, ZMove::Forward); });
         add(order, "Down", [this] { layercmd::move(state_, ZMove::Backward); });
         box.addChild(std::move(edit));
+        box.addChild(std::move(about));
         box.addChild(std::move(order));
         return box;
     }

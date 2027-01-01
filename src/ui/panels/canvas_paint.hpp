@@ -98,13 +98,14 @@ inline DirtyRect toLayerBounds(const std::optional<Bounds>& b)
 inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkCache& cache, const Bounds& area,
                          bool outline, float px, NodeId isolation)
 {
-    auto draw = [&](const Shape& s, const std::optional<Bounds>& box)
+    auto draw = [&](const Shape& s, const std::optional<Bounds>& box, bool dimmed = false)
     {
         // A blend mode mixes the shape as a whole, fill and stroke together.
         const bool blended = !outline && s.style.blend != BlendMode::Normal && drawable(s);
         if (blended)
             ctx.beginLayer(1.0f, toLayerBlend(s.style.blend), toLayerBounds(box));
-        drawShape(ctx, s, outline, px, isolation == 0 || isBelow(doc, s.id, isolation) ? 1.0f : 0.3f);
+        const float inScope = isolation == 0 || isBelow(doc, s.id, isolation) ? 1.0f : 0.3f;
+        drawShape(ctx, s, outline, px, dimmed ? inScope * 0.5f : inScope);
         if (blended)
             ctx.endLayer();
     };
@@ -123,7 +124,7 @@ inline void paintPicture(CanvasContext& ctx, const Document& doc, const ArtworkC
         {
         case PaintStep::Kind::Shape:
             if (seen && item.shape)
-                draw(*item.shape, item.box);
+                draw(*item.shape, item.box, item.dimmed);
             break;
         case PaintStep::Kind::ClipBegin:
             if (!seen || !item.shape)

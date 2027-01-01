@@ -58,6 +58,16 @@ struct PaintStep
     const ::Shape* shape = nullptr;
     float opacity = 1.0f;
     BlendMode blend = BlendMode::Normal;
+    bool dimmed = false; // a Shape on a dimmed layer: the canvas paints it faded
+};
+
+// Where the picture is going. Template layers are only for the canvas, and layers
+// that do not print are also left out of print (the PDF).
+enum class PaintTarget
+{
+    Canvas,
+    Export,
+    Print,
 };
 
 // Whether anything shown below this node has a blend mode.
@@ -80,16 +90,22 @@ inline bool blendsBelow(const Document& doc, const Node& n)
 // listed as a shape; begins and ends always pair up. When anything blends, the
 // whole picture is one layer, so that it mixes with itself and not with the page
 // (the SVG has no page either), and so is each clip group that holds a blend.
-inline std::vector<PaintStep> paintSteps(const Document& doc)
+inline std::vector<PaintStep> paintSteps(const Document& doc, PaintTarget target = PaintTarget::Canvas)
 {
     std::vector<PaintStep> out;
-    auto visit = [&](auto&& self, NodeId id) -> void
+    auto visit = [&](auto&& self, NodeId id, bool dimmed) -> void
     {
         const Node* n = findNode(doc, id);
         if (!n || !n->info.visible)
             return;
+        if (const Layer* layer = std::get_if<Layer>(&n->content))
+        {
+            if ((target != PaintTarget::Canvas && layer->isTemplate) || (target == PaintTarget::Print && !layer->printable))
+                return;
+            dimmed = dimmed || layer->dim;
+        }
         if (const Shape* s = std::get_if<Shape>(&n->content))
-            out.push_back({PaintStep::Kind::Shape, s});
+            out.push_back({PaintStep::Kind::Shape, s, 1.0f, BlendMode::Normal, dimmed});
         const Group* group = std::get_if<Group>(&n->content);
         const Shape* mask = clipMaskOf(doc, *n);
         if (mask && !isVisible(doc, mask->id))
@@ -104,12 +120,12 @@ inline std::vector<PaintStep> paintSteps(const Document& doc)
             out.push_back({PaintStep::Kind::ClipBegin, mask});
         for (NodeId c : n->children)
             if (!mask || c != mask->id)
-                self(self, c);
+                self(self, c, dimmed);
         if (mask)
             out.push_back({PaintStep::Kind::ClipEnd, nullptr});
         if (layered)
             out.push_back({PaintStep::Kind::LayerEnd, nullptr});
     };
-    visit(visit, doc.root);
+    visit(visit, doc.root, false);
     return out;
 }

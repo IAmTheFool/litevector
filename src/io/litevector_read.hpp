@@ -100,6 +100,16 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
     }
     else if (kind == 'L')
         out.content = Layer{};
+    else if (kind == 'Y') // a layer with its options
+    {
+        int r = 0, g = 0, b = 0;
+        Layer layer;
+        if (!t.readInt(r) || !t.readInt(g) || !t.readInt(b) || std::min({r, g, b}) < 0 || std::max({r, g, b}) > 255 ||
+            !readFlag(t, layer.printable) || !readFlag(t, layer.isTemplate) || !readFlag(t, layer.dim))
+            return false;
+        layer.color = Rgba8{static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b)};
+        out.content = layer;
+    }
     else if (kind == 'G')
         out.content = Group{1.0f, static_cast<BlendMode>(blend)};
     else if (kind == 'H') // a see-through group: its opacity comes first

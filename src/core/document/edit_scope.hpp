@@ -69,8 +69,8 @@ struct EditScope
         return true;
     }
 
-    // Where the isolation root sits: the layer it is on, then each group down to
-    // the root itself. Empty when not inside a group.
+    // Where the isolation root sits: the layers it is on, outermost first, then
+    // each group down to the root itself. Empty when not inside a group.
     std::vector<NodeId> trail(const Document& doc) const
     {
         std::vector<NodeId> out;

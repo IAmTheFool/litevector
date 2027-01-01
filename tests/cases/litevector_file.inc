@@ -202,7 +202,10 @@ TEST_CASE("litevector refuses a tree that breaks the rules", "[io][litevector][g
     REQUIRE(parsed(fileWith(shape)).has_value());
     REQUIRE(parsed(fileWith("G 1 0 0  1\n" + shape)).has_value());
     REQUIRE_FALSE(parsed(fileWith("G 1 0 0  0\n")).has_value());            // an empty group
-    REQUIRE_FALSE(parsed(fileWith("L 1 0 0  0\n")).has_value());            // a layer in a layer
+    REQUIRE(parsed(fileWith("L 1 0 0  0\n")).has_value());                  // a sublayer
+    REQUIRE_FALSE(parsed(fileWith("G 1 0 0  1\nL 1 0 0  0\n")).has_value()); // a layer in a group
+    REQUIRE_FALSE(parsed(fileWith("Y 1 0 0  300 0 0 1 0 0 0\n")).has_value()); // a color out of range
+    REQUIRE_FALSE(parsed(fileWith("Y 1 0 0  0 0 0 2 0 0 0\n")).has_value());   // print must be 0 or 1
     REQUIRE_FALSE(parsed(fileWith("Q 1 0 0  0\n")).has_value());            // a kind that does not exist
     REQUIRE_FALSE(parsed(fileWith("G 2 0 0  1\n" + shape)).has_value());    // visible must be 0 or 1
     REQUIRE_FALSE(parsed(fileWith("G 1 0 300  1\n" + shape)).has_value());  // a name over the limit

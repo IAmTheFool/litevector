@@ -13,6 +13,7 @@ LITEVECTOR1
 ...
 <layerCount>
 L <visible> <locked> <name> <childCount>
+Y <visible> <locked> <name> <r> <g> <b> <print> <template> <dim> <childCount>
 G <visible> <locked> <name> <childCount>
 S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint> <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
 <closed> <anchorCount>
@@ -36,6 +37,9 @@ for older files); see rule 16 of `architecture.md`.
 | `x y width height` | an artboard's position and size in document units | `x`, `y` within 10,000,000 of 0; size whole numbers, 1 to 16384 |
 | `layerCount` | layers at the top level | 1 or more; the file must hold exactly this many |
 | `L`, `G`, `H`, `S`, `M` | the kind of node: layer, group, shape, or a shape that is its group's clipping mask (written like `S`); `H` is a see-through group: like `G`, with its opacity (0 up to, not including, 1) before the child count | anything else rejects the file |
+| `Y` | a layer whose options differ from the defaults (a plain `L` layer has color 40 140 255, prints, is not a template and is not dimmed) | |
+| `r g b` | `Y` only: the layer's selection color | 0 to 255; anything else rejects the file |
+| `print`, `template`, `dim` | `Y` only: included in PDF; left out of every export; painted faded on the canvas | `0` or `1` |
 | `visible`, `locked` | the node's flags (not acted on by the canvas yet) | `0` or `1` |
 | `name` | written as `<length> <bytes>`: the length in bytes, one space, then exactly that many bytes (so it may hold spaces); `0 ` for none | length 0 to 256; no control characters |
 | `childCount` | nodes inside this layer or group | whole number; a group needs at least 1; a layer may have 0 |
@@ -61,9 +65,9 @@ The path itself is always stored in full. `live` is only read when the path stil
 | `inX inY`, `outX outY` | the two Bézier handles as **offsets from the anchor**; `0 0` means "no handle" | finite numbers |
 | `smooth` | `1`: the handles are kept on one line (dragging one turns the other); `0`: a corner | `0` or `1` |
 
-The tree must keep the rules of `architecture.md` rule 24: a layer holds groups and
+The tree must keep the rules of `architecture.md` rule 24: a layer holds layers, groups and
 shapes, a group holds groups and shapes and is never empty, a shape holds nothing, and it
-is at most 64 levels deep (the layer is level 1). The reader refuses anything else.
+is at most 64 levels deep (a top-level layer is level 1). The reader refuses anything else.
 
 A path is a list of anchors joined by cubic Bézier segments: segment *i* runs
 from anchor *i* to anchor *i + 1* with control points `pos + out` and

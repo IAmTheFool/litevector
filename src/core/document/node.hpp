@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string>
 #include <variant>
@@ -22,8 +23,15 @@ struct Root // hidden; its children are the layers
 {
     friend bool operator==(const Root&, const Root&) = default;
 };
-struct Layer // a top-level container
+// The colors new layers take in turn. The first is the selection blue.
+inline constexpr std::array<Rgba8, 9> kLayerColors{{{40, 140, 255}, {235, 70, 70}, {60, 190, 90}, {230, 180, 20}, {190, 80, 220},
+                                                    {20, 185, 190}, {240, 130, 40}, {235, 90, 160}, {130, 135, 145}}};
+struct Layer // a container directly under the root or another layer
 {
+    Rgba8 color = kLayerColors[0]; // of the selection on it; always opaque
+    bool printable = true;         // off: left out of the PDF
+    bool isTemplate = false;       // for tracing: locked when set, and left out of every export
+    bool dim = false;              // painted faded on the canvas
     friend bool operator==(const Layer&, const Layer&) = default;
 };
 struct Group // children, and how see-through they are as ONE picture
@@ -89,13 +97,15 @@ inline bool isGroup(const NodeContent& c) { return std::holds_alternative<Group>
 inline bool isLayer(const NodeContent& c) { return std::holds_alternative<Layer>(c); }
 inline bool isRoot(const NodeContent& c) { return std::holds_alternative<Root>(c); }
 
-// Which node may hold which: the root holds layers, a layer and a group hold groups
-// and shapes, a shape holds nothing. The one place that rule is written.
+// Which node may hold which: the root holds layers, a layer holds layers, groups and
+// shapes, a group holds groups and shapes, a shape holds nothing. The one place that rule is written.
 inline bool canContain(const NodeContent& parent, const NodeContent& child)
 {
     if (isRoot(parent))
         return isLayer(child);
-    if (isLayer(parent) || isGroup(parent))
+    if (isLayer(parent))
+        return isLayer(child) || isGroup(child) || isShape(child);
+    if (isGroup(parent))
         return isGroup(child) || isShape(child);
     return false;
 }

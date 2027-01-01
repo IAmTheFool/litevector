@@ -24,7 +24,9 @@
 //   <x> <y> <width> <height> <name>              (one line per artboard)
 //   <layerCount>
 //   then each layer, and everything in it, as nodes:
-//   L <visible> <locked> <name> <childCount>     a layer, then its children
+//   L <visible> <locked> <name> <childCount>     a layer, then its children (sublayers too)
+//   Y <visible> <locked> <name> <r> <g> <b> <print> <template> <dim> <childCount>
+//                                                a layer whose options differ from the defaults
 //   G <visible> <locked> <name> <childCount>     a group, then its children
 //   S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask)
 //   H <visible> <locked> <name> <opacity> <childCount>    (a see-through G)
@@ -189,7 +191,9 @@ inline void putNode(std::ostream& out, const Document& doc, const Node& n)
     }
     if (const TextObject* text = shape ? textOf(*shape) : nullptr)
         detail::putText(out, *text);
-    out.put(isLayer(n.content) ? 'L' : (group ? (faded ? 'H' : 'G') : (shape && shape->clipping ? 'M' : 'S')));
+    const Layer* layer = std::get_if<Layer>(&n.content);
+    const bool options = layer && !(*layer == Layer{}); // Y: a layer whose options are not the defaults
+    out.put(layer ? (options ? 'Y' : 'L') : (group ? (faded ? 'H' : 'G') : (shape && shape->clipping ? 'M' : 'S')));
     out.put(' ');
     textnum::putInt(out, n.info.visible ? 1 : 0);
     out.put(' ');
@@ -201,6 +205,15 @@ inline void putNode(std::ostream& out, const Document& doc, const Node& n)
     {
         putShapeBody(out, *s);
         return;
+    }
+    if (options)
+    {
+        for (const int v : {int{layer->color.r}, int{layer->color.g}, int{layer->color.b}, layer->printable ? 1 : 0,
+                            layer->isTemplate ? 1 : 0, layer->dim ? 1 : 0})
+        {
+            textnum::putInt(out, v);
+            out.put(' ');
+        }
     }
     if (faded)
     {

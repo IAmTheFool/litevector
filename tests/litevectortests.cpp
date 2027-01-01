@@ -332,3 +332,4 @@ bool sameShapes(const A& a, const B& b)
 #include "state/shortcut_editing.hpp"
 #include "cases/shortcuts.inc"
 #include "cases/bounds_paste.inc"
+#include "cases/sublayers.inc"

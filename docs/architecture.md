@@ -13,9 +13,10 @@ src/
 ├── app/              App: wires the state, the root view and the window together
 ├── ui/               everything that touches liteui widgets
 │   ├── panels/       one class per screen region or overlay (bars, tool strip, canvas, color popup,
-│   │                 dialogs); members of RootView. The canvas is six files: canvas_panel (view setup, drop), canvas_pointer (pointer handling),
+│   │                 dialogs); members of RootView. The canvas is seven files: canvas_panel (view setup, drop), canvas_pointer (pointer handling),
 │   │                 canvas_paint (backdrop, page, scrollbars), shape_paint (one shape),
-│   │                 canvas_overlay (selection, anchors, handles, marquee), page_geometry
+│   │                 canvas_overlay (the tool's marquee, paths and marks),
+│   │                 selection_overlay (selection, anchors, handles), page_geometry
 │   ├── text/         the GlyphOutliner that asks liteui for font outlines
 │   ├── widgets/      reusable widgets, as plain functions returning a View (fill/stroke widget,
 │   │                 slider, swatch, toggle button, tool icons, menus)
@@ -137,7 +138,7 @@ The document is a tree of layers, groups and shapes (rule 24); the design and th
 
 23. **Geometry is `double`, drawing is `float`.** Points, bounds, transforms, Béziers, hit testing, tools and the viewport use `double`. `ui/` narrows with `toF()` (`ui/to_float.hpp`) at the call into liteui and nowhere earlier. Paint values (stroke width, opacity, colors) are still `float`.
 
-24. **The document is a tree, held as a table.** `Document` (`core/document/document.hpp`) is `unordered_map<NodeId, Node>`: each `Node` lists its children by id, bottom first, and holds a `Root`, `Layer`, `Group` or `Shape` (`node.hpp`). The rules, which `validateDocument()` (`document_check.hpp`) checks and `document_tree.inc` runs after every step: the root holds only layers, a layer or a group holds groups and shapes, a shape holds nothing (`canContain` is the one place that is written); a group is never empty (taking its last shape takes it too); the tree is at most `kMaxDepth` (64) levels deep; there is always one layer and one artboard; a shape's own `id` equals its node's; no node has a transform (moving a shape changes its anchors, rule 12). Names are at most `kMaxNameBytes` with no control characters. Ids are handed out by `Drawing` and never reused while a document is open.
+24. **The document is a tree, held as a table.** `Document` (`core/document/document.hpp`) is `unordered_map<NodeId, Node>`: each `Node` lists its children by id, bottom first, and holds a `Root`, `Layer`, `Group` or `Shape` (`node.hpp`). The rules, which `validateDocument()` (`document_check.hpp`) checks and `document_tree.inc` runs after every step: the root holds only layers, a layer holds layers, groups and shapes, a group holds groups and shapes, a shape holds nothing (`canContain` is the one place that is written); a group is never empty (taking its last shape takes it too); the tree is at most `kMaxDepth` (64) levels deep; there is always one layer and one artboard; a shape's own `id` equals its node's; no node has a transform (moving a shape changes its anchors, rule 12). Names are at most `kMaxNameBytes` with no control characters. Ids are handed out by `Drawing` and never reused while a document is open.
 25. **Walk the tree, never the table.** The table has no order. The drawing order is the depth-first walk (`walkNodes`, `allShapes`), bottom to top: `Drawing::shapes()` is that list, and painting and hit testing use it. A `Subtree` is a plain copy of part of the tree (without ids, or with them for undo), and is what the clipboard, the file reader and `RemoveNodesCommand` hold. Structural edits (group, ungroup, arrange, delete) are planned in `structure_ops.hpp` as a command and run by `Drawing`; they take node ids (a group in the list is one thing that moves whole), skip what is hidden or locked, and remove the groups they leave empty (`emptiedGroups`; delete uses `coverRoots` for the same).
 
 ## Boolean engine

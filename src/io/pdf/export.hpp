@@ -102,7 +102,7 @@ inline std::size_t putArtwork(Painter& painter, const Document& doc)
 {
     std::vector<Content> stack(1); // the top is what is being painted into
     std::vector<PaintStep> layers; // the open ones
-    for (const PaintStep& step : paintSteps(doc))
+    for (const PaintStep& step : paintSteps(doc, PaintTarget::Print))
         switch (step.kind)
         {
         case PaintStep::Kind::Shape: putShape(painter, stack.back(), *step.shape); break;

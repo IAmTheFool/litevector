@@ -148,6 +148,16 @@ public:
         run(structure::insertLayer(document_, above, id));
         return id;
     }
+    // A new layer inside `parent`; its id, or 0 when nothing can be put there.
+    NodeId addSublayer(NodeId parent)
+    {
+        commitEdit();
+        return runIfAny(structure::insertSublayer(document_, parent, nextId_)) ? nextId_++ : 0;
+    }
+    bool setLayerOptions(NodeId id, const std::string& name, const Layer& options)
+    {
+        return runIfAny(structure::setLayerOptions(document_, id, name, options));
+    }
     bool removeLayer(NodeId id) { return runIfAny(structure::removeLayer(document_, id)); }
     bool moveLayer(NodeId id, ZMove move) { return runIfAny(structure::moveLayer(document_, id, move)); }
     bool rename(NodeId id, const std::string& name) { return runIfAny(structure::rename(document_, id, name)); }
