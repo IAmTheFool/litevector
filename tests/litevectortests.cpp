@@ -331,3 +331,4 @@ bool sameShapes(const A& a, const B& b)
 #include "core/input/key_map.hpp"
 #include "state/shortcut_editing.hpp"
 #include "cases/shortcuts.inc"
+#include "cases/bounds_paste.inc"

@@ -12,7 +12,7 @@ namespace xformcmd
 // What the fields show for the selection, or nothing when it has no editable shape.
 inline std::optional<xform::Frame> frame(const AppState& s)
 {
-    const auto b = selops::selectionBounds(s.drawing, s.selection);
+    const auto b = selops::selectionBounds(s.drawing, s.selection, s.previewBounds);
     if (!b)
         return std::nullopt;
     return xform::frameOf(*b, s.transformRef);
@@ -22,9 +22,10 @@ inline std::optional<xform::Frame> frame(const AppState& s)
 // selected, the value is not usable, or it is what it already is.
 inline bool apply(AppState& s, xform::Field field, double value)
 {
-    const auto b = selops::selectionBounds(s.drawing, s.selection);
-    if (!b)
+    const auto box = selops::selectionBox(s.drawing, s.selection, s.previewBounds);
+    if (!box)
         return false;
+    const Bounds* b = &box->visible;
     const xform::Frame f = xform::frameOf(*b, s.transformRef);
     const double now = field == xform::Field::X       ? f.x
                        : field == xform::Field::Y     ? f.y
@@ -33,9 +34,10 @@ inline bool apply(AppState& s, xform::Field field, double value)
                                                        : 0.0; // an angle is always "turn by"
     if (std::fabs(value - now) < 1e-9)
         return false;
-    const auto m = xform::affineFor(*b, s.transformRef, field, value, s.transformLinked);
+    auto m = xform::affineFor(*b, s.transformRef, field, value, s.transformLinked);
     if (!m)
         return false;
+    m = fitToVisible(*box, *m, s.scaleStrokes);
     s.finishTool();
     if (!selops::transform(s.drawing, s.selection, *m, s.scaleStrokes))
         return false;
@@ -47,7 +49,7 @@ inline bool apply(AppState& s, xform::Field field, double value)
 // as they were when the drag began, so an angle is the whole turn, not one more.
 struct Drag
 {
-    Bounds box;
+    ObjectBox box;
     std::vector<Shape> start;
     mutable std::optional<Affine> applied = std::nullopt; // the last value taken
 };
@@ -56,7 +58,7 @@ struct Drag
 inline std::optional<Drag> beginDrag(AppState& s)
 {
     s.finishTool();
-    const auto b = selops::selectionBounds(s.drawing, s.selection);
+    const auto b = selops::selectionBox(s.drawing, s.selection, s.previewBounds);
     if (!b)
         return std::nullopt;
     Drag drag{*b, selops::selectedShapes(s.drawing, s.selection)};
@@ -70,9 +72,10 @@ inline std::optional<Drag> beginDrag(AppState& s)
 // A value the field cannot take (a width of 0) leaves the shapes as they are.
 inline void dragTo(AppState& s, const Drag& drag, xform::Field field, double value)
 {
-    const auto m = xform::affineFor(drag.box, s.transformRef, field, value, s.transformLinked);
+    auto m = xform::affineFor(drag.box.visible, s.transformRef, field, value, s.transformLinked);
     if (!m)
         return;
+    m = fitToVisible(drag.box, *m, s.scaleStrokes);
     drag.applied = *m;
     for (Shape shape : drag.start)
     {

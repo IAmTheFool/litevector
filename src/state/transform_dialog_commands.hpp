@@ -89,7 +89,7 @@ inline Fields fields(const AppState& s)
     };
     const auto center = [&](std::size_t i)
     {
-        const auto box = selops::selectionBounds(s.drawing, s.selection);
+        const auto box = selops::selectionBounds(s.drawing, s.selection, s.previewBounds);
         const Point p = box ? xform::refPoint(*box, s.transformRef) : Point{};
         set(i, "Center X (" + unit + ")", length(p.x));
         set(i + 1, "Center Y (" + unit + ")", length(p.y));
@@ -153,7 +153,7 @@ inline bool confirm(AppState& s, const std::array<std::string, kFields>& typed, 
     }
 
     // The center as the field shows it is the exact point, not its rounded text.
-    const auto box = selops::selectionBounds(s.drawing, s.selection);
+    const auto box = selops::selectionBounds(s.drawing, s.selection, s.previewBounds);
     const auto center = [&](std::size_t i)
     {
         Point p{n[i], n[i + 1]};

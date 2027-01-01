@@ -2,9 +2,27 @@
 #include <algorithm>
 #include <unordered_set>
 #include <vector>
+#include "core/document/object_bounds.hpp"
 #include "core/document/path_geometry.hpp"
 #include "core/document/scope.hpp"
 #include "core/geometry/snap.hpp"
+
+// The box of the part of a shape that shows through the masks above it.
+inline std::optional<Bounds> clippedBounds(const Document& doc, const Shape& s, bool preview)
+{
+    auto box = shapeBounds(s, preview);
+    const Node* n = findNode(doc, s.id);
+    for (n = n ? findNode(doc, n->parent) : nullptr; box && n; n = findNode(doc, n->parent))
+        if (const Shape* mask = clipMaskOf(doc, *n); mask && mask->id != s.id && isVisible(doc, mask->id))
+            if (const auto m = pathsBounds(mask->subpaths))
+            {
+                if (!box->intersects(*m))
+                    return std::nullopt;
+                box = Bounds{std::max(box->x0, m->x0), std::max(box->y0, m->y0),
+                             std::min(box->x1, m->x1), std::min(box->y1, m->y1)};
+            }
+    return box;
+}
 
 // What there is to snap to in a document: the guides, the artboards' edges and
 // centers, and the shown shapes (their box edges and centers, their anchors), except
@@ -35,14 +53,14 @@ inline SnapTargets gatherSnapTargets(const Document& doc, const std::vector<Node
     {
         if (skip.contains(s->id))
             continue;
-        if (const auto b = pathsBounds(s->subpaths))
+        if (const auto b = clippedBounds(doc, *s, settings.previewBounds))
         {
             t.xs.insert(t.xs.end(), {b->x0, b->center().x, b->x1});
             t.ys.insert(t.ys.end(), {b->y0, b->center().y, b->y1});
         }
         for (const Path& p : s->subpaths)
             for (const Anchor& a : p.anchors)
-                if (t.points.size() < kMaxSnapPoints)
+                if (t.points.size() < kMaxSnapPoints && insideClips(doc, s->id, a.pos))
                 {
                     t.points.push_back(a.pos);
                     t.xs.push_back(a.pos.x);

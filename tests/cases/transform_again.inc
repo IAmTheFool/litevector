@@ -13,7 +13,7 @@ struct AgainRig
         s.selection.only(id);
     }
     std::size_t count() const { return s.drawing.shapes().size(); }
-    Bounds box() const { return *selops::selectionBounds(s.drawing, s.selection); }
+    Bounds box() const { return valueOf(selops::selectionBounds(s.drawing, s.selection)); }
     std::array<std::string, xformcmd::kFields> typed(xformcmd::Command c)
     {
         s.transformCommand = c;
@@ -89,10 +89,10 @@ TEST_CASE("Transform Each works about every object's own point", "[transform]")
     t[1] = "50";
     t[2] = "10";
     REQUIRE(xformcmd::confirm(r.s, t, false));
-    REQUIRE(sameBox(*pathsBounds(r.s.drawing.find(r.id)->subpaths), 105, 20, 115, 40));
-    REQUIRE(sameBox(*pathsBounds(r.s.drawing.find(other)->subpaths), 315, 20, 325, 40));
+    REQUIRE(sameBox(valueOf(pathsBounds(r.s.drawing.find(r.id)->subpaths)), 105, 20, 115, 40));
+    REQUIRE(sameBox(valueOf(pathsBounds(r.s.drawing.find(other)->subpaths)), 315, 20, 325, 40));
     xformcmd::again(r.s); // again about their new centers, not the first ones
-    REQUIRE(sameBox(*pathsBounds(r.s.drawing.find(r.id)->subpaths), 117.5, 25, 122.5, 35));
+    REQUIRE(sameBox(valueOf(pathsBounds(r.s.drawing.find(r.id)->subpaths)), 117.5, 25, 122.5, 35));
 }
 
 TEST_CASE("Alt-drag copies as one step, and Transform Again repeats it", "[transform]")

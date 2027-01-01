@@ -98,12 +98,12 @@ struct AppState : DocumentSession, ToolState, UiState
     // What a tool may touch, as it is right now.
     ToolContext toolContext() { return ToolContext{drawing, selection, style, scope, viewport.pxScale(), outlineMode, options, snapSettings(), target == ColorTarget::Stroke,
                                                  [this](const ShapeStyle& s, bool frontOnly) { styleedit::adoptStyle(*this, *this, s, frontOnly); },
-                                                 fonts, font, scaleStrokes, align.to == AlignTo::Key, &lastTransform}; }
+                                                 fonts, font, scaleStrokes, align.to == AlignTo::Key, &lastTransform, previewBounds}; }
 
     // What the pointer snaps to: guides if shown, and the grid if shown (as drawn at this zoom).
     SnapSettings snapSettings() const
     {
-        return {snapEnabled, showGuides, showGrid ? ruler::gridSpacingFor(gridSpacing, viewport.pxScale()) : 0.0};
+        return {snapEnabled, showGuides, showGrid ? ruler::gridSpacingFor(gridSpacing, viewport.pxScale()) : 0.0, previewBounds};
     }
 
     // Chooses a tool. Whatever the old one had half done (the Pen's open path) is

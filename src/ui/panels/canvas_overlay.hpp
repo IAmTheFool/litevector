@@ -77,9 +77,9 @@ inline void selectionOutlines(CanvasContext& ctx, const Drawing& d, const Select
 }
 
 // The Select tool: the box around the selection and its eight scale handles.
-inline void selectionBox(CanvasContext& ctx, const Drawing& d, const Selection& sel, float px)
+inline void selectionBox(CanvasContext& ctx, const Drawing& d, const Selection& sel, float px, bool preview)
 {
-    const auto box = selops::selectionBounds(d, sel);
+    const auto box = selops::selectionBounds(d, sel, preview);
     if (!box)
         return;
     ctx.setStrokeColor(kBlue);
@@ -263,7 +263,7 @@ inline void gradientLine(CanvasContext& ctx, const Drawing& d, const Selection& 
 
 // Paints all the overlays, in document units (the transform is set up here).
 inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Drawing& d, const Selection& sel, ToolId tool,
-                          const ToolOverlay& toolOv, bool outlineMode, bool strokeTarget)
+                          const ToolOverlay& toolOv, bool outlineMode, bool strokeTarget, bool previewBounds = false)
 {
     const float px = 1.0f / pg.k;
     ctx.save();
@@ -286,7 +286,7 @@ inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Draw
     if (!toolOv.textCaret || toolOv.textInFrame) // over typed letters, outlines only get in the way
         overlay_paint::selectionOutlines(ctx, d, sel, px);
     if (tool == ToolId::Select)
-        overlay_paint::selectionBox(ctx, d, sel, px);
+        overlay_paint::selectionBox(ctx, d, sel, px, previewBounds);
     else if (toolShowsAnchors(tool))
         overlay_paint::anchorsAndHandles(ctx, d, sel, px);
     else if (tool == ToolId::Gradient)

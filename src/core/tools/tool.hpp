@@ -122,6 +122,7 @@ struct ToolContext
     bool scaleStrokes = false;            // scaling a shape scales its stroke too
     bool picksKeyObject = false;          // Align To is Key Object: a click picks the key
     std::optional<xform::Repeat>* lastTransform = nullptr; // what Transform Again repeats
+    bool previewBounds = false; // boxes include strokes
 
     // What counts as being on a shape right now (see HitMode).
     HitMode hitMode() const { return outlineView ? HitMode::Outline : HitMode::Painted; }

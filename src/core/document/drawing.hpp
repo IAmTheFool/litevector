@@ -50,6 +50,16 @@ public:
         runIfAny(structure::insertOnTop(document_, std::move(trees), parent, nextId_, topIds));
         return topIds;
     }
+    // addSubtrees at a place in the drawing order (see structure::insertAt). Empty
+    // when they do not fit there.
+    std::vector<NodeId> insertSubtrees(std::vector<Subtree> trees, NodeId parent, std::size_t index)
+    {
+        commitEdit();
+        std::vector<NodeId> topIds;
+        if (!runIfAny(structure::insertAt(document_, std::move(trees), parent, index, nextId_, topIds)))
+            topIds.clear();
+        return topIds;
+    }
     // Removes these shapes (those that exist and can be edited), or those of these
     // groups, and the groups left with none, as one undo step.
     void removeShapes(const std::vector<NodeId>& ids)

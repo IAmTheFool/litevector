@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <vector>
 #include "core/document/drawing.hpp"
 #include "core/document/shape_transform.hpp"
@@ -15,6 +16,7 @@
 struct Clipboard
 {
     std::vector<Subtree> items;
+    Point origin{}; // the corner of the artboard they were copied from
     bool empty() const { return items.empty(); }
 };
 
@@ -34,7 +36,20 @@ inline std::vector<Subtree> selectedSubtrees(const Drawing& d, const Selection& 
     return out;
 }
 
-inline Clipboard copy(const Drawing& d, const Selection& sel) { return Clipboard{selectedSubtrees(d, sel)}; }
+inline Clipboard copy(const Drawing& d, const Selection& sel, std::size_t artboard = 0)
+{
+    const auto& boards = d.document().artboards;
+    const Artboard& a = boards[artboardIndex(d.document(), artboard)];
+    return Clipboard{selectedSubtrees(d, sel), Point{static_cast<double>(a.x), static_cast<double>(a.y)}};
+}
+
+inline void offsetTree(Subtree& t, Point offset)
+{
+    if (Shape* s = std::get_if<Shape>(&t.content))
+        transformShape(*s, Affine::translation(offset));
+    for (Subtree& c : t.children)
+        offsetTree(c, offset);
+}
 
 // Puts copies of `items` on top inside `parent` (see Drawing::addSubtrees), moved by
 // `offset`, as one step, and selects them. Groups are kept: what was a group is a
@@ -45,16 +60,51 @@ inline bool paste(Drawing& d, Selection& sel, const std::vector<Subtree>& items,
     if (items.empty())
         return false;
     std::vector<Subtree> fresh = items;
-    auto move = [&](auto&& self, Subtree& t) -> void
-    {
-        if (Shape* s = std::get_if<Shape>(&t.content))
-            transformShape(*s, Affine::translation(offset));
-        for (Subtree& c : t.children)
-            self(self, c);
-    };
     for (Subtree& t : fresh)
-        move(move, t);
+        offsetTree(t, offset);
     sel.set(d.addSubtrees(std::move(fresh), parent));
+    return true;
+}
+
+// Paste in Front and Paste in Back: where they were copied from, just above the
+// topmost selected thing or just below the bottom one. With nothing selected, at
+// the top or bottom of `parent`.
+inline bool pasteOrdered(Drawing& d, Selection& sel, const std::vector<Subtree>& items, bool front, NodeId parent)
+{
+    if (items.empty())
+        return false;
+    std::size_t index = 0;
+    const std::vector<NodeId> chosen = orderedItems(d.document(), sel.ids());
+    const Node* ref = chosen.empty() ? nullptr : findNode(d.document(), front ? chosen.back() : chosen.front());
+    if (ref)
+        parent = ref->parent;
+    const Node* target = findNode(d.document(), parent);
+    if (!target)
+        return false;
+    if (ref)
+        index = static_cast<std::size_t>(std::ranges::find(target->children, ref->id) - target->children.begin()) + (front ? 1 : 0);
+    else if (front)
+        index = target->children.size();
+    const std::vector<NodeId> added = d.insertSubtrees(items, parent, index);
+    if (added.empty())
+        return false;
+    sel.set(added);
+    return true;
+}
+
+// A copy on every artboard, in the same place on each, as one step.
+inline bool pasteOnAllArtboards(Drawing& d, Selection& sel, const Clipboard& clip, NodeId parent)
+{
+    if (clip.empty())
+        return false;
+    std::vector<Subtree> all;
+    for (const Artboard& a : d.document().artboards)
+        for (Subtree t : clip.items)
+        {
+            offsetTree(t, Point{a.x - clip.origin.x, a.y - clip.origin.y});
+            all.push_back(std::move(t));
+        }
+    sel.set(d.addSubtrees(std::move(all), parent));
     return true;
 }
 

@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 #include "core/document/drawing.hpp"
+#include "core/document/object_bounds.hpp"
 #include "core/document/shape_transform.hpp"
 #include "core/document/path_geometry.hpp"
 #include "core/document/selection.hpp"
@@ -56,23 +57,19 @@ struct Unit
     Point delta{};
 };
 
-inline std::vector<Unit> units(const Drawing& d, const Selection& sel)
+inline std::vector<Unit> units(const Drawing& d, const Selection& sel, bool preview)
 {
     std::vector<Unit> out;
     for (NodeId item : orderedItems(d.document(), sel.ids()))
     {
         Unit u;
         u.item = item;
-        std::optional<Bounds> box;
         for (NodeId id : editableShapesUnder(d.document(), item))
             if (const Shape* s = d.find(id))
-            {
                 u.shapes.push_back(*s);
-                box = unitedBounds(box, pathsBounds(s->subpaths));
-            }
-        if (box)
+        if (const auto box = objectBox(d.document(), item, preview))
         {
-            u.box = *box;
+            u.box = box->visible;
             out.push_back(std::move(u));
         }
     }
@@ -136,9 +133,9 @@ inline void holdKey(std::vector<Unit>& units, const Selection& sel, Axis axis)
 // Lines every selected thing up on one side or centre of the target. With
 // AlignTo::Key and no key object nothing moves.
 inline bool align(Drawing& d, const Selection& sel, Alignment how, std::size_t artboard = 0,
-                  AlignTo to = AlignTo::Selection)
+                  AlignTo to = AlignTo::Selection, bool preview = false)
 {
-    std::vector<detail::Unit> units = detail::units(d, sel);
+    std::vector<detail::Unit> units = detail::units(d, sel, preview);
     if (units.empty())
         return false;
     Bounds target;
@@ -174,9 +171,9 @@ inline bool align(Drawing& d, const Selection& sel, Alignment how, std::size_t a
 // spaced. The first and last stay (with AlignTo::Artboard they go to the
 // artboard's sides, and with AlignTo::Key the key object is the one that stays).
 inline bool distribute(Drawing& d, const Selection& sel, Alignment how, std::size_t artboard = 0,
-                       AlignTo to = AlignTo::Selection)
+                       AlignTo to = AlignTo::Selection, bool preview = false)
 {
-    std::vector<detail::Unit> units = detail::units(d, sel);
+    std::vector<detail::Unit> units = detail::units(d, sel, preview);
     if (units.size() < (to == AlignTo::Artboard ? 2u : 3u) || (to == AlignTo::Key && !detail::keyUnit(units, sel)))
         return false;
     const bool horizontal = how == Alignment::Left || how == Alignment::HCenter || how == Alignment::Right;
@@ -209,9 +206,9 @@ inline bool distribute(Drawing& d, const Selection& sel, Alignment how, std::siz
 // side. Without it the room between the outer sides (of the first and last thing,
 // or of the artboard) is shared out, which needs three things, or two on an artboard.
 inline bool distributeSpacing(Drawing& d, const Selection& sel, Axis axis, std::optional<double> gap = std::nullopt,
-                              std::size_t artboard = 0, AlignTo to = AlignTo::Selection)
+                              std::size_t artboard = 0, AlignTo to = AlignTo::Selection, bool preview = false)
 {
-    std::vector<detail::Unit> units = detail::units(d, sel);
+    std::vector<detail::Unit> units = detail::units(d, sel, preview);
     const std::size_t needed = gap || to == AlignTo::Artboard ? 2u : 3u;
     if (units.size() < needed || (gap && !std::isfinite(*gap)) || (to == AlignTo::Key && !detail::keyUnit(units, sel)))
         return false;

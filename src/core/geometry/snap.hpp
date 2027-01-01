@@ -16,6 +16,7 @@ struct SnapSettings
     bool enabled = false;
     bool guides = true; // snap to the document's guides
     double grid = 0;    // snap to a grid of this spacing (document units); 0 for none
+    bool previewBounds = false; // a shape's box includes its stroke
 };
 
 // Where a position can snap to. `xs` and `ys` are lines (a vertical line at x, a

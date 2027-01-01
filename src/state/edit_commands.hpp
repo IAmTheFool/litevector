@@ -48,7 +48,7 @@ inline void copy(AppState& s)
 {
     if (hasSelection(s))
     {
-        s.clipboard = clipops::copy(s.drawing, s.selection);
+        s.clipboard = clipops::copy(s.drawing, s.selection, s.activeArtboard());
         sysclip::publish(s);
     }
 }
@@ -70,6 +70,31 @@ inline void pasteAt(AppState& s, Point offset)
 }
 inline void paste(AppState& s) { pasteAt(s, Point{clipops::kPasteOffset, clipops::kPasteOffset}); }
 inline void pasteInPlace(AppState& s) { pasteAt(s, Point{}); }
+// The ordered pastes put shapes where they were copied from, which SVG from
+// another program does not have, so they say so instead of pasting something old.
+template <class Put>
+void pasteOwn(AppState& s, Put put)
+{
+    const NodeId parent = s.scope.insertParent(s.drawing.document());
+    if (parent == 0)
+        return;
+    if (sysclip::holdsForeignSvg(s))
+        s.notice.set("Use Paste for SVG from another program");
+    else
+        put(parent);
+}
+inline void pasteInFront(AppState& s)
+{
+    pasteOwn(s, [&s](NodeId p) { clipops::pasteOrdered(s.drawing, s.selection, s.clipboard.items, true, p); });
+}
+inline void pasteInBack(AppState& s)
+{
+    pasteOwn(s, [&s](NodeId p) { clipops::pasteOrdered(s.drawing, s.selection, s.clipboard.items, false, p); });
+}
+inline void pasteOnAllArtboards(AppState& s)
+{
+    pasteOwn(s, [&s](NodeId p) { clipops::pasteOnAllArtboards(s.drawing, s.selection, s.clipboard, p); });
+}
 inline void duplicate(AppState& s)
 {
     if (const NodeId parent = s.scope.insertParent(s.drawing.document()); parent != 0)

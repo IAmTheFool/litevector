@@ -173,6 +173,25 @@ inline std::unique_ptr<Command> insertOnTop(const Document& doc, std::vector<Sub
     return std::make_unique<InsertNodesCommand>(target->id, target->children.size(), std::move(trees));
 }
 
+// insertOnTop, but before the child at `index` of `parent` (0: at the bottom).
+inline std::unique_ptr<Command> insertAt(const Document& doc, std::vector<Subtree> trees, NodeId parent, std::size_t index,
+                                         NodeId& nextId, std::vector<NodeId>& topIds)
+{
+    int tallest = 0;
+    for (Subtree& t : trees)
+    {
+        if (Shape* s = std::get_if<Shape>(&t.content))
+            s->clipping = false;
+        assignIds(t, nextId);
+        topIds.push_back(t.id);
+        tallest = std::max(tallest, subtreeHeight(t));
+    }
+    const Node* target = findNode(doc, parent);
+    if (trees.empty() || !target || depthOf(doc, parent) + 1 + tallest > kMaxDepth)
+        return nullptr;
+    return std::make_unique<InsertNodesCommand>(parent, std::min(index, target->children.size()), std::move(trees));
+}
+
 // Moves the nodes in the drawing order, among their siblings.
 inline std::unique_ptr<Command> reorder(const Document& doc, const std::vector<NodeId>& ids, ZMove move)
 {

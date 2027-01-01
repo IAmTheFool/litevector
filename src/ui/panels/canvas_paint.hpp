@@ -199,7 +199,8 @@ inline void paintChrome(CanvasContext& ctx, const Viewport& vp, const Drawing& d
     if (x.aids && x.aids->showGuides)
         paintGuides(ctx, pg, doc, x.aids->guideDrag, toF(g.availW), toF(g.availH));
     paintArtboardMarks(ctx, pg, doc, x.artboard, x.tool == ToolId::Artboard, x.toolOverlay.artboard);
-    paintOverlays(ctx, pg, drawing, x.selection, x.tool, x.toolOverlay, x.outlineMode, x.strokeTarget);
+    paintOverlays(ctx, pg, drawing, x.selection, x.tool, x.toolOverlay, x.outlineMode, x.strokeTarget,
+                  x.aids && x.aids->previewBounds);
     ctx.restore();
 
     drawScrollbars(ctx, vp, g);

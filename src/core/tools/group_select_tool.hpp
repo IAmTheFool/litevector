@@ -60,7 +60,7 @@ public:
             mode_ = Mode::Move;
             live_ = ctx.selection.shapeIds(doc);
             ctx.drawing.beginEdit(live_);
-            if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
+            if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection, ctx.previewBounds))
                 box_ = *box;
             snap_.begin(ctx, info.mods.alt ? std::vector<NodeId>{} : live_);
             return;

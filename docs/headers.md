@@ -58,6 +58,10 @@ Clipping masks. A group with a shape marked `clipping` among its own children sh
 
 Declares: `clipMaskOf()`, `isClipMask()`, `insideClips()`, `struct PaintStep`, `blendsBelow()`, `paintSteps()`
 
+### `core/document/object_bounds.hpp`
+
+The box of a shape or group: the paths, or with preview bounds the painted outline; a clip group takes its mask's box. `fitToVisible` adjusts a scale so the painted size comes out as asked when strokes keep their width.
+
 ### `core/document/commands.hpp` (122 lines)
 The edits a Drawing can make, one class each. Every one keeps what it needs to undo itself and leaves the document exactly as it was when reverted. The ones that change the shape of the tree (Move, Reorder, Composite) are in structure_commands.hpp.
 

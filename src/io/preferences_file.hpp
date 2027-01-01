@@ -26,12 +26,14 @@ struct Preferences
     double nudge = 1; // document units
     bool scaleStrokes = false;
     std::vector<std::string> keys; // changed shortcuts, as KeyMap::lines() wrote them
+    bool previewBounds = false;
 
     std::string text() const
     {
         std::ostringstream out;
         out.precision(12); // lengths typed in mm are not round numbers of px
-        out << "units=" << units::name(units) << "\nnudge=" << nudge << "\nscaleStrokes=" << scaleStrokes << '\n';
+        out << "units=" << units::name(units) << "\nnudge=" << nudge << "\nscaleStrokes=" << scaleStrokes
+            << "\npreviewBounds=" << previewBounds << '\n';
         out << "rulers=" << rulers << "\nguides=" << guides << "\ngrid=" << grid << "\nsnap=" << snap
             << "\ngridSpacing=" << gridSpacing << '\n';
         for (const std::string& path : recent)
@@ -83,6 +85,8 @@ struct Preferences
             }
             else if (name == "scaleStrokes")
                 flag(p.scaleStrokes);
+            else if (name == "previewBounds")
+                flag(p.previewBounds);
             else if (name == "key" && p.keys.size() < kMaxKeyLines)
                 p.keys.push_back(value);
             else if (name == "dock" && p.dock.size() < kMaxDockLines)

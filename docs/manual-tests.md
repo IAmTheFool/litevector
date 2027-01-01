@@ -185,3 +185,10 @@ On a machine that has never built LiteVector:
 - [ ] Key Object: the front object gets a thick outline; click another selected object and the outline moves to it. Align and spacing never move it. Switch to Selection: the outline goes, and a click on one of several narrows to it again.
 - [ ] Gap: type 20, then Horizontal straight away (no Enter): the gaps are 20 and Auto is off. Auto on again shares out the room.
 - [ ] Artboard: one object aligns and two objects distribute to the artboard's sides.
+
+
+## Bounds and paste orders
+
+- [ ] Preferences > Use preview bounds: the selection box of a thick-stroked shape grows at once; drag a handle and the painted edge follows the pointer.
+- [ ] Make a clipping mask: the box, Align and snapping follow the mask.
+- [ ] Ctrl+F and Ctrl+B put the copy just above or below the selection, in place. Ctrl+Alt+Shift+V puts one on every artboard.

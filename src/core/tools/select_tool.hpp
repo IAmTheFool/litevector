@@ -41,14 +41,16 @@ public:
         move_.reset();
         const bool shift = info.mods.shift;
 
-        if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
+        if (const auto boxes = selops::selectionBox(ctx.drawing, ctx.selection, ctx.previewBounds))
         {
-            const BoxHandle h = boxhandle::hit(*box, p, ctx.docDistance(1.0));
+            const Bounds& box = boxes->visible;
+            const BoxHandle h = boxhandle::hit(box, p, ctx.docDistance(1.0));
             if (h != BoxHandle::None)
             {
                 mode_ = h == BoxHandle::Rotate ? Mode::Rotate : Mode::Scale;
                 handle_ = h;
-                box_ = *box;
+                box_ = box;
+                geometry_ = boxes->geometry;
                 beginLive(ctx);
                 snap_.begin(ctx, live_);
                 return;
@@ -68,7 +70,7 @@ public:
                 clickSelect_ = unit; // a plain click on one of many narrows to it
             mode_ = Mode::Move;
             beginLive(ctx);
-            if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection))
+            if (const auto box = selops::selectionBounds(ctx.drawing, ctx.selection, ctx.previewBounds))
                 box_ = *box;
             snap_.begin(ctx, info.mods.alt ? std::vector<NodeId>{} : live_); // a copy may snap to the originals
             return;
@@ -103,7 +105,9 @@ public:
             break;
         }
         case Mode::Scale:
-            applyLive(ctx, boxhandle::scale(box_, handle_, snap_.point(p), info.mods.shift, info.mods.alt));
+            applyLive(ctx, fitToVisible({box_, geometry_},
+                                        boxhandle::scale(box_, handle_, snap_.point(p), info.mods.shift, info.mods.alt),
+                                        ctx.scaleStrokes));
             break;
         case Mode::Rotate:
             applyLive(ctx, boxhandle::rotate(box_.center(), start_, p, info.mods.shift));
@@ -205,6 +209,7 @@ private:
     bool moved_ = false;
     BoxHandle handle_ = BoxHandle::None;
     Bounds box_;
+    Bounds geometry_; // of the paths alone, when a scale began
     std::optional<NodeId> clickSelect_; // the selected thing a plain click was on
     std::vector<NodeId> live_;          // the shapes of the open edit
     std::vector<NodeId> initial_;

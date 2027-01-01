@@ -90,6 +90,15 @@ inline void publish(AppState& s)
     s.writeSystemClipboard(s.publishedSvg);
 }
 
+// Whether the system clipboard holds another program's SVG, which Paste would take.
+inline bool holdsForeignSvg(const AppState& s)
+{
+    if (!s.readSystemClipboard)
+        return false;
+    const std::string text = withoutCr(s.readSystemClipboard());
+    return text != withoutCr(s.publishedSvg) && text.find("<svg") != std::string::npos;
+}
+
 // Pastes SVG from another program, in the middle of the view. False when the
 // system clipboard holds none (or what this app put there).
 inline bool pasteForeign(AppState& s, NodeId parent)

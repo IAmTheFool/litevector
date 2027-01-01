@@ -36,6 +36,7 @@ public:
         s.units = p.units;
         s.nudgeDistance = p.nudge;
         s.scaleStrokes = p.scaleStrokes;
+        s.previewBounds = p.previewBounds;
         s.keys = KeyMap::parse(p.keys);
         s.recentFiles = p.recent;
         s.dock = DockLayout::parse(p.dock);
@@ -58,7 +59,7 @@ public:
         if (file_.empty())
             return;
         const Preferences p{s.recentFiles, s.showRulers, s.showGuides, s.showGrid, s.snapEnabled, s.gridSpacing, s.dock.lines(),
-                            s.units,       s.nudgeDistance, s.scaleStrokes, s.keys.lines()};
+                            s.units,       s.nudgeDistance, s.scaleStrokes, s.keys.lines(), s.previewBounds};
         std::string text = p.text();
         if (text == written_)
             return;

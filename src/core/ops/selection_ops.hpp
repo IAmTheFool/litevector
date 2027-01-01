@@ -1,4 +1,5 @@
 #pragma once
+#include "core/document/object_bounds.hpp"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -31,14 +32,20 @@ inline std::vector<Shape> selectedShapes(const Drawing& d, const Selection& sel)
     return out;
 }
 
-// The box around the paths of those shapes, or nothing when none is selected.
-inline std::optional<Bounds> selectionBounds(const Drawing& d, const Selection& sel)
+// The boxes of the selected things (see core/document/object_bounds.hpp), or
+// nothing when none is selected.
+inline std::optional<ObjectBox> selectionBox(const Drawing& d, const Selection& sel, bool preview = false)
 {
-    std::optional<Bounds> all;
-    for (NodeId id : sel.shapeIds(d.document()))
-        if (const Shape* s = d.find(id))
-            all = unitedBounds(all, pathsBounds(s->subpaths));
+    std::optional<ObjectBox> all;
+    for (NodeId item : orderedItems(d.document(), sel.ids()))
+        all = uniteBoxes(all, objectBox(d.document(), item, preview));
     return all;
+}
+
+inline std::optional<Bounds> selectionBounds(const Drawing& d, const Selection& sel, bool preview = false)
+{
+    const auto box = selectionBox(d, sel, preview);
+    return box ? std::optional(box->visible) : std::nullopt;
 }
 
 // Selects everything that can be picked: what a click on each shape would select,

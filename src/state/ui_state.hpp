@@ -109,6 +109,7 @@ struct UiState
     LengthUnit units = LengthUnit::Px;
     double nudgeDistance = 1;  // one arrow press
     bool scaleStrokes = false; // scaling a shape scales its stroke too
+    bool previewBounds = false; // boxes (selection, Transform, Align, snapping) include strokes
     void setUnits(LengthUnit u)
     {
         units = u;
@@ -131,7 +132,7 @@ struct UiState
     // Anything that changes what the rulers, guides or grid look like.
     unsigned viewAidsStamp() const
     {
-        return (showRulers ? 1u : 0u) | (showGuides ? 2u : 0u) | (showGrid ? 4u : 0u) | (snapEnabled ? 1u << 20 : 0u) |
+        return (showRulers ? 1u : 0u) | (showGuides ? 2u : 0u) | (showGrid ? 4u : 0u) | (snapEnabled ? 1u << 20 : 0u) | (previewBounds ? 1u << 31 : 0u) |
                (static_cast<unsigned>(gridSpacing) << 3) | (guideRevision << 12);
     }
 

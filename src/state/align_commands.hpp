@@ -50,14 +50,14 @@ inline void toggleAutoSpacing(AppState& s) { s.align.autoSpacing = !s.align.auto
 
 inline void align(AppState& s, Alignment how)
 {
-    alignops::align(s.drawing, s.selection, how, s.activeArtboard(), s.align.to);
+    alignops::align(s.drawing, s.selection, how, s.activeArtboard(), s.align.to, s.previewBounds);
 }
 inline void distribute(AppState& s, Alignment how)
 {
-    alignops::distribute(s.drawing, s.selection, how, s.activeArtboard(), s.align.to);
+    alignops::distribute(s.drawing, s.selection, how, s.activeArtboard(), s.align.to, s.previewBounds);
 }
 inline void distributeSpacing(AppState& s, Axis axis)
 {
-    alignops::distributeSpacing(s.drawing, s.selection, axis, detail::gap(s), s.activeArtboard(), s.align.to);
+    alignops::distributeSpacing(s.drawing, s.selection, axis, detail::gap(s), s.activeArtboard(), s.align.to, s.previewBounds);
 }
 } // namespace aligncmd

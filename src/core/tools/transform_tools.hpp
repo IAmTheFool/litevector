@@ -118,7 +118,7 @@ private:
     {
         if (explicit_ && explicitFor_ == ctx.selection.revision())
             return *explicit_;
-        const auto box = selops::selectionBounds(ctx.drawing, ctx.selection);
+        const auto box = selops::selectionBounds(ctx.drawing, ctx.selection, ctx.previewBounds);
         return box ? box->center() : Point{0, 0};
     }
 

@@ -66,6 +66,16 @@ public:
             [this] { state_.scaleStrokes = !state_.scaleStrokes; }));
         panel.addChild(std::move(strokes));
 
+        View bounds = makeRow();
+        bounds.addChild(makeToggleButton(
+            "Use preview bounds", [this] { return state_.previewBounds; },
+            [this]
+            {
+                state_.previewBounds = !state_.previewBounds;
+                ++state_.transformRevision; // the fields show other numbers now
+            }));
+        panel.addChild(std::move(bounds));
+
         View buttons = makeRow();
         buttons.addChild(makeButton("Close", Color{0, 110, 200}, Color{20, 130, 225}, [this]
                                     {

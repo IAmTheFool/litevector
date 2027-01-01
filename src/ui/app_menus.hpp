@@ -126,6 +126,14 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                             [&state, noDialog] { return noDialog() && editcmd::canPaste(state); });
     edit.items.emplace_back("Paste in Place", "edit.paste_in_place", [&state] { editcmd::pasteInPlace(state); },
                             [&state, noDialog] { return noDialog() && editcmd::canPaste(state); });
+    const auto pasteItem = [&](const char* label, const char* id, void (*run)(AppState&))
+    {
+        edit.items.emplace_back(label, id, [&state, run] { run(state); },
+                                [&state, noDialog] { return noDialog() && !state.clipboard.empty(); });
+    };
+    pasteItem("Paste in Front", "edit.paste_in_front", editcmd::pasteInFront);
+    pasteItem("Paste in Back", "edit.paste_in_back", editcmd::pasteInBack);
+    pasteItem("Paste on All Artboards", "edit.paste_on_all_artboards", editcmd::pasteOnAllArtboards);
     edit.items.emplace_back("Duplicate", "edit.duplicate", [&state] { editcmd::duplicate(state); }, onSelection);
     edit.items.emplace_back("Delete", "edit.delete", [&state] { editcmd::deleteSelection(state); },
                             [&state, noOverlay] { return noOverlay() && editcmd::canDelete(state); });
