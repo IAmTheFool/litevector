@@ -229,3 +229,28 @@ On a machine that has never built LiteVector:
 - Alt+click a ring: inverted, chamfer, round.
 - Save, reopen, and export SVG, PNG and PDF: all match the canvas.
 - Zoom far in and out; scale and rotate a rounded shape with Select.
+
+## Blob Brush (14.6)
+
+- Shift+B: crossing strokes of one color become one shape; undo removes the last stroke only.
+- Another color stays separate. With a pen, pressure changes the width.
+
+## Eraser, Knife, path commands (14.5)
+
+- Eraser (U) across a filled shape: it splits; one undo restores it. Change Size.
+- Path Eraser (Shift+U) on a rectangle's edge opens it. Knife (Shift+K) right across: two shapes.
+- Object menu: Average, Divide Objects Below, Split Into Grid ("3, 4, 5"), Clean Up.
+
+## Pencil editing, Smooth, Shaper (14.4)
+
+- Pencil along a selected path: the stretch is redrawn; the rest stays. Undo is one step.
+- Start on an end: extends. End on another selected path's end: connects. Shift: new path.
+- Smooth (Shift+M) over a wobbly part. Shaper (Shift+N): sketch a box, oval, triangle, line.
+
+## Curvature and Pen (14.3)
+
+- Shift+P; click four points and the first again: a round closed shape.
+- Alt+click gives a corner; drag a point and the curve follows.
+- Pen on a selected path: click a segment adds, click an anchor deletes, Shift draws.
+- Pen drag, then hold Alt: only the outgoing handle moves.
+- Pen: hover the first anchor: the closing segment shows.

@@ -192,6 +192,17 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                               [&state] { pathcmd::open(state, pathcmd::Command::Simplify); }, onSelection);
     object.items.emplace_back("Offset Path...", "object.offset_path",
                               [&state] { pathcmd::open(state, pathcmd::Command::Offset); }, onSelection);
+    object.items.emplace_back("Average Horizontally", "object.average_horizontal",
+                              [&state] { selops::average(state.drawing, state.selection, selops::AverageAxis::Horizontal); }, onSelection);
+    object.items.emplace_back("Average Vertically", "object.average_vertical",
+                              [&state] { selops::average(state.drawing, state.selection, selops::AverageAxis::Vertical); }, onSelection);
+    object.items.emplace_back("Average Both", "object.average_both",
+                              [&state] { selops::average(state.drawing, state.selection, selops::AverageAxis::Both); }, onSelection);
+    object.items.emplace_back("Divide Objects Below", "object.divide_below",
+                              [&state] { selops::divideBelow(state.drawing, state.selection); }, onSelection);
+    object.items.emplace_back("Split Into Grid...", "object.split_grid",
+                              [&state] { pathcmd::open(state, pathcmd::Command::Grid); }, onSelection);
+    object.items.emplace_back("Clean Up", "object.clean_up", [&state] { pathcmd::cleanUp(state); }, [noDialog] { return noDialog(); });
 
     Menu pathfinder{"Pathfinder", {}};
     const struct

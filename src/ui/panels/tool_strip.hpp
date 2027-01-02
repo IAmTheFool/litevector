@@ -9,6 +9,8 @@
 #include "ui/popup_menus.hpp"
 #include "ui/widgets/icon_button.hpp"
 #include "ui/widgets/artboard_icon.hpp"
+#include "ui/widgets/curvature_icon.hpp"
+#include "ui/widgets/cut_icons.hpp"
 #include "ui/widgets/tool_icons.hpp"
 #include "ui/widgets/tool_icons_pick.hpp"
 #include "ui/widgets/tool_icons_lines.hpp"
@@ -49,6 +51,13 @@ inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::Text, tool_icons::textIcon},
     {ToolId::Artboard, tool_icons::artboardIcon},
     {ToolId::Hand, tool_icons::handIcon},
+    {ToolId::Curvature, tool_icons::curvatureIcon},
+    {ToolId::Smooth, tool_icons::smoothIcon},
+    {ToolId::Shaper, tool_icons::shaperIcon},
+    {ToolId::Eraser, tool_icons::eraserIcon},
+    {ToolId::PathEraser, tool_icons::pathEraserIcon},
+    {ToolId::Knife, tool_icons::knifeIcon},
+    {ToolId::BlobBrush, tool_icons::blobBrushIcon},
 }};
 
 namespace tool_strip_detail

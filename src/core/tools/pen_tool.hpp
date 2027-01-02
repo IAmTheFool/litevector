@@ -3,6 +3,9 @@
 #include "core/geometry/shape_geometry.hpp"
 #include "core/ops/path_ops.hpp"
 #include "core/style/style_defaults.hpp"
+#include "core/ops/selection_ops.hpp"
+#include "core/tools/anchor_add.hpp"
+#include "core/tools/pen_commit.hpp"
 #include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
 
@@ -10,7 +13,10 @@
 //
 //   click              adds a corner anchor
 //   click and drag     adds a smooth anchor; the drag pulls its handles out
-//                      (Shift: in 45 degree steps)
+//                      (Shift: in 45 degree steps; Alt: only the outgoing one)
+//   Alt on the last anchor   drops its outgoing handle, or drags a new one
+//   click a selected path    before drawing: adds an anchor on a segment or
+//                            deletes the anchor clicked (Shift: draw instead)
 //   click the first anchor   closes the path and finishes it
 //   start on an end of an open path   continues that path
 //   click an end of another open path   joins the two and finishes
@@ -25,7 +31,7 @@
 class PenTool final : public Tool
 {
 public:
-    void pointerDown(ToolContext& ctx, Point p, const PointerInfo&) override
+    void pointerDown(ToolContext& ctx, Point p, const PointerInfo& info) override
     {
         const double tol = ctx.docDistance(kHitTolerance);
         if (path_.anchors.empty())
@@ -35,10 +41,24 @@ public:
                 takeOver(ctx, *end);
                 return;
             }
+            if (!info.mods.shift && editSelected(ctx, p, tol))
+                return;
             if (ctx.insertParent() == 0)
                 return; // a hidden or locked place takes no new shapes
             previewStyle_ = previewStyleFor(ctx.style);
             snap_.begin(ctx); // gathered once, for the whole path
+        }
+        closing_ = false;
+        if (info.mods.alt && !path_.anchors.empty() && distance(p, path_.anchors.back().pos) <= tol)
+        {
+            Anchor& last = path_.anchors.back();
+            last.out = Point{};
+            last.smooth = false;
+            reshaping_ = last;
+            down_ = hover_ = last.pos;
+            dragging_ = true;
+            ++rev_;
+            return;
         }
         if (path_.anchors.size() >= 2 && distance(p, path_.anchors[0].pos) <= tol)
         {
@@ -79,9 +99,11 @@ public:
             Anchor& a = path_.anchors.back();
             if (reshaping_) // the end taken over: only its outgoing handle
                 a = length(d) * ctx.pxScale < kDragThreshold ? *reshaping_
-                                                             : anchorops::withHandle(*reshaping_, HandleSide::Out, d, false);
+                                                             : anchorops::withHandle(*reshaping_, HandleSide::Out, d, info.mods.alt);
             else if (length(d) * ctx.pxScale < kDragThreshold)
                 a.in = a.out = Point{}, a.smooth = false;
+            else if (info.mods.alt) // break: the incoming handle stays where it was
+                a.out = d, a.smooth = false;
             else
                 a.out = d, a.in = -d, a.smooth = true;
         }
@@ -97,10 +119,11 @@ public:
     // The gesture is abandoned; the path so far stays.
     void cancel(ToolContext&) override { dragging_ = false; }
 
-    void hover(ToolContext&, Point p, const PointerInfo&) override
+    void hover(ToolContext& ctx, Point p, const PointerInfo&) override
     {
         if (path_.anchors.empty())
             return;
+        closing_ = path_.anchors.size() >= 2 && distance(p, path_.anchors[0].pos) <= ctx.docDistance(kHitTolerance);
         hover_ = snap_.point(p);
         ++rev_;
     }
@@ -109,15 +132,15 @@ public:
     void finish(ToolContext& ctx) override
     {
         if (from_)
-            finishContinued(ctx, *from_, into_);
+            pencommit::finishContinued(ctx, path_, *from_, into_);
         else if (into_)
-            finishJoined(ctx, *into_);
+            pencommit::finishJoined(ctx, path_, *into_);
         else
-            addAsShape(ctx);
+            pencommit::addAsShape(ctx, path_);
         path_ = Path{};
         from_.reset();
         into_.reset();
-        dragging_ = false;
+        dragging_ = closing_ = false;
         snap_.end();
         ++rev_;
     }
@@ -127,7 +150,9 @@ public:
         if (path_.anchors.empty())
             return;
         Path shown = path_;
-        if (!dragging_ && !path_.closed)
+        if (!dragging_ && closing_)
+            shown.closed = true; // the segment that a click on the start would add
+        else if (!dragging_ && !path_.closed)
             shown.anchors.push_back(Anchor{hover_, {}, {}, false}); // the line to the pointer
         Shape s;
         s.subpaths = {std::move(shown)};
@@ -148,12 +173,7 @@ public:
     const Path& path() const { return path_; }
 
 private:
-    // An end of an open path as it was when the Pen took hold of it.
-    struct Source
-    {
-        PathEnd end;
-        Path path;
-    };
+    using Source = pencommit::Source;
 
     // The end of a pickable open path under the point (selected shapes first),
     // other than the path being continued.
@@ -179,6 +199,25 @@ private:
         return std::nullopt;
     }
 
+    // A click on a selected path: deletes the anchor under it, or adds one.
+    static bool editSelected(ToolContext& ctx, Point p, double tol)
+    {
+        selops::expandToShapes(ctx.drawing, ctx.selection);
+        if (const auto ref = hitSelectedAnchor(ctx.drawing, ctx.selection, p, tol); ref && ctx.pickable(ref->shape))
+        {
+            ctx.selection.onlyAnchor(*ref);
+            selops::deleteAnchors(ctx.drawing, ctx.selection);
+            if (ctx.drawing.find(ref->shape))
+                ctx.selection.only(ref->shape);
+            return true;
+        }
+        const auto& shapes = ctx.drawing.shapes();
+        for (std::size_t i = shapes.size(); i-- > 0;)
+            if (ctx.selection.has(shapes[i].id) && ctx.pickable(shapes[i].id) && addAnchorAt(ctx, shapes[i].id, p, tol))
+                return true;
+        return false;
+    }
+
     void takeOver(ToolContext& ctx, const PathEnd& end)
     {
         const Path& source = *openPath(ctx.drawing, end);
@@ -200,83 +239,11 @@ private:
         path_ = pathops::append(path_, end.atEnd ? pathops::reversed(other) : other);
         finish(ctx);
     }
-
-    static bool unchanged(const ToolContext& ctx, const Source& s)
-    {
-        const Path* now = openPath(ctx.drawing, s.end);
-        return now && *now == s.path && ctx.pickable(s.end.shape);
-    }
-
-    void addAsShape(ToolContext& ctx)
-    {
-        if (path_.anchors.size() < 2)
-            return;
-        Shape s;
-        s.subpaths = {path_};
-        s.style = ctx.style;
-        if (const NodeId parent = ctx.insertParent(); parent != 0) // 0: hidden or locked place
-            ctx.selection.only(ctx.drawing.addShape(std::move(s), parent));
-    }
-
-    void finishContinued(ToolContext& ctx, const Source& from, const std::optional<Source>& into)
-    {
-        const PathEnd end = from.end;
-        if (!ctx.drawing.find(end.shape))
-            return;
-        if (!unchanged(ctx, from) || (into && !unchanged(ctx, *into)))
-        {
-            addAsShape(ctx);
-            return;
-        }
-        Shape s = *ctx.drawing.find(end.shape);
-        Path done = end.atEnd ? path_ : pathops::reversed(path_); // keeps its direction
-        if (done == from.path)
-            return; // nothing was added
-        s.subpaths[end.subpath] = std::move(done);
-        s.live.reset();
-        std::vector<Shape> changed;
-        std::vector<NodeId> gone;
-        if (into) // the path joined to leaves its shape
-        {
-            const auto at = static_cast<std::ptrdiff_t>(into->end.subpath);
-            if (into->end.shape == s.id)
-                s.subpaths.erase(s.subpaths.begin() + at);
-            else
-            {
-                Shape other = *ctx.drawing.find(into->end.shape);
-                other.subpaths.erase(other.subpaths.begin() + at);
-                other.live.reset();
-                if (other.subpaths.empty())
-                    gone.push_back(other.id);
-                else
-                    changed.push_back(std::move(other));
-            }
-        }
-        changed.push_back(std::move(s));
-        ctx.drawing.modifyAndRemove(changed, gone);
-        ctx.selection.only(end.shape);
-    }
-
-    // A new path that ends on another one becomes part of that one's shape.
-    void finishJoined(ToolContext& ctx, const Source& into)
-    {
-        if (!unchanged(ctx, into))
-        {
-            addAsShape(ctx);
-            return;
-        }
-        Shape s = *ctx.drawing.find(into.end.shape);
-        s.subpaths[into.end.subpath] = into.end.atEnd ? pathops::reversed(path_) : path_;
-        s.live.reset();
-        ctx.drawing.replaceShapes({s});
-        ctx.selection.only(s.id);
-    }
-
     SnapSession snap_;
     Path path_;
     std::optional<Source> from_, into_; // the path being continued, and the one joined to
     std::optional<Anchor> reshaping_;   // the taken-over end while it is dragged
-    bool dragging_ = false;
+    bool dragging_ = false, closing_ = false;
     Point down_, hover_;
     ShapeStyle previewStyle_;
     unsigned rev_ = 0;

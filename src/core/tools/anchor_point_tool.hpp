@@ -6,6 +6,7 @@
 #include "core/ops/anchor_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "core/tools/tool.hpp"
+#include "core/tools/anchor_add.hpp"
 
 // Adds, removes and converts anchors.
 //
@@ -49,11 +50,11 @@ public:
         // The selected shapes first (their anchors are what is on screen).
         const auto& shapes = ctx.drawing.shapes();
         for (std::size_t i = shapes.size(); i-- > 0;)
-            if (ctx.selection.has(shapes[i].id) && ctx.pickable(shapes[i].id) && addAnchor(ctx, shapes[i].id, p, tol))
+            if (ctx.selection.has(shapes[i].id) && ctx.pickable(shapes[i].id) && addAnchorAt(ctx, shapes[i].id, p, tol))
                 return;
         if (const auto hit = ctx.hit(p))
         {
-            if (!addAnchor(ctx, *hit, p, tol))
+            if (!addAnchorAt(ctx, *hit, p, tol))
                 ctx.selection.only(*hit);
             return;
         }
@@ -132,31 +133,6 @@ private:
         path = std::move(next);
         s.live.reset();
         ctx.drawing.replaceShapes({s});
-    }
-
-    // Adds an anchor on the shape's segment nearest to `p`, if one is within `tol`.
-    static bool addAnchor(ToolContext& ctx, NodeId id, Point p, double tol)
-    {
-        const Shape* found = ctx.drawing.find(id);
-        if (!found)
-            return false;
-        for (const Path& path : found->subpaths)
-            if (hitAnchor(path, p, tol))
-                return false; // on an anchor: never a second one on top of it
-        const auto at = nearestSegment(*found, p, tol);
-        if (!at)
-            return false;
-        Shape s = *found;
-        Path next = anchorops::insertAnchor(s.subpaths[at->subpath], at->segment, at->t);
-        if (next == s.subpaths[at->subpath])
-            return false; // at the very end of the segment
-        s.subpaths[at->subpath] = std::move(next);
-        s.live.reset();
-        ctx.drawing.replaceShapes({s});
-        if (!ctx.selection.has(id))
-            ctx.selection.only(id);
-        ctx.selection.onlyAnchor(AnchorRef{id, at->subpath, at->segment + 1});
-        return true;
     }
 
     Mode mode_ = Mode::None;

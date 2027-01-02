@@ -168,6 +168,18 @@ public:
     {
         return runIfAny(structure::setFlags(document_, id, visible, locked));
     }
+    // Changes shapes, adds pieces beside them and removes others, in one step.
+    bool replaceWithPieces(const std::vector<Shape>& changed, std::vector<Placed> added, const std::vector<NodeId>& gone)
+    {
+        commitEdit();
+        std::vector<std::unique_ptr<Command>> parts;
+        std::vector<NodeId> made;
+        if (auto cmd = structure::insertBeside(document_, changed, std::move(added), nextId_, made))
+            parts.push_back(std::move(cmd));
+        if (auto cmd = structure::remove(document_, gone)) // by id, so the additions do not disturb it
+            parts.push_back(std::move(cmd));
+        return !parts.empty() && runIfAny(std::make_unique<CompositeCommand>(std::move(parts)));
+    }
     // Replaces some shapes and removes others in one step.
     bool modifyAndRemove(const std::vector<Shape>& changed, const std::vector<NodeId>& gone)
     {

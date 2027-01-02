@@ -1,7 +1,10 @@
 #pragma once
 #include <cmath>
+#include <locale>
+#include <sstream>
 #include <string>
 #include "core/ops/outline_ops.hpp"
+#include "core/ops/tidy_ops.hpp"
 #include "core/text/number_input.hpp"
 #include "state/app_state.hpp"
 
@@ -29,12 +32,47 @@ inline double lastValue(const AppState& s)
 }
 
 // That number as the dialog shows it, in the preferred unit.
-inline std::string lastText(const AppState& s) { return units::format(lastValue(s), s.units); }
+inline std::string lastText(const AppState& s)
+{
+    return s.pathCommand == Command::Grid ? std::string("2, 2, 0") : units::format(lastValue(s), s.units);
+}
+
+inline void cleanUp(AppState& s)
+{
+    s.finishTool();
+    const std::size_t n = selops::cleanUp(s.drawing, s.selection);
+    s.notice.set(n ? "Removed: " + std::to_string(n) : std::string("Nothing to clean up"));
+    s.pruneToDocument();
+}
+
+// "rows, columns, gutter" (the gutter may be left out), in the shown unit.
+inline bool confirmGrid(AppState& s, const std::string& text)
+{
+    int rows = 0, columns = 0;
+    double gutter = 0;
+    char comma = 0;
+    std::istringstream in(text);
+    in.imbue(std::locale::classic());
+    const bool ok = static_cast<bool>(in >> rows >> comma >> columns) && comma == ',';
+    if (ok && (in >> comma))
+        in >> gutter;
+    if (!ok || rows > 100 || columns > 100 ||
+        !selops::splitIntoGrid(s.drawing, s.selection, rows, columns, gutter * units::factor(s.units)))
+    {
+        s.notice.set("Enter rows, columns and a gutter that fits, such as 3, 4, 5");
+        return false;
+    }
+    s.closeOverlay(Overlay::PathDialog);
+    s.pruneToDocument();
+    return true;
+}
 
 // Runs the command with what was typed. False, and the dialog stays, when that is
 // not a usable number.
 inline bool confirm(AppState& s, const std::string& text)
 {
+    if (s.pathCommand == Command::Grid)
+        return confirmGrid(s, text);
     std::optional<double> v = numinput::evaluate(text, units::name(s.units));
     if (v)
         *v *= units::factor(s.units);

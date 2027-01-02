@@ -16,7 +16,12 @@
 #include "core/tools/lasso_tool.hpp"
 #include "core/tools/magic_wand_tool.hpp"
 #include "core/tools/pen_tool.hpp"
+#include "core/tools/curvature_tool.hpp"
 #include "core/tools/pencil_tool.hpp"
+#include "core/tools/smooth_tool.hpp"
+#include "core/tools/shaper_tool.hpp"
+#include "core/tools/cut_tools.hpp"
+#include "core/tools/blob_tool.hpp"
 #include "core/tools/scissors_tool.hpp"
 #include "core/tools/select_tool.hpp"
 #include "core/tools/shape_builder_tool.hpp"
@@ -102,6 +107,13 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Text, "Text", 'T', makeTool<TextTool>, ToolGroup::Text},
     {ToolId::Artboard, "Artboard", 'F', makeTool<ArtboardTool>, ToolGroup::Artboard},
     {ToolId::Hand, "Hand", 'H', makeTool<HandTool>, ToolGroup::Hand},
+    {ToolId::Curvature, "Curvature", 'P', makeTool<CurvatureTool>, ToolGroup::Pen, true},
+    {ToolId::Smooth, "Smooth", 'M', makeTool<SmoothTool>, ToolGroup::Pencil, true},
+    {ToolId::Shaper, "Shaper", 'N', makeTool<ShaperTool>, ToolGroup::Pencil, true},
+    {ToolId::Eraser, "Eraser", 'U', makeTool<EraserTool>, ToolGroup::Scissors},
+    {ToolId::PathEraser, "Path Eraser", 'U', makeTool<PathEraserTool>, ToolGroup::Pencil, true},
+    {ToolId::Knife, "Knife", 'K', makeTool<KnifeTool>, ToolGroup::Scissors, true},
+    {ToolId::BlobBrush, "Blob Brush", 'B', makeTool<BlobBrushTool>, ToolGroup::Pencil, true},
 }};
 
 namespace tool_detail

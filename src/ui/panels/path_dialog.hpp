@@ -36,11 +36,13 @@ public:
         panel.style.backgroundColor = Color{45, 45, 48, 255};
         panel.style.borderRadius = 10.0f;
 
-        panel.addChild(makeText([this] { return simplify() ? "Simplify" : "Offset Path"; }, 18, Color{240, 240, 242}));
+        panel.addChild(makeText([this] { return grid() ? "Split Into Grid" : simplify() ? "Simplify" : "Offset Path"; }, 18, Color{240, 240, 242}));
         panel.addChild(makeText(
             [this]
             {
                 const std::string unit = units::name(state_.units);
+                if (grid())
+                    return "Rows, columns, gutter in " + unit;
                 return simplify() ? "Tolerance in " + unit + ": higher, fewer anchors" : "Distance in " + unit + ": below 0 goes inwards";
             },
             13,
@@ -75,6 +77,7 @@ public:
 
 private:
     bool open() const { return state_.overlays().isOpen(Overlay::PathDialog); }
+    bool grid() const { return state_.pathCommand == pathcmd::Command::Grid; }
     bool simplify() const { return state_.pathCommand == pathcmd::Command::Simplify; }
     void confirm()
     {

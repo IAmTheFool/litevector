@@ -49,6 +49,13 @@ enum class ToolId
     Text,
     Artboard,
     Hand,
+    Curvature,
+    Smooth,
+    Shaper,
+    Eraser,
+    PathEraser,
+    Knife,
+    BlobBrush,
     Count, // not a tool: how many there are
 };
 

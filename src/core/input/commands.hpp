@@ -89,6 +89,12 @@ inline std::vector<Command> build()
         {"object.join", "Object", "Join", "Ctrl+J"},
         {"object.simplify", "Object", "Simplify", ""},
         {"object.offset_path", "Object", "Offset Path", ""},
+        {"object.average_horizontal", "Object", "Average Horizontally", ""},
+        {"object.average_vertical", "Object", "Average Vertically", ""},
+        {"object.average_both", "Object", "Average Both", ""},
+        {"object.divide_below", "Object", "Divide Objects Below", ""},
+        {"object.split_grid", "Object", "Split Into Grid", ""},
+        {"object.clean_up", "Object", "Clean Up", ""},
     };
     for (const char* name : {"Inverse", "Same Fill Color", "Same Stroke Color", "Same Stroke Width", "Same Opacity",
                              "Same Blend Mode", "Same Type", "Save Selection", "Delete Saved Selection"})

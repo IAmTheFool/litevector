@@ -44,8 +44,15 @@ public:
         case ToolId::Lasso: return "drag around anchors or across segments   Shift: add   Alt: take out";
         case ToolId::MagicWand: return "click: select all that look alike   Shift: add   Alt: take out";
         case ToolId::Artboard: return "drag: new artboard, or move one   handles: resize   Shift: square   Delete: remove";
-        case ToolId::Pen: return "click: corner   drag: curve   click the first point to close   click a path's end: continue / join   Enter: finish";
-        case ToolId::Pencil: return "drag: draw freehand   end near the start to close   Smoothness above: fewer anchors";
+        case ToolId::Pen: return "click: corner   drag: curve   click the first point to close   click a path's end: continue / join   Alt: break handles   selected path: add / delete anchors (Shift: draw)   Enter: finish";
+        case ToolId::Curvature: return "click: smooth point   Alt+click: corner / toggle   drag a point: move it   click the first point to close   Enter: finish";
+        case ToolId::Pencil: return "drag: draw freehand   end near the start to close   on a selected path: redraw, extend, connect (Shift: new)";
+        case ToolId::Eraser: return "drag to rub out (selected shapes only, if any)";
+        case ToolId::PathEraser: return "drag along an outline to remove that part";
+        case ToolId::Knife: return "drag across closed shapes to cut them apart";
+        case ToolId::BlobBrush: return "drag to paint with the stroke color; strokes of one color that touch merge";
+        case ToolId::Smooth: return "drag along a selected path to smooth that part   Smoothness sets how much";
+        case ToolId::Shaper: return "sketch a line, triangle, rectangle or ellipse";
         case ToolId::Rect:
         case ToolId::Ellipse: return "drag   Shift: square / circle   Alt: from the center";
         case ToolId::Line: return "drag   Shift: 45 degrees   Alt: from the middle";

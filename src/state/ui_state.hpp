@@ -76,6 +76,7 @@ struct UiState
     {
         Simplify,
         Offset,
+        Grid,
     } pathCommand = PathCommand::Simplify;
     double simplifyTolerance = 2.5; // document units
     double offsetDistance = 10;
