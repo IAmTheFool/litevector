@@ -15,6 +15,7 @@
 #include "core/document/document_check.hpp"
 #include "core/document/drawing.hpp"
 #include "io/litevector_text.hpp"
+#include "io/litevector_live.hpp"
 #include "io/text_numbers.hpp"
 
 // The .litevector file: the artboards and the tree of layers, groups and shapes as
@@ -119,32 +120,6 @@ inline void putName(std::ostream& out, const std::string& name)
     textnum::putSize(out, name.size());
     out.put(' ');
     out.write(name.data(), static_cast<std::streamsize>(name.size()));
-}
-
-// 0 for a shape that is only a path; otherwise the kind (LiveKind) and its eleven
-// numbers: width height radius count innerPercent, then the placement a b c d e f.
-inline void putLive(std::ostream& out, const std::optional<LiveShape>& live)
-{
-    if (!live)
-    {
-        out.put('0');
-        return;
-    }
-    textnum::putInt(out, static_cast<int>(live->kind));
-    for (double v : {live->width, live->height, live->radius})
-    {
-        out.put(' ');
-        textnum::putReal(out, v);
-    }
-    out.put(' ');
-    textnum::putInt(out, live->count);
-    out.put(' ');
-    textnum::putInt(out, live->innerPercent);
-    for (double v : {live->placement.a, live->placement.b, live->placement.c, live->placement.d, live->placement.e, live->placement.f})
-    {
-        out.put(' ');
-        textnum::putReal(out, v);
-    }
 }
 
 inline void putShapeBody(std::ostream& out, const Shape& s)

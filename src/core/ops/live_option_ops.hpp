@@ -19,6 +19,8 @@ inline ToolId toolFor(LiveKind k)
         return ToolId::Polygon;
     case LiveKind::Star:
         return ToolId::Star;
+    case LiveKind::Ellipse:
+        return ToolId::Ellipse;
     }
     return ToolId::Select;
 }
@@ -46,7 +48,13 @@ inline bool read(ToolOptions& o, const Shape& s)
     switch (l->kind)
     {
     case LiveKind::Rect:
-        o.cornerRadius = l->radius * unitScale(*l);
+        o.corners = l->corners;
+        for (shape::Corner& c : o.corners)
+            c.radius *= unitScale(*l);
+        break;
+    case LiveKind::Ellipse:
+        o.pieStart = static_cast<int>(std::lround(l->pieStart));
+        o.pieEnd = static_cast<int>(std::lround(l->pieEnd));
         break;
     case LiveKind::Polygon:
         o.polygonSides = l->count;
@@ -72,7 +80,15 @@ inline bool write(Shape& s, ToolId tool, const ToolOptions& o)
     {
     case LiveKind::Rect:
         if (const double k = unitScale(l); k > 0)
-            l.radius = o.cornerRadius / k;
+        {
+            l.corners = o.corners;
+            for (shape::Corner& c : l.corners)
+                c.radius /= k;
+        }
+        break;
+    case LiveKind::Ellipse:
+        l.pieStart = std::clamp(o.pieStart, 0, 360);
+        l.pieEnd = std::clamp(o.pieEnd, 0, 360);
         break;
     case LiveKind::Polygon:
         l.count = std::clamp(o.polygonSides, kMinLiveCount, kMaxLiveCount);

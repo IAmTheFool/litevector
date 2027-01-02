@@ -11,10 +11,19 @@ inline Affine aroundCenter(Point center, double r, double angle)
 {
     return Affine::translation(center).after(Affine::rotation({0, 0}, angle).after(Affine::scaling({0, 0}, r, r)));
 }
+// No fill, and a stroke even when the current style has none: the look of the
+// tools that draw lines.
+inline ShapeStyle lineStyle(ShapeStyle s)
+{
+    s.fill.reset();
+    if (!s.stroke)
+        s.stroke = Paint{kDefaultLineColor};
+    return s;
+}
 } // namespace shape
 
-// A rectangle: four corner anchors, or eight when the corner radius option is above
-// 0. Shift makes a square, Alt draws from the center. Kept only if both sides are at least `minDist`.
+// A rectangle with the corners of the options: one anchor for a sharp corner, two
+// for a cut one. Shift makes a square, Alt draws from the center. Kept only if both sides are at least `minDist`.
 class RectTool final : public ShapeTool
 {
 protected:
@@ -27,14 +36,14 @@ protected:
         live.kind = LiveKind::Rect;
         live.width = box.width();
         live.height = box.height();
-        live.radius = options_.cornerRadius;
+        live.corners = options_.corners;
         live.placement = Affine::translation({box.x0, box.y0});
-        return Made{livePath(live), live};
+        return Made{{livePath(live)}, live};
     }
 };
 
-// An ellipse inscribed in the dragged box: four smooth anchors. Shift makes a
-// circle, Alt draws from the center.
+// An ellipse inscribed in the dragged box, or the pie slice of it that the options
+// ask for. Shift makes a circle, Alt draws from the center.
 class EllipseTool final : public ShapeTool
 {
 protected:
@@ -43,7 +52,14 @@ protected:
         const Bounds box = shape::makeBox(start, end, mods.shift, mods.alt);
         if (box.width() < minDist || box.height() < minDist)
             return std::nullopt;
-        return Made{shape::ellipsePath(box), std::nullopt};
+        LiveShape live;
+        live.kind = LiveKind::Ellipse;
+        live.width = box.width();
+        live.height = box.height();
+        live.pieStart = options_.pieStart;
+        live.pieEnd = options_.pieEnd;
+        live.placement = Affine::translation({box.x0, box.y0});
+        return Made{{livePath(live)}, live};
     }
 };
 
@@ -59,17 +75,10 @@ protected:
         if (distance(start, end) < minDist)
             return std::nullopt;
         if (mods.alt)
-            return Made{shape::linePath(start * 2.0 - end, end), std::nullopt};
-        return Made{shape::linePath(start, end), std::nullopt};
+            return Made{{shape::linePath(start * 2.0 - end, end)}, std::nullopt};
+        return Made{{shape::linePath(start, end)}, std::nullopt};
     }
-    ShapeStyle styleFor(const ShapeStyle& current) const override
-    {
-        ShapeStyle s = current;
-        s.fill.reset();
-        if (!s.stroke)
-            s.stroke = Paint{kDefaultLineColor};
-        return s;
-    }
+    ShapeStyle styleFor(const ShapeStyle& current) const override { return shape::lineStyle(current); }
 };
 
 // A regular polygon, dragged from its center: the first corner follows the
@@ -87,7 +96,7 @@ protected:
         live.kind = LiveKind::Polygon;
         live.count = std::clamp(options_.polygonSides, kMinLiveCount, kMaxLiveCount);
         live.placement = shape::aroundCenter(start, r, angle);
-        return Made{livePath(live), live};
+        return Made{{livePath(live)}, live};
     }
 };
 
@@ -107,6 +116,6 @@ protected:
         live.count = std::clamp(options_.starPoints, kMinLiveCount, kMaxLiveCount);
         live.innerPercent = std::clamp(options_.starInnerPercent, 1, 99);
         live.placement = shape::aroundCenter(start, r, angle);
-        return Made{livePath(live), live};
+        return Made{{livePath(live)}, live};
     }
 };

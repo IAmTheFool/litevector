@@ -49,6 +49,10 @@ public:
         case ToolId::Rect:
         case ToolId::Ellipse: return "drag   Shift: square / circle   Alt: from the center";
         case ToolId::Line: return "drag   Shift: 45 degrees   Alt: from the middle";
+        case ToolId::Arc: return "drag   Shift: square   Alt: bulge the other way";
+        case ToolId::Spiral: return "drag from the center   Shift: 45 degree steps";
+        case ToolId::RectGrid:
+        case ToolId::PolarGrid: return "drag   Shift: square / circle   Alt: from the center";
         case ToolId::Text: return "click: text   drag: text box   click a path: fill it or type along it (Alt: along)   Esc: done";
         case ToolId::Polygon:
         case ToolId::Star: return "drag from the center   Shift: upright";

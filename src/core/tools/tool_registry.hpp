@@ -7,6 +7,7 @@
 #include "core/tools/artboard_tool.hpp"
 #include "core/tools/anchor_point_tool.hpp"
 #include "core/tools/box_tools.hpp"
+#include "core/tools/line_tools.hpp"
 #include "core/tools/direct_select_tool.hpp"
 #include "core/tools/eyedropper_tool.hpp"
 #include "core/tools/gradient_tool.hpp"
@@ -83,6 +84,10 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Rect, "Rectangle", 'R', makeTool<RectTool>, ToolGroup::Shape},
     {ToolId::Ellipse, "Ellipse", 'E', makeTool<EllipseTool>, ToolGroup::Shape},
     {ToolId::Line, "Line", 'L', makeTool<LineTool>, ToolGroup::Line},
+    {ToolId::Arc, "Arc", 'L', makeTool<ArcTool>, ToolGroup::Line, true},
+    {ToolId::Spiral, "Spiral", 'S', makeTool<SpiralTool>, ToolGroup::Line, true},
+    {ToolId::RectGrid, "Rectangular Grid", 'R', makeTool<RectGridTool>, ToolGroup::Line, true},
+    {ToolId::PolarGrid, "Polar Grid", 'E', makeTool<PolarGridTool>, ToolGroup::Line, true},
     {ToolId::Polygon, "Polygon", 'G', makeTool<PolygonTool>, ToolGroup::Shape},
     {ToolId::Star, "Star", 'S', makeTool<StarTool>, ToolGroup::Shape},
     {ToolId::Rotate, "Rotate", 'Q', makeTool<RotateTool>, ToolGroup::Rotate},

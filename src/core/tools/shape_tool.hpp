@@ -5,7 +5,7 @@
 #include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
 
-// Base of the rectangle, ellipse, line, polygon and star tools. While the pointer
+// Base of the tools that drag out a shape. While the pointer
 // is down it keeps a live preview (a Shape the canvas draws on top of the
 // picture); the document is not touched until release, when the shape becomes ONE
 // undo step and is selected.
@@ -49,7 +49,7 @@ public:
         if (!made)
             return;
         Shape s;
-        s.subpaths = {std::move(made->path)};
+        s.subpaths = std::move(made->paths);
         s.live = made->live;
         s.style = style;
         const NodeId parent = ctx.insertParent();
@@ -65,7 +65,7 @@ public:
         if (active_ && preview_)
         {
             Shape s;
-            s.subpaths = {preview_->path};
+            s.subpaths = preview_->paths;
             s.style = style_;
             out.shape = std::move(s);
         }
@@ -75,13 +75,13 @@ public:
     unsigned previewRevision() const override { return rev_ + snap_.revision(); }
 
 protected:
-    // What a drag from `start` to `end` with these modifiers makes: the outline, and
+    // What a drag from `start` to `end` with these modifiers makes: the outlines, and
     // what it was drawn as (for a rectangle, polygon or star, so that the options
     // can change later). Nothing when the shape is too small to keep (`minDist`,
     // document units).
     struct Made
     {
-        Path path;
+        std::vector<Path> paths;
         std::optional<LiveShape> live;
     };
     virtual std::optional<Made> make(Point start, Point end, const PointerMods& mods, double minDist) const = 0;

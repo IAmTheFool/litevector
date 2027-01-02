@@ -6,7 +6,7 @@
 
 // Changing the tool options (the options bar) also changes the selected shapes that
 // were drawn with them and still are what they were drawn as (LiveShape): a
-// polygon's sides, a star's points, a rectangle's corner radius. Like the style
+// polygon's sides, a star's points, a rectangle's corners, a pie's angles. Like the style
 // controls: a drag of a slider is ONE undo step (beginGesture ... endGesture), and
 // a change outside a gesture is a step of its own.
 namespace optionedit
@@ -15,17 +15,15 @@ inline void beginGesture(DocumentSession& doc) { doc.drawing.beginEdit(doc.selec
 
 inline void endGesture(DocumentSession& doc) { doc.drawing.commitEdit(); }
 
-// Sets the option (for the shapes drawn from now on) and gives it to every selected
-// shape of that tool's kind.
-inline void set(DocumentSession& doc, ToolState& tools, const OptionDef& def, double value)
+// Gives the options to every selected shape of that tool's kind.
+inline void apply(DocumentSession& doc, ToolState& tools, ToolId tool)
 {
-    setOption(tools.options, def, value);
     std::vector<Shape> changed;
     for (NodeId id : doc.selection.shapeIds(doc.drawing.document()))
         if (const Shape* s = doc.drawing.find(id))
         {
             Shape next = *s;
-            if (liveopt::write(next, def.tool, tools.options))
+            if (liveopt::write(next, tool, tools.options))
                 changed.push_back(std::move(next));
         }
     if (changed.empty())
@@ -35,6 +33,14 @@ inline void set(DocumentSession& doc, ToolState& tools, const OptionDef& def, do
             doc.drawing.editShape(s);
     else
         doc.drawing.replaceShapes(changed);
+}
+
+// Sets the option (for the shapes drawn from now on) and gives it to every selected
+// shape of that tool's kind.
+inline void set(DocumentSession& doc, ToolState& tools, const OptionDef& def, double value)
+{
+    setOption(tools.options, def, value);
+    apply(doc, tools, def.tool);
 }
 
 // The tool whose options the bar shows: the active tool's, or when it has none (the

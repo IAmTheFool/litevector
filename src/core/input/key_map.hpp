@@ -78,6 +78,10 @@ public:
             {"tool.star", ""},
             {"tool.shear", ""},
             {"tool.group_selection", ""},
+            {"tool.arc", ""},
+            {"tool.spiral", ""},
+            {"tool.rectangular_grid", ""},
+            {"tool.polar_grid", ""},
         };
         reset();
         for (const auto& k : kKeys)

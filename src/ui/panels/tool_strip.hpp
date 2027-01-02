@@ -11,6 +11,7 @@
 #include "ui/widgets/artboard_icon.hpp"
 #include "ui/widgets/tool_icons.hpp"
 #include "ui/widgets/tool_icons_pick.hpp"
+#include "ui/widgets/tool_icons_lines.hpp"
 
 // The icon of every tool: one row per ToolId, in the same order.
 struct ToolIconRow
@@ -30,6 +31,10 @@ inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::Rect, tool_icons::rectIcon},
     {ToolId::Ellipse, tool_icons::ellipseIcon},
     {ToolId::Line, tool_icons::lineIcon},
+    {ToolId::Arc, tool_icons::arcIcon},
+    {ToolId::Spiral, tool_icons::spiralIcon},
+    {ToolId::RectGrid, tool_icons::rectGridIcon},
+    {ToolId::PolarGrid, tool_icons::polarGridIcon},
     {ToolId::Polygon, tool_icons::polygonIcon},
     {ToolId::Star, tool_icons::starIcon},
     {ToolId::Rotate, tool_icons::rotateIcon},

@@ -18,18 +18,20 @@ inline void installShortcuts(LiteUI& ui, AppState& state, const std::vector<Menu
 {
     ui.clearShortcuts();
 
-    // Escape closes an open menu first, then the overlay on top, then leaves the
-    // group being edited from inside.
+    // Escape cancels a drag of Layers rows first, else closes an open menu, then
+    // the overlay on top, then leaves the group being edited from inside.
     ui.addShortcut(KeyModifiers{}, Key::Escape,
                    [&state, menuState]
                    {
+                       if (state.cancelRowDrag())
+                           return;
                        if (!menuState->dismiss() && !state.dismissTopOverlay())
                            isocmd::leave(state);
                        state.releaseFocus(); // a text field gives up the keyboard
                    });
 
-    // Not while a popup or dialog is up (its text fields take these keys).
-    auto free = [&state] { return !state.overlays().any(); };
+    // Not while a popup or dialog is up, or a text field in a panel has the keyboard.
+    auto free = [&ui, &state] { return !state.overlays().any() && !ui.textFieldFocused(); };
     auto on = [&ui, free](KeyModifiers m, Key k, std::function<void()> f)
     { ui.addShortcut(m, k, [free, f = std::move(f)] { if (free()) f(); }); };
     const auto bind = [&](const std::string& id, std::function<void()> f)
@@ -45,7 +47,7 @@ inline void installShortcuts(LiteUI& ui, AppState& state, const std::vector<Menu
         ui.addShortcut(mods, *key,
                        [free, plain = chord.plain(), f = std::move(f)]
                        {
-                           // a key that types a character must not reach past a popup's text field
+                           // a key that types a character must not reach past a text field
                            if (!plain || free())
                                f();
                        });

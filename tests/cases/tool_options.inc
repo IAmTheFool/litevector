@@ -23,7 +23,7 @@ TEST_CASE("Options: values stay whole and inside their limits", "[tooloptions]")
     setOption(o, defFor("Inner radius"), 0);
     REQUIRE(o.starInnerPercent == 5);
     setOption(o, defFor("Corner radius"), -5);
-    REQUIRE(o.cornerRadius == 0.0);
+    REQUIRE(o.shownCorner().radius == 0.0);
     REQUIRE(optionFraction(o, defFor("Corner radius")) == 0.0);
     setOption(o, defFor("Corner radius"), 200);
     REQUIRE(optionFraction(o, defFor("Corner radius")) == 1.0);
@@ -35,7 +35,7 @@ TEST_CASE("Options: every tool with options is a real tool and the others have n
     REQUIRE(hasOptions(ToolId::Polygon));
     REQUIRE(hasOptions(ToolId::Star));
     REQUIRE_FALSE(hasOptions(ToolId::Select));
-    REQUIRE_FALSE(hasOptions(ToolId::Ellipse));
+    REQUIRE_FALSE(hasOptions(ToolId::Line));
     for (const OptionDef& d : kOptionDefs)
     {
         REQUIRE(static_cast<std::size_t>(d.tool) < kToolCount);

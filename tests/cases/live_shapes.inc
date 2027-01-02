@@ -50,7 +50,7 @@ TEST_CASE("Live shapes: the rectangle, polygon and star tools record what they d
     REQUIRE(isLive(shapeOf(s, r)));
     REQUIRE(isLive(shapeOf(s, p)));
     REQUIRE(isLive(shapeOf(s, t)));
-    REQUIRE_FALSE(shapeOf(s, e).live.has_value());
+    REQUIRE(liveIn(shapeOf(s, e)).kind == LiveKind::Ellipse);
     REQUIRE(liveIn(shapeOf(s, r)).kind == LiveKind::Rect);
     REQUIRE(liveIn(shapeOf(s, p)).count == 6);
     REQUIRE(liveIn(shapeOf(s, t)).innerPercent == 50);

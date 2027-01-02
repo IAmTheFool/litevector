@@ -21,27 +21,6 @@ struct LayerRow
     bool open = false;
 };
 
-inline std::vector<LayerRow> layerRows(const Document& doc, const std::set<NodeId>& toggled)
-{
-    std::vector<LayerRow> out;
-    auto visit = [&](auto&& self, NodeId id, int depth) -> void
-    {
-        const Node* n = findNode(doc, id);
-        if (!n)
-            return;
-        const bool container = !isShape(n->content);
-        const bool open = container && (isLayer(n->content) != toggled.contains(id));
-        out.push_back({id, depth, container, open});
-        if (open)
-            for (auto it = n->children.rbegin(); it != n->children.rend(); ++it)
-                self(self, *it, depth + 1);
-    };
-    if (const Node* root = findNode(doc, doc.root))
-        for (auto it = root->children.rbegin(); it != root->children.rend(); ++it)
-            visit(visit, *it, 0);
-    return out;
-}
-
 // What a row says: the node's name, or what it is.
 inline std::string layerRowLabel(const Node& n)
 {
@@ -63,6 +42,43 @@ inline std::string layerRowLabel(const Node& n)
         return "T  " + cleanName(line);
     }
     return s && s->subpaths.size() > 1 ? "Compound path" : "Path";
+}
+
+// ASCII letters in lower case, for searching.
+inline std::string lowered(std::string text)
+{
+    for (char& c : text)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    return text;
+}
+
+// With a `query` only the rows whose label holds it show (upper and lower case
+// alike), with the rows above them, all open.
+inline std::vector<LayerRow> layerRows(const Document& doc, const std::set<NodeId>& toggled, const std::string& query = {})
+{
+    const std::string wanted = lowered(query);
+    std::vector<LayerRow> out;
+    auto visit = [&](auto&& self, NodeId id, int depth) -> void
+    {
+        const Node* n = findNode(doc, id);
+        if (!n)
+            return;
+        const bool container = !isShape(n->content);
+        const bool open = container && (!wanted.empty() || isLayer(n->content) != toggled.contains(id));
+        const std::size_t mine = out.size();
+        out.push_back({id, depth, container, open});
+        if (open)
+            for (auto it = n->children.rbegin(); it != n->children.rend(); ++it)
+                self(self, *it, depth + 1);
+        // Neither it nor anything under it matched: drop it again.
+        if (!wanted.empty() && out.size() == mine + 1 && lowered(layerRowLabel(*n)).find(wanted) == std::string::npos)
+            out.pop_back();
+    };
+    if (const Node* root = findNode(doc, doc.root))
+        for (auto it = root->children.rbegin(); it != root->children.rend(); ++it)
+            visit(visit, *it, 0);
+    return out;
 }
 
 // The rows [first, last) that show in a view `height` tall, scrolled by `scroll`.

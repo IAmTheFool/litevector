@@ -202,3 +202,22 @@ On a machine that has never built LiteVector:
 - [ ] Template: the layer locks and its objects leave the selection; SVG, PNG and PDF leave it out. Unchecking unlocks it.
 - [ ] Print off: gone from PDF, still in PNG and SVG.
 - [ ] Group inside a sublayer and double-click into it: pressing a layer name in the breadcrumb leaves the group.
+
+## Layers: drag, search and arrange
+
+- Drag a shape onto another layer: a box shows on it; release moves the shape there. Ctrl+Z puts it back.
+- Drag between two rows: a line shows where it will go. A drop that is not allowed shows no mark.
+- Select two shapes, drag one of them: both move. Click one of them without dragging: only it stays selected.
+- Press Esc while dragging: the mark goes, and releasing moves nothing.
+- With a long list, drag near the top or bottom edge and move the pointer: the list scrolls.
+- Thumbnails follow edits, and look sharp at 200% display scaling.
+- Type `m`, `v`, `j` in Search: the text is typed and the tool does not change. `x` clears it.
+- Collapse a layer, select a shape on the canvas, press Locate: its row comes into view.
+- Merge, Flatten and Release each undo in one step.
+
+## Shape tools
+
+- Draw with Arc, Spiral and both grids; try Shift and Alt; each undoes in one step.
+- Select a rectangle, pick TL, TR, BR, BL in turn, and set a radius and type for each.
+- Drag the Pie end slider on a selected ellipse: one undo step.
+- Save, close, reopen: the ellipse and rectangle options still change them.

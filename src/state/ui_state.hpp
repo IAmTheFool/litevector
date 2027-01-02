@@ -44,6 +44,7 @@ struct UiState
     double layersScroll = 0;
     NodeId renameTarget = 0;
     unsigned layersRevision = 0;
+    std::string layersSearch; // only matching rows show while this is not empty
     // Layer Options: the layer it is for, and what the dialog shows until OK.
     NodeId optionsTarget = 0;
     Layer optionsDraft;
@@ -51,6 +52,7 @@ struct UiState
     {
         layersToggled.clear();
         layersScroll = 0;
+        layersSearch.clear();
         renameTarget = 0;
         optionsTarget = 0;
         ++layersRevision;
@@ -82,6 +84,9 @@ struct UiState
     // and the arrows reach the shortcuts again. The window sets it; until then it
     // does nothing.
     std::function<void()> releaseFocus = [] {};
+    // Drops a drag of Layers rows without moving them; set by the panel. True
+    // when there was one.
+    std::function<bool()> cancelRowDrag = [] { return false; };
 
     // The system clipboard's text, set by the window; without it (tests) copy and
     // paste stay inside the app. publishedSvg is what Copy last put there.

@@ -42,6 +42,8 @@ A second executable, `litevector_glyph_test` (`tests/platform/`, tag `glyphs`), 
 | `text_tool.inc` | `text` | typing, undo merging, caret and selection, font changes, moving against point edits, the file round trip |
 | `text_frame.inc` | `text` | line breaking, shapes, text along a path, reflow and its undo, the `F` record |
 | `text_create_outlines.inc` | `text` | Object > Create Outlines: letters, undo, place in the order, missing fonts |
+| `layer_arrange.inc` | `layers` `drop` `merge` `flatten` `release` `search` `locate` `thumbnail` | drag and drop and its rules, Merge Down, Flatten, Release to Layers, the search, Locate, row pictures |
+| `shape_tools.inc` | `shape` `corners` `pie` `live` | arc, spiral and grids, pie slices, per-corner rectangles, and that they reopen live |
 | `layering.inc` | `layering` | include direction between layers, no liteui in `core/` `io/` `state/`, no file over 300 lines |
 
 Speed is not tested; it is measured. `litevector_perf` and the paint log are described in [performance.md](performance.md). `cases/perf.inc` checks only the measuring tools.

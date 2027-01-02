@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <optional>
+#include "io/litevector_live.hpp"
 #include "core/document/shape.hpp"
 #include "io/text_numbers.hpp"
 
@@ -84,26 +85,6 @@ inline bool readPath(textnum::TokenReader& t, Path& path)
             return false;
         path.anchors.push_back(a);
     }
-    return true;
-}
-
-// What a shape was drawn as (see putLive): 0, or a kind and its numbers. A kind
-// this version does not know, or numbers a document cannot hold, refuse the file.
-inline bool readLive(textnum::TokenReader& t, std::optional<LiveShape>& live)
-{
-    int kind = 0;
-    if (!t.readInt(kind) || kind < 0 || kind > 3)
-        return false;
-    if (kind == 0)
-        return true;
-    LiveShape l;
-    l.kind = static_cast<LiveKind>(kind);
-    Affine& m = l.placement;
-    if (!t.readReal(l.width) || !t.readReal(l.height) || !t.readReal(l.radius) || !t.readInt(l.count) ||
-        !t.readInt(l.innerPercent) || !t.readReal(m.a) || !t.readReal(m.b) || !t.readReal(m.c) || !t.readReal(m.d) ||
-        !t.readReal(m.e) || !t.readReal(m.f) || !liveSane(l))
-        return false;
-    live = l;
     return true;
 }
 

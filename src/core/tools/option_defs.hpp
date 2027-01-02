@@ -20,13 +20,29 @@ struct OptionDef
     bool length = false;               // a length in document units, shown in the preferred unit
 };
 
-inline constexpr std::array<OptionDef, 6> kOptionDefs{{
+inline constexpr std::array<OptionDef, 14> kOptionDefs{{
     {ToolId::MagicWand, "Tolerance", "%", 0, 100, [](const ToolOptions& o) { return static_cast<double>(o.wandTolerance); },
      [](ToolOptions& o, double v) { o.wandTolerance = static_cast<int>(v); }},
     {ToolId::Pencil, "Smoothness", " px", 1, 20, [](const ToolOptions& o) { return static_cast<double>(o.pencilSmoothness); },
      [](ToolOptions& o, double v) { o.pencilSmoothness = static_cast<int>(v); }},
-    {ToolId::Rect, "Corner radius", " px", 0, 200, [](const ToolOptions& o) { return o.cornerRadius; },
-     [](ToolOptions& o, double v) { o.cornerRadius = v; }, true},
+    {ToolId::Rect, "Corner radius", " px", 0, 200, [](const ToolOptions& o) { return o.shownCorner().radius; },
+     [](ToolOptions& o, double v) { o.editCorners([v](shape::Corner& c) { c.radius = v; }); }, true},
+    {ToolId::Ellipse, "Pie start (°)", "", 0, 360, [](const ToolOptions& o) { return static_cast<double>(o.pieStart); },
+     [](ToolOptions& o, double v) { o.pieStart = static_cast<int>(v); }},
+    {ToolId::Ellipse, "Pie end (°)", "", 0, 360, [](const ToolOptions& o) { return static_cast<double>(o.pieEnd); },
+     [](ToolOptions& o, double v) { o.pieEnd = static_cast<int>(v); }},
+    {ToolId::Spiral, "Segments", "", 2, 100, [](const ToolOptions& o) { return static_cast<double>(o.spiralSegments); },
+     [](ToolOptions& o, double v) { o.spiralSegments = static_cast<int>(v); }},
+    {ToolId::Spiral, "Decay", "%", 50, 99, [](const ToolOptions& o) { return static_cast<double>(o.spiralDecay); },
+     [](ToolOptions& o, double v) { o.spiralDecay = static_cast<int>(v); }},
+    {ToolId::RectGrid, "Rows", "", 1, 50, [](const ToolOptions& o) { return static_cast<double>(o.gridRows); },
+     [](ToolOptions& o, double v) { o.gridRows = static_cast<int>(v); }},
+    {ToolId::RectGrid, "Columns", "", 1, 50, [](const ToolOptions& o) { return static_cast<double>(o.gridColumns); },
+     [](ToolOptions& o, double v) { o.gridColumns = static_cast<int>(v); }},
+    {ToolId::PolarGrid, "Rings", "", 1, 50, [](const ToolOptions& o) { return static_cast<double>(o.polarRings); },
+     [](ToolOptions& o, double v) { o.polarRings = static_cast<int>(v); }},
+    {ToolId::PolarGrid, "Sectors", "", 0, 72, [](const ToolOptions& o) { return static_cast<double>(o.polarSectors); },
+     [](ToolOptions& o, double v) { o.polarSectors = static_cast<int>(v); }},
     {ToolId::Polygon, "Sides", "", 3, 24, [](const ToolOptions& o) { return static_cast<double>(o.polygonSides); },
      [](ToolOptions& o, double v) { o.polygonSides = static_cast<int>(v); }},
     {ToolId::Star, "Points", "", 3, 24, [](const ToolOptions& o) { return static_cast<double>(o.starPoints); },

@@ -24,3 +24,10 @@ Anything that behaves oddly or is missing on purpose.
 | Pathfinder, Outline Stroke and the other path operations act on a frame text's path, not its letters. | The letters are not the shape's paths. | Use Create Outlines first. |
 | Where the text starts on a path is set by the first click and cannot be dragged. | No handle for it yet. | Add a start handle. |
 | PDF export is RGB only, with no bleed or crop marks. | Documents have no CMYK colors or bleed setting. | Decide if print work needs them. |
+
+## Linux: crash at start on a 2x display (liteui)
+
+Seen under Weston with `--scale=2`: `setCursor` uses `cursorSurface_` before it exists
+(`third_party/liteui/liteui.hpp`, reached from `outputDone` in the constructor), and the
+app segfaults. Returning early while the surface is null stopped the crash there.
+Not fixed here.

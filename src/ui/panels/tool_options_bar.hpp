@@ -6,6 +6,7 @@
 #include "state/option_editing.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/panels/artboard_options.hpp"
+#include "ui/panels/corner_options.hpp"
 #include "ui/panels/text_options.hpp"
 #include "ui/panels/wand_options.hpp"
 #include "ui/widgets/bar.hpp"
@@ -13,7 +14,7 @@
 #include "ui/widgets/slider.hpp"
 
 // Third toolbar: the options of the active tool, a slider and its value for each
-// (corner radius, polygon sides, star points and inner radius). Built from
+// (corner radius and type, pie angles, polygon sides and so on). Built from
 // kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all
 // the time and shows only while its tool is the active one, so the bar keeps its
 // height. The values apply to shapes drawn from now on and to the selected shapes
@@ -34,7 +35,13 @@ public:
         bar_.addChild(std::move(none));
         const NumberRing ring = makeNumberRing();
         for (const OptionDef& def : kOptionDefs)
+        {
+            if (def.tool == ToolId::Rect)
+                bar_.addChild(makeCornerChoice(state)); // before the radius it applies to
             bar_.addChild(makeOption(state, damage, ring, def));
+            if (def.tool == ToolId::Rect)
+                bar_.addChild(makeCornerTypes(state));
+        }
         bar_.addChild(makeWandOptions(state));
         bar_.addChild(makeTextOptions(state, damage, ring));
         bar_.addChild(makeArtboardOptions(state));
