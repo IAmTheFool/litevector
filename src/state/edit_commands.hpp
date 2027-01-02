@@ -5,6 +5,7 @@
 #include "core/ops/compound_selection_ops.hpp"
 #include "core/ops/join_ops.hpp"
 #include "core/ops/outline_stroke_ops.hpp"
+#include "core/ops/pathfinder_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "state/artboard_commands.hpp"
 #include "state/align_commands.hpp"
@@ -131,9 +132,9 @@ inline void makeCompound(AppState& s) { selops::makeCompound(s.drawing, s.select
 inline void releaseCompound(AppState& s) { selops::releaseCompound(s.drawing, s.selection); }
 // Unite, Subtract, Intersect, Exclude. The status bar says why when nothing
 // happens.
-inline void combine(AppState& s, BooleanOp op)
+inline void report(AppState& s, selops::CombineOutcome outcome)
 {
-    switch (selops::combineShapes(s.drawing, s.selection, op))
+    switch (outcome)
     {
     case selops::CombineOutcome::Done: s.pruneToDocument(); break;
     case selops::CombineOutcome::TooFew: break;
@@ -143,6 +144,9 @@ inline void combine(AppState& s, BooleanOp op)
     case selops::CombineOutcome::Failed: s.notice.set("These shapes could not be combined"); break;
     }
 }
+inline void combine(AppState& s, BooleanOp op) { report(s, selops::combineShapes(s.drawing, s.selection, op)); }
+// Divide, Trim, Merge, Crop, Outline and Minus Back.
+inline void pathfind(AppState& s, PathfinderOp op) { report(s, selops::pathfind(s.drawing, s.selection, op)); }
 inline bool canOutlineStroke(const AppState& s) { return selops::canOutlineStroke(s.drawing, s.selection); }
 inline void outlineStroke(AppState& s)
 {

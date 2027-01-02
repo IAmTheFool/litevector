@@ -11,7 +11,7 @@ A lightweight vector graphics editor in the spirit of Adobe Illustrator, written
 - **Anchor Point tool:** click a segment to add an anchor (the curve keeps its shape), click an anchor to delete it, drag from it to pull new handles, `Alt`-click to switch corner and smooth.
 - **Text:** the Text tool (`T`) types point text, text boxes, text inside a shape or along a path, all editable, in any installed font.
 - **Panels:** tab, collapse, float and dock them by dragging; the Window menu shows and resets them. The layout is kept between runs.
-- **Combine shapes:** the Pathfinder panel unites, subtracts, intersects and excludes, and outlines strokes; the Shape Builder (`B`) merges or removes overlapping areas by dragging.
+- **Combine shapes:** the Pathfinder panel unites, subtracts, intersects and excludes, divides, trims, merges, crops, outlines and subtracts from the front, and outlines strokes; the Shape Builder (`B`) merges or removes overlapping areas by dragging.
 - **Finer selection:** Group Selection picks one shape and widens to its groups click by click, Lasso selects anchors and segments inside a free-hand loop, Magic Wand selects everything that looks alike, and a click on a segment with Direct Selection picks it up.
 - **Select menu:** Inverse, Same (fill, stroke, width, opacity, blend mode, type) and named selections saved with the file.
 - **Continue, join and cut:** start the Pen on the end of an open path to extend it, `Ctrl+J` joins two paths, and the Scissors tool cuts a path anywhere.

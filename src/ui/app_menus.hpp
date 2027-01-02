@@ -7,6 +7,7 @@
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
 #include "ui/align_menu.hpp"
+#include "ui/pathfinder_menu.hpp"
 #include "ui/select_menu.hpp"
 #include "ui/transform_menu.hpp"
 #include "state/guide_commands.hpp"
@@ -204,22 +205,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
                               [&state] { pathcmd::open(state, pathcmd::Command::Grid); }, onSelection);
     object.items.emplace_back("Clean Up", "object.clean_up", [&state] { pathcmd::cleanUp(state); }, [noDialog] { return noDialog(); });
 
-    Menu pathfinder{"Pathfinder", {}};
-    const struct
-    {
-        const char* name;
-        BooleanOp op;
-    } kCombines[] = {{"Unite", BooleanOp::Unite},
-                     {"Subtract", BooleanOp::Subtract},
-                     {"Intersect", BooleanOp::Intersect},
-                     {"Exclude", BooleanOp::Exclude}};
-    for (const auto& c : kCombines)
-        pathfinder.items.emplace_back(c.name, "pathfinder." + commands::slug(c.name), [&state, op = c.op] { editcmd::combine(state, op); },
-                                      [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
-
-    pathfinder.items.push_back(MenuItem::sep());
-    pathfinder.items.emplace_back("Outline Stroke", "pathfinder.outline_stroke", [&state] { editcmd::outlineStroke(state); },
-                                  [&state, noDialog] { return noDialog() && editcmd::canOutlineStroke(state); });
+    Menu pathfinder = app_menus_detail::makePathfinderMenu(state, noDialog);
 
     Menu align{"Align", {}};
     const struct

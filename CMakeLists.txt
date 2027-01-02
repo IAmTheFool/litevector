@@ -330,6 +330,15 @@ if(LITEVECTOR_TESTS)
         litevector_core litevector_warnings)
     litevector_enable_clang_tidy(litevector_boolean_stress)
 
+    # The stress test of the other Pathfinder operations, likewise.
+    add_executable(litevector_pathfinder_stress EXCLUDE_FROM_ALL
+        tests/stress/pathfinder_stress.cpp)
+    target_include_directories(litevector_pathfinder_stress PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(litevector_pathfinder_stress PRIVATE
+        litevector_core litevector_warnings)
+    litevector_enable_clang_tidy(litevector_pathfinder_stress)
+
     # Speed measurements on a 10,000-object drawing (docs/performance.md): not a
     # test, so only built when asked for. Use a release preset.
     add_executable(litevector_perf EXCLUDE_FROM_ALL

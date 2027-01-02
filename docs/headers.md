@@ -83,7 +83,7 @@ Whether a document keeps the rules of docs/document-model.md, as the first probl
 
 Declares: `validName()`, `validateDocument()`
 
-### `core/document/drawing.hpp` (208 lines)
+### `core/document/drawing.hpp` (250 lines)
 The picture and every edit that adds, removes or restructures something. Each is one undo step (rule 17 of docs/architecture.md). Reading, live drags and undo are in DrawingState (drawing_state.hpp). Replacing the whole document (setDocument, reset: New and Open) starts a fresh history. Drawing owns commands, so it moves but cannot be copied.
 
 Declares: `class Drawing`
@@ -253,15 +253,30 @@ One cubic Bézier segment: p0 and p3 are the ends, p1 and p2 the control points.
 
 Declares: `struct Cubic`, `flattenInto()`, `piece()`, `splitAt()`, `monotoneParams()`, `bounds()`, `struct Nearest`, `nearest()`, `distanceToSegment()`
 
+### `core/geometry/blob.hpp` (81 lines)
+The filled outline of a Blob Brush stroke.
+
+Declares: `struct Dab`, `area()`
+
 ### `core/geometry/bounds.hpp` (51 lines)
 An axis-aligned box in document units, x0 <= x1 and y0 <= y1.
 
 Declares: `struct Bounds`, `pointsBounds()`, `unitedBounds()`
 
+### `core/geometry/curvature_fit.hpp` (59 lines)
+Handles for a curve through given points (the Curvature tool). Only the positions and the smooth flags are read; every handle is recomputed. A smooth point's tangent is that of the circle through it and its two neighbours, and the handle lengths draw a circular arc when both ends agree, so four points on a circle give the usual circle. A corner, or the end of an open path, mirrors the tangent of the other end of the segment.
+
+Declares: `fit()`
+
 ### `core/geometry/curve_fit.hpp` (267 lines)
 Turns a freehand stroke (many points) into a path of few cubics, after P. J. Schneider, "An Algorithm for Automatically Fitting Digitized Curves" (Graphics Gems, 1990). Sharp turns are found first and stay corners; each run between them is fitted by one cubic, split where it is furthest off until every piece is within the tolerance.  `tolerance` is how far the curve may pass from a point; `span` is the length over which a direction is measured, so that the jitter of a hand or the pixel steps of a mouse do not count. Both in document units.
 
 Declares: `unit()`, `walk()`, `turnAt()`, `corners()`, `chordParameters()`, `solve()`, `refine()`, `struct Worst`, `worst()`, `isStraight()`, `addSegment()`, `fitRun()`, `fit()`
+
+### `core/geometry/cutting.hpp` (135 lines)
+The geometry behind the Eraser, Path Eraser and Knife.
+
+Declares: `swept()`, `islands()`, `trim()`
 
 ### `core/geometry/live_corners.hpp` (297 lines)
 Live corners: every anchor may carry a radius and a corner type, and the drawn path is derived from the sharp one. The source path is never changed, so a radius of 0 gives the corner back. A corner is an anchor where the path turns (an end of an open path never is). Each side is shortened by radius * tan(turn / 2), which for straight sides makes a true circular arc of that radius. Where two corners want more of a side than it has, both are shrunk until they fit.
@@ -283,6 +298,11 @@ A position or an offset in document units. Plain data with the few operators the
 
 Declares: `struct Point`, `dot()`, `length()`, `distance()`, `lerp()`, `isZero()`
 
+### `core/geometry/redraw.hpp` (108 lines)
+Fitting a new curve over a stretch of a path, leaving the rest as it is. A place on a path is `s` = segment + t, from 0 to segmentCount().
+
+Declares: `sample()`, `replaceStretch()`
+
 ### `core/geometry/roots.hpp` (95 lines)
 Real roots in [0, 1] of the low-degree polynomials behind a cubic Bézier. Coefficients are Bernstein ones (the control values), as a curve has them.
 
@@ -297,6 +317,11 @@ Declares: `struct Corner`, `corneredRectPath()`, `piePath()`, `arcPath()`, `spir
 The paths the shape tools make, from a drag. Pure geometry in document units.
 
 Declares: `constrainLine()`, `makeBox()`, `rectPath()`, `roundedRectPath()`, `ellipsePath()`, `linePath()`, `polygonPath()`, `starPath()`
+
+### `core/geometry/shaper.hpp` (108 lines)
+Which primitive a freehand sketch stands for: a line, a triangle, or a rectangle or ellipse (axis aligned, kept live). Nothing when none is close.
+
+Declares: `struct Match`, `corners()`, `meanDistance()`, `recognize()`
 
 ### `core/geometry/snap.hpp` (157 lines)
 Snapping: pulling a point (or the edges of a box being moved) to the nearest thing worth lining up with, when it is within a tolerance. Pure maths; the document side (which things are worth it) is in core/document/snap_targets.hpp.
@@ -375,7 +400,7 @@ A keyboard shortcut as text: "Ctrl+Shift+S", "V", "Ctrl+]". Pure logic.
 
 Declares: `struct Chord`
 
-### `core/input/commands.hpp` (146 lines)
+### `core/input/commands.hpp` (153 lines)
 Every command that can have a shortcut: its stable name (what the preferences file and the menus use), its title and its default key. To add a command, add a row here and give its menu item the same name. Pure logic, no liteui.
 
 Declares: `struct Command`, `slug()`, `toolCommand()`, `build()`, `all()`, `find()`
@@ -404,6 +429,11 @@ Editing the anchors of one path. Each function returns the changed path and leav
 
 Declares: `moveAnchors()`, `withHandle()`, `toggleSmooth()`, `insertAnchor()`, `deleteAnchors()`
 
+### `core/ops/blob_ops.hpp` (70 lines)
+Puts a painted area into the drawing, merged with the paint it touches.
+
+Declares: `sameBlob()`, `paintBlob()`
+
 ### `core/ops/boolean_selection_ops.hpp` (95 lines)
 Unite, Subtract, Intersect and Exclude on the selection: several shapes become one. A group counts for its shapes.
 
@@ -428,6 +458,11 @@ Declares: `struct Widget`, `widgets()`
 Object > Create Outlines: each selected text becomes ordinary paths, a group with one compound path per letter, in the text's place. The outlines the document already holds are used as they are, so nothing moves; the fonts only say which paths make which letter. Where they cannot (a missing or different font), the text becomes one compound path.
 
 Declares: `lettersOf()`, `outlined()`, `texts()`, `canCreateOutlines()`, `createOutlines()`
+
+### `core/ops/cut_ops.hpp` (191 lines)
+Cutting art apart. Each call is one undo step. A shape the engine cannot work on is left as it was.
+
+Declares: `struct Cuts`, `allClosed()`, `canCut()`, `operandOf()`, `overlaps()`, `erase()`, `erasePaths()`, `knife()`, `divideBelow()`
 
 ### `core/ops/join_ops.hpp` (110 lines)
 Joining open paths (Object > Join). Each call is one undo step.  two end anchors selected       those two ends are joined (the ends of one path: it closes) two shapes with one open path  their nearest ends are joined otherwise                      every selected open path is closed  The joined path stays in the upper of the two shapes, which keeps its place and look; the other loses that path, and goes if it was its only one.
@@ -454,6 +489,16 @@ One end of one open path of a shape.
 
 Declares: `struct PathEnd`, `openPath()`, `endPoint()`, `reversed()`, `append()`, `join()`, `close()`, `cutAtAnchor()`
 
+### `core/ops/pathfinder_ops.hpp` (188 lines)
+Divide, Trim, Merge, Crop, Outline and Minus Back. The areas come from the boolean engine, through the same regions the Shape Builder uses; Outline cuts the segments with the engine's intersections.
+
+Declares: `enum class PathfinderOp`, `operandOf()`, `divide()`, `visible()`, `merge()`, `pathfind()`
+
+### `core/ops/pathfinder_outline.hpp` (137 lines)
+The Pathfinder's Outline: the segments of the shapes, cut where they meet.
+
+Declares: `piece()`, `outline()`
+
 ### `core/ops/repeat_transform.hpp` (153 lines)
 A transform that can be done again (Transform Again): one Affine for the whole selection, or Transform Each, and whether it moves the objects or a copy of them.
 
@@ -478,6 +523,11 @@ Declares: `struct Region`, `sampled()`, `areaOf()`, `solid()`, `apply()`, `boxOf
 Whether two shapes look alike (the Magic Wand). `tolerance` is a percentage: of the full range for a color channel, a gradient stop's place and opacity, and of the reference width for a stroke width.
 
 Declares: `colors()`, `paints()`, `similar()`
+
+### `core/ops/tidy_ops.hpp` (98 lines)
+Average, Split Into Grid and Clean Up.
+
+Declares: `enum class AverageAxis`, `average()`, `splitIntoGrid()`, `cleanUp()`
 
 ### `core/ops/transform_ops.hpp` (136 lines)
 What the Transform panel does with the numbers typed in it: X, Y, width, height and angle of the selection, measured at one of nine reference points of its bounds. Each function turns a typed value into the Affine that makes it true; the caller applies that to the selection as one step (selops::transform).
@@ -593,7 +643,12 @@ Declares: `class TextView`, `quadOf()`, `class PointView`, `wordStep()`, `class 
 
 ## `src/core/tools/`
 
-### `core/tools/anchor_point_tool.hpp` (166 lines)
+### `core/tools/anchor_add.hpp` (28 lines)
+Adds an anchor on the shape's segment nearest to `p`, if one is within `tol`.
+
+Declares: `addAnchorAt()`
+
+### `core/tools/anchor_point_tool.hpp` (142 lines)
 Adds, removes and converts anchors.  click a segment          adds an anchor there; the curve keeps its shape click an anchor          removes it Alt-click an anchor      turns a corner smooth and a smooth point back to a corner drag from an anchor      pulls new handles out of it (Shift: 45 degree steps) drag a handle            moves that handle alone, making the anchor a corner click inside a shape     selects it, showing its anchors  Anchors and handles are those of SELECTED shapes (only they are drawn). A segment can be clicked on a selected shape or on the shape under the pointer. Each use is one undo step.
 
 Declares: `class AnchorPointTool`
@@ -602,6 +657,11 @@ Declares: `class AnchorPointTool`
 The Artboard tool: drag on empty canvas to make an artboard, drag inside one to move it, drag a handle to resize it. A click makes it the active one. The artwork stays where it is. Nothing changes until the pointer is released, so each gesture is one undo step.
 
 Declares: `class ArtboardTool`
+
+### `core/tools/blob_tool.hpp` (71 lines)
+Paints filled shapes with a round brush. The paint is the stroke color (the fill color when there is no stroke). A pen's pressure changes the width, from nothing up to twice the size; a mouse (0.5) paints at the size.
+
+Declares: `class BlobBrushTool`
 
 ### `core/tools/box_tools.hpp` (121 lines)
 Puts the unit circle at `center`, with radius `r`, turned by `angle`.
@@ -613,7 +673,7 @@ The Direct Selection tool's work on a corner widget. It acts on the selected cor
 
 Declares: `class CornerDrag`
 
-### `core/tools/cursor_art.hpp` (79 lines)
+### `core/tools/cursor_art.hpp` (86 lines)
 The mouse cursor of every tool, as data: one row per ToolId, in the same order. cursor_image.hpp turns a row into pixels.  `strokes` are polylines separated by spaces; a point is two hex digits (x, y) on a grid of 0..f.
 
 Declares: `enum class CursorKind`, `struct CursorArt`, `artInOrder()`, `cursorArt()`, `isDrawnCursor()`
@@ -622,6 +682,16 @@ Declares: `enum class CursorKind`, `struct CursorArt`, `artInOrder()`, `cursorAr
 A tool's cursor as pixels: black lines with a white edge, so they show on any artwork. 32 x 32 logical units, `scale` pixels to a unit.
 
 Declares: `struct CursorPixels`, `struct Segment`, `hexDigit()`, `addStrokes()`, `distanceTo()`, `inside()`, `cursorPixels()`
+
+### `core/tools/curvature_tool.hpp` (148 lines)
+Draws a smooth path through clicked points.  click                  adds a smooth point (Alt: a corner) drag a point           moves it; the curve follows Alt+click a point      smooth / corner click the first point  closes the path and finishes it (three points or more) Enter, or another tool finishes an open path  As with the Pen, the path lives in the tool until it is finished, then becomes one shape (one undo step).
+
+Declares: `class CurvatureTool`
+
+### `core/tools/cut_tools.hpp` (75 lines)
+The Eraser, Path Eraser and Knife: one drag, one cut. With shapes selected they cut only those, otherwise everything under the drag.
+
+Declares: `class CutTool`, `class EraserTool`, `class PathEraserTool`, `class KnifeTool`
 
 ### `core/tools/direct_select_tool.hpp` (268 lines)
 Edits the anchors and handles of paths (the white arrow).  click a shape            selects that shape alone, showing its anchors click an anchor          selects it (Shift toggles); Alt turns a corner smooth and a smooth point back to a corner drag a selected anchor   moves every selected anchor (Shift: along one axis) click a segment          selects its two end anchors; drag to move it drag a handle            reshapes the curve; a smooth anchor keeps its handles in line, Alt breaks them apart drag a shape             moves the whole selected shape drag a corner widget     rounds the selected corners, or all of the shape's (back to the corner: sharp); Alt+click changes the type: round, inverted, chamfer drag empty space         marquee: selects the anchors inside the box  It works on shapes, not on groups: a press first replaces a selected group by its shapes (selops::expandToShapes). Hidden and locked shapes cannot be picked, and inside an isolation root nothing outside it can.  Like the Select tool, a drag is one undo step through the edit session.
@@ -668,17 +738,27 @@ The move part of a drag by the Selection and Group Selection tools. With Alt the
 
 Declares: `class MoveDrag`
 
-### `core/tools/option_defs.hpp` (72 lines)
+### `core/tools/option_defs.hpp` (76 lines)
 The options each tool has, as a table: the options bar is built from it, and setOption() keeps a value inside the limits. To add an option: add the field to ToolOptions and one row here.
 
 Declares: `struct OptionDef`, `hasOptions()`, `setOption()`, `optionFraction()`
 
-### `core/tools/pen_tool.hpp` (283 lines)
-Draws a path one anchor at a time (the pen).  click              adds a corner anchor click and drag     adds a smooth anchor; the drag pulls its handles out (Shift: in 45 degree steps) click the first anchor   closes the path and finishes it start on an end of an open path   continues that path click an end of another open path   joins the two and finishes Enter, or another tool   finishes an open path  The path under construction lives in the tool, not in the document, and shows as a preview with a line to the pointer; when it is finished it becomes ONE shape (one undo step) and is selected. A path of a single anchor is dropped. A continued or joined path goes back into the shape it came from, which keeps its look; if that shape was changed meanwhile the work becomes a new shape, and if it was deleted the work is dropped.
+### `core/tools/pen_commit.hpp` (87 lines)
+How the Pen's finished path goes into the document.
+
+Declares: `struct Source`, `unchanged()`, `addAsShape()`, `finishContinued()`, `finishJoined()`
+
+### `core/tools/pen_tool.hpp` (250 lines)
+Draws a path one anchor at a time (the pen).  click              adds a corner anchor click and drag     adds a smooth anchor; the drag pulls its handles out (Shift: in 45 degree steps; Alt: only the outgoing one) Alt on the last anchor   drops its outgoing handle, or drags a new one click a selected path    before drawing: adds an anchor on a segment or deletes the anchor clicked (Shift: draw instead) click the first anchor   closes the path and finishes it start on an end of an open path   continues that path click an end of another open path   joins the two and finishes Enter, or another tool   finishes an open path  The path under construction lives in the tool, not in the document, and shows as a preview with a line to the pointer; when it is finished it becomes ONE shape (one undo step) and is selected. A path of a single anchor is dropped. A continued or joined path goes back into the shape it came from, which keeps its look; if that shape was changed meanwhile the work becomes a new shape, and if it was deleted the work is dropped.
 
 Declares: `class PenTool`
 
-### `core/tools/pencil_tool.hpp` (100 lines)
+### `core/tools/pencil_edit.hpp` (114 lines)
+A Pencil stroke on a selected path changes that path: both ends along one path         redraws the stretch between them from an end of an open path      extends it from an end to an end            connects the two paths, or closes one
+
+Declares: `struct PencilReach`, `endNear()`, `redrawStretch()`, `pencilEdit()`
+
+### `core/tools/pencil_tool.hpp` (118 lines)
 Freehand drawing. While the button is down the stroke is shown as it was drawn; on release it becomes one shape of few smooth curves (curve_fit.hpp), as one undo step, and is selected. Ending near where it began closes it. The Smoothness option is how far (on screen) the curves may pass from the stroke: higher gives fewer anchors. A stroke too short to see makes nothing.
 
 Declares: `class PencilTool`
@@ -708,6 +788,16 @@ Base of the tools that drag out a shape. While the pointer is down it keeps a li
 
 Declares: `class ShapeTool`
 
+### `core/tools/shaper_tool.hpp` (23 lines)
+Sketch a line, triangle, rectangle or ellipse: it becomes the clean shape. A sketch that looks like none of them makes nothing.
+
+Declares: `class ShaperTool`
+
+### `core/tools/smooth_tool.hpp` (77 lines)
+Drag along selected paths: the stretch dragged over is fitted again with a looser tolerance (the Pencil's Smoothness), in one undo step.
+
+Declares: `class SmoothTool`
+
 ### `core/tools/snap_session.hpp` (81 lines)
 How near (screen units) counts as "on" something to snap to.
 
@@ -723,17 +813,17 @@ What the keys do in a text session. Included at the end of text_tool.hpp.
 
 Declares: `key()`
 
-### `core/tools/tool.hpp` (225 lines)
+### `core/tools/tool.hpp` (232 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
 
-### `core/tools/tool_options.hpp` (42 lines)
+### `core/tools/tool_options.hpp` (44 lines)
 The settings of the tools that have any, kept in ToolState and handed to a tool in the ToolContext. They apply to the shapes drawn from now on, not to ones already drawn. option_defs.hpp says which tool has which, and the limits.
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (182 lines)
+### `core/tools/tool_registry.hpp` (194 lines)
 Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order, naming the group it shares a slot with. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a shortcut (the same letter with and without Shift counts as two).
 
 Declares: `enum class ToolGroup`, `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolGroup()`, `groupTools()`, `toolShortcut()`, `toolKey()`
@@ -1002,10 +1092,10 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (170 lines)
+### `state/edit_commands.hpp` (174 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
-Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `pasteOwn()`, `pasteInFront()`, `pasteInBack()`, `pasteOnAllArtboards()`, `duplicate()`, `transformAndRemember()`, `nudge()`, `nudgeSteps()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `combine()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
+Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `pasteOwn()`, `pasteInFront()`, `pasteInBack()`, `pasteOnAllArtboards()`, `duplicate()`, `transformAndRemember()`, `nudge()`, `nudgeSteps()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `report()`, `combine()`, `pathfind()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
 ### `state/file_jobs.hpp` (193 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
@@ -1052,12 +1142,12 @@ The popups and dialogs that can cover the window. The order IS the priority: a l
 
 Declares: `enum class Overlay`, `class Overlays`
 
-### `state/path_commands.hpp` (68 lines)
+### `state/path_commands.hpp` (106 lines)
 Object > Simplify and Offset Path. The menu opens a dialog for one number; confirming it runs the command and says what happened.
 
-Declares: `open()`, `lastValue()`, `lastText()`, `confirm()`
+Declares: `open()`, `lastValue()`, `lastText()`, `cleanUp()`, `confirmGrid()`, `confirm()`
 
-### `state/pathfinder_grid.hpp` (27 lines)
+### `state/pathfinder_grid.hpp` (34 lines)
 Where the buttons of the Pathfinder panel are, so that painting, pressing and the tests agree.
 
 Declares: `cellX()`, `hit()`
@@ -1132,7 +1222,7 @@ Transform Again, and the Move, Rotate, Scale, Reflect, Shear and Transform Each 
 
 Declares: `struct Fields`, `title()`, `hasTarget()`, `run()`, `again()`, `open()`, `fields()`, `confirm()`
 
-### `state/ui_state.hpp` (210 lines)
+### `state/ui_state.hpp` (211 lines)
 State that only matters to what is on screen: the message line, which popups and dialogs are open, and where the pointer is. None of it is part of the document. One of these exists, so the fields are grouped by what they are for, not packed to save a few bytes of padding. NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 
 Declares: `struct UiState`
@@ -1144,7 +1234,7 @@ The Align menu below its six alignments: the distributions and Align To.
 
 Declares: `addDistribute()`
 
-### `ui/app_menus.hpp` (287 lines)
+### `ui/app_menus.hpp` (284 lines)
 The menus of LiteVector: File, Edit, Select (select_menu.hpp), Object, Pathfinder, Align, View, Tool. Every command is here with its command name, whose key (core/input/commands.hpp) is shown, and bound by installShortcuts (window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `showKey()`, `makeToolItem()`, `makeAppMenus()`
@@ -1173,6 +1263,11 @@ Declares: `name()`, `key()`
 Measuring the canvas (docs/performance.md). Off unless the environment variable LITEVECTOR_PAINT_LOG names a file. While on, the canvas repaints every frame, so that there is something to time without touching the app, and a line is added to the file for every 30 paints (or 5 seconds). With LITEVECTOR_PAINT_PAN as well (a percentage of the fitted zoom, above 100) the view pans by itself instead, and only what a pan repaints is timed.
 
 Declares: `class PaintLog`
+
+### `ui/pathfinder_menu.hpp` (43 lines)
+The Pathfinder menu: the boolean operations, the others, and Outline Stroke.
+
+Declares: `makePathfinderMenu()`
 
 ### `ui/png_writer.hpp` (22 lines)
 The PngWriter of the app: liteui's encoder, which writes to a temporary file and renames it, so a failed export leaves no half file.
@@ -1331,7 +1426,7 @@ What an import left out or approximated, one kind per line, as a modal dialog (O
 
 Declares: `class ImportReportDialog`
 
-### `ui/panels/info_bar.hpp` (84 lines)
+### `ui/panels/info_bar.hpp` (91 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.
 
 Declares: `class InfoBar`
@@ -1371,13 +1466,13 @@ Where the page sits on the canvas, in logical units: its top-left corner, the do
 
 Declares: `struct PageGeometry`, `pageGeometry()`
 
-### `ui/panels/path_dialog.hpp` (124 lines)
+### `ui/panels/path_dialog.hpp` (127 lines)
 The modal dialog of Object > Simplify and Offset Path (Overlay::PathDialog, zIndex 180): one number. Enter or OK runs the command, Esc or Cancel does not.  Pinned in memory: the callbacks capture `this`.
 
 Declares: `class PathDialog`
 
-### `ui/panels/pathfinder_panel.hpp` (122 lines)
-The four boolean operations and Outline Stroke.
+### `ui/panels/pathfinder_panel.hpp` (141 lines)
+The Pathfinder operations and Outline Stroke.
 
 Declares: `class PathfinderPanel`
 
@@ -1441,7 +1536,7 @@ Third toolbar: the options of the active tool, a slider and its value for each (
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (201 lines)
+### `ui/panels/tool_strip.hpp` (210 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
@@ -1489,6 +1584,14 @@ Declares: `makeButton()`
 How the color picker's two canvases look, for a given color. Drawing only: no state and no events (those are in ui/panels/color_popup.hpp).
 
 Declares: `paintColorSquare()`, `paintHueBar()`
+
+### `ui/widgets/curvature_icon.hpp` (43 lines)
+
+Declares: `curvatureIcon()`, `smoothIcon()`, `shaperIcon()`
+
+### `ui/widgets/cut_icons.hpp` (47 lines)
+
+Declares: `eraserIcon()`, `pathEraserIcon()`, `knifeIcon()`, `blobBrushIcon()`
 
 ### `ui/widgets/fill_stroke_widget.hpp` (148 lines)
 The two overlapping squares of Illustrator's toolbox: the fill (a solid square) and the stroke (a square with a thick colored border), the "active" one in front. A click on the one at the back brings it to the front (it becomes the target of the palette and of the color picker); a click on the one in front opens the color picker.  What the squares show is the style: the selection's, while something is selected, and the one new shapes get otherwise. "None" is a white square with a red slash. The widget repaints when the fill, the stroke or the target changes.

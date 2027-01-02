@@ -168,6 +168,11 @@ TEST_CASE("The Pathfinder panel's buttons are where it says", "[outline][ui]")
     using namespace pathfindergrid;
     for (int i = 0; i < kOperations; ++i)
         REQUIRE(hit(cellX(i) + kCell / 2, kHeader + 10) == i);
+    for (int i = 0; i < kPathfinds; ++i)
+    {
+        const int column = i % 3, row = i / 3;
+        REQUIRE(hit(kLeft + (static_cast<float>(column) + 0.5f) * kWide, kRowsTop + (static_cast<float>(row) + 0.5f) * kRowHeight) == kOperations + i);
+    }
     REQUIRE(hit(100, kOutlineTop + 5) == kOutline);
     REQUIRE_FALSE(hit(100, 5).has_value());
     REQUIRE_FALSE(hit(1, kHeader + 10).has_value());

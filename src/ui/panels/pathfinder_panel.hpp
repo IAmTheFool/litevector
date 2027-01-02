@@ -8,7 +8,7 @@
 #include "state/pathfinder_grid.hpp"
 #include "ui/damage_poller.hpp"
 
-// The four boolean operations and Outline Stroke.
+// The Pathfinder operations and Outline Stroke.
 class PathfinderPanel
 {
 public:
@@ -61,7 +61,12 @@ private:
                 editcmd::outlineStroke(state_);
         }
         else if (operations)
-            editcmd::combine(state_, kOps[static_cast<std::size_t>(*at)]);
+        {
+            if (*at < pathfindergrid::kOperations)
+                editcmd::combine(state_, kOps[static_cast<std::size_t>(*at)]);
+            else // the buttons are in the order of the enum
+                editcmd::pathfind(state_, static_cast<PathfinderOp>(*at - pathfindergrid::kOperations));
+        }
     }
 
     void paint(CanvasContext& ctx)
@@ -80,6 +85,20 @@ private:
             icon(ctx, i, cellX(i) + kCell / 2 - 12, kHeader + 3, operations ? text : grey);
             ctx.setFillColor(operations ? text : grey);
             ctx.fillText(kNames[static_cast<std::size_t>(i)], cellX(i) + kCell / 2, kHeader + 36);
+        }
+        constexpr std::array<const char*, kPathfinds> kMore{"Divide", "Trim",    "Merge",
+                                                            "Crop",   "Outline", "Minus Back"};
+        ctx.setFont("", 12);
+        for (int i = 0; i < kPathfinds; ++i)
+        {
+            const int column = i % 3, row = i / 3;
+            const float x = kLeft + static_cast<float>(column) * kWide;
+            const float y = kRowsTop + static_cast<float>(row) * kRowHeight;
+            ctx.setStrokeColor(operations ? Color{110, 110, 115} : grey);
+            ctx.setLineWidth(1.0f);
+            ctx.strokeRect(x + 2, y + 1, kWide - 4, kRowHeight - 2);
+            ctx.setFillColor(operations ? text : grey);
+            ctx.fillText(kMore[static_cast<std::size_t>(i)], x + kWide / 2, y + kRowHeight / 2);
         }
         ctx.setStrokeColor(outline ? Color{110, 110, 115} : grey);
         ctx.setLineWidth(1.0f);

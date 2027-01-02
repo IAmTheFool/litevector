@@ -16,7 +16,7 @@ The steps are in [plan.md](../plan.md).
 | 12 | Selection and arrange | Not started |
 | 13 | Layers, complete | Not started |
 | 14 | Drawing and path editing | Not started |
-| 15 | Pathfinder, complete | Not started |
+| 15 | Pathfinder, complete | In progress |
 | 16 | Strokes | Not started |
 | 17 | Appearance and effects | Not started |
 | 18 | Color | Not started |

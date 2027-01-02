@@ -180,6 +180,36 @@ public:
             parts.push_back(std::move(cmd));
         return !parts.empty() && runIfAny(std::make_unique<CompositeCommand>(std::move(parts)));
     }
+    // Removes these shapes and puts the new ones where the last of them was, in
+    // a new group when there are several, as one undo step. Returns the group or
+    // the single shape, or 0 when it did not.
+    NodeId replaceWithGroup(const std::vector<NodeId>& ids, std::vector<Shape> shapes)
+    {
+        commitEdit();
+        if (ids.empty() || shapes.empty() || !findShape(document_, ids.back()))
+            return 0;
+        const NodeId parent = findNode(document_, ids.back())->parent;
+        const bool grouped = shapes.size() > 1;
+        if (depthOf(document_, parent) + (grouped ? 2 : 1) > kMaxDepth)
+            return 0;
+        const std::size_t at = indexInParent(document_, ids.back()) + 1;
+        const NodeId top = nextId_++;
+        std::vector<Subtree> trees;
+        for (Shape& s : shapes)
+        {
+            fitGradients(s);
+            s.id = grouped ? nextId_++ : top;
+            trees.push_back(Subtree{s.id, {}, std::move(s), {}});
+        }
+        if (grouped)
+            trees = {Subtree{top, {}, Group{}, std::move(trees)}};
+        std::vector<std::unique_ptr<Command>> parts;
+        parts.push_back(std::make_unique<InsertNodesCommand>(parent, at, std::move(trees)));
+        if (auto cmd = structure::remove(document_, ids)) // by id, so the addition does not disturb it
+            parts.push_back(std::move(cmd));
+        run(std::make_unique<CompositeCommand>(std::move(parts)));
+        return top;
+    }
     // Replaces some shapes and removes others in one step.
     bool modifyAndRemove(const std::vector<Shape>& changed, const std::vector<NodeId>& gone)
     {

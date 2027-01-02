@@ -78,6 +78,8 @@
 #include "core/tools/smooth_tool.hpp"
 #include "core/tools/shaper_tool.hpp"
 #include "core/ops/cut_ops.hpp"
+#include "core/ops/pathfinder_ops.hpp"
+#include "pathfinder_check.hpp"
 #include "core/tools/blob_tool.hpp"
 #include "core/ops/tidy_ops.hpp"
 #include <random>
@@ -314,6 +316,7 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/redraw.inc"
 #include "cases/cutting.inc"
 #include "cases/blob.inc"
+#include "cases/pathfinder.inc"
 #include "cases/outline.inc"
 #include "cases/swatches.inc"
 #include "cases/clip.inc"
