@@ -57,6 +57,9 @@ inline void transformShape(Shape& s, const Affine& m, bool scaleStrokes = false)
             s.style.strokeWidth = times(s.style.strokeWidth, kMinStrokeWidth, kMaxStrokeWidth);
             s.style.dash = times(s.style.dash, 0.0f, kMaxDash);
             s.style.gap = times(s.style.gap, 0.0f, kMaxDash);
+            for (float* v : {&s.style.dash2, &s.style.gap2, &s.style.dash3, &s.style.gap3})
+                *v = times(*v, 0.0f, kMaxDash);
+            s.style.dashOffset = times(s.style.dashOffset, 0.0f, kMaxDashOffset);
         }
     }
     const bool wasText = isText(s);

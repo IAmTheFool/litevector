@@ -54,7 +54,9 @@ inline OutlineOutcome outlineStrokes(Drawing& d, Selection& sel)
         const Shape& before = *d.find(id);
         if (!detail::hasStroke(before))
             continue;
-        std::optional<std::vector<Path>> paths = stroke::outline(livecorner::rounded(before.subpaths), before.style);
+        std::optional<std::vector<Path>> paths = 
+            isFrameText(before) ? stroke::outline(outlinePaths(before).inExpression(), before.style)
+                                : stroke::outline(before);
         if (!paths)
             return OutlineOutcome::Failed;
         if (paths->empty())
@@ -65,7 +67,10 @@ inline OutlineOutcome outlineStrokes(Drawing& d, Selection& sel)
         line.live.reset();
         line.style.fill = before.style.stroke;
         line.style.stroke.reset();
-        line.style.dash = line.style.gap = 0.0f;
+        line.style.dash = line.style.gap = line.style.dash2 = line.style.gap2 = 0.0f;
+        line.style.dash3 = line.style.gap3 = line.style.dashOffset = 0.0f;
+        line.style.align = StrokeAlign::Center;
+        line.style.fitDashes = false;
         if (before.style.fill && detail::enclosesArea(before))
         {
             Shape body = before;

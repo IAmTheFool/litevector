@@ -1,5 +1,13 @@
 # Manual tests
 
+## Stroke alignment and dashes (plan 16.1)
+
+- Select a rectangle, a star and a donut with a wide stroke. Center, Inside and Outside move the stroke; the fill does not change; each is one undo step.
+- Give two and three dash and gap pairs and an offset. Type in a box and drag across it.
+- Fit corners puts a dash on every corner, also after resizing.
+- Export PNG, SVG and PDF: each looks like the canvas, with a see-through stroke too.
+- A narrow window: note whether the second bar still fits.
+
 What the unit tests cannot see: drawing, input and layout. Run it after changing anything in `src/ui/`. About ten minutes.
 
 **Start** `litevector` with no argument: an empty white page, Selection tool, white fill and dark stroke.

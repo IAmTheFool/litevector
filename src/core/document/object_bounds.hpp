@@ -28,9 +28,9 @@ inline std::optional<Bounds> shapeBounds(const Shape& s, bool preview)
         return box;
     // The real outline, so miters, caps and dashes are measured, not guessed.
     const DrawnPaths drawn = drawnPaths(s);
-    if (const auto outline = stroke::outline(drawn.get(), s.style))
+    if (const auto outline = stroke::outline(s))
         return unitedBounds(box, pathsBounds(*outline));
-    return box->expanded(static_cast<double>(s.style.strokeWidth) / 2);
+    return box->expanded(strokeReach(s));
 }
 
 inline std::optional<ObjectBox> uniteBoxes(const std::optional<ObjectBox>& a, const std::optional<ObjectBox>& b)

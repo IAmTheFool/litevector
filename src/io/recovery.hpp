@@ -35,6 +35,8 @@ inline std::string defaultDirectory()
 {
     namespace fs = std::filesystem;
 #if defined(_WIN32)
+    // MSVC calls getenv unsafe (C4996). It is only read here, once, at start.
+#pragma warning(suppress : 4996)
     if (const char* base = std::getenv("LOCALAPPDATA")) // NOLINT(concurrency-mt-unsafe): read at start
         return (fs::path(base) / "LiteVector" / "recovery").string();
 #else

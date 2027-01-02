@@ -1,39 +1,50 @@
 #pragma once
 #include <functional>
 #include <string>
+#include <utility>
 #include "liteui.hpp"
 #include "state/app_state.hpp"
-#include "state/style_editing.hpp"
+#include "state/stroke_editing.hpp"
 #include "ui/damage_poller.hpp"
 #include "ui/widgets/bar.hpp"
 #include "ui/widgets/number_field.hpp"
-#include "ui/widgets/slider.hpp"
+#include "ui/widgets/toggle_button.hpp"
 
-// Under the stroke bar (which is full at the default width): dash, gap and miter
-// limit. As there, a change goes to new shapes and the selection, one undo step
-// per drag.
+// Under the stroke bar (which is full at the default width): alignment, up to
+// three dash and gap pairs, the dash offset, fitting to corners and the miter
+// limit. As there, a change goes to new shapes and the selection.
 class StrokeStyleBar
 {
 public:
     StrokeStyleBar(AppState& state, DamagePoller& damage) : bar_(makeBar(34))
     {
-        bar_.style.gap = 8;
-        add(
-            state, damage, "Dash", {0, kMaxDash, 0.5, "px", "solid"},
-            [&state] { return dashToSlider(state.style.dash); },
-            [&state](float t) { styleedit::setDash(state, state, sliderToDash(t)); },
-            [&state] { return static_cast<double>(state.style.dash); },
-            [&state](double v) { styleedit::setDash(state, state, static_cast<float>(v)); });
-        add(
-            state, damage, "Gap", {0, kMaxDash, 0.5, "px", "= dash"},
-            [&state] { return dashToSlider(state.style.gap); },
-            [&state](float t) { styleedit::setGap(state, state, sliderToDash(t)); },
-            [&state] { return static_cast<double>(state.style.gap); },
-            [&state](double v) { styleedit::setGap(state, state, static_cast<float>(v)); });
-        add(
-            state, damage, "Miter limit", {kMinMiterLimit, kMaxMiterLimit, 0.5, ""},
-            [&state] { return miterLimitToSlider(state.style.miterLimit); },
-            [&state](float t) { styleedit::setMiterLimit(state, state, sliderToMiterLimit(t)); },
+        bar_.style.gap = 6;
+        addText([] { return std::string("Align"); }, kLabel, 34.0f);
+        for (const auto& [name, align] : {std::pair{"Center", StrokeAlign::Center},
+                                          std::pair{"Inside", StrokeAlign::Inside},
+                                          std::pair{"Outside", StrokeAlign::Outside}})
+            bar_.addChild(makeToggleButton(
+                name, [&state, align] { return state.style.align == align; },
+                [&state, align] { styleedit::setAlign(state, state, align); },
+                std::string("Stroke of a closed path: ") + name));
+        addText([] { return std::string("Dash, gap"); }, kLabel, 62.0f);
+        for (int i = 0; i < 6; ++i)
+            addNumber(
+                state, damage, 42, {0, kMaxDash, 0.5, "", i == 0 ? "solid" : (i % 2 == 0 ? "-" : "=")},
+                [&state, i] { return static_cast<double>(styleedit::dashSlot(state.style, i)); },
+                [&state, i](double v) { styleedit::setDashSlot(state, state, i, static_cast<float>(v)); });
+        addText([] { return std::string("Offset"); }, kLabel, 40.0f);
+        addNumber(
+            state, damage, 48, {0, static_cast<double>(kMaxDashOffset), 0.5, ""},
+            [&state] { return static_cast<double>(state.style.dashOffset); },
+            [&state](double v) { styleedit::setDashOffset(state, state, static_cast<float>(v)); });
+        bar_.addChild(makeToggleButton(
+            "Fit corners", [&state] { return state.style.fitDashes; },
+            [&state] { styleedit::setFitDashes(state, state, !state.style.fitDashes); },
+            std::string("Center a dash on every corner and end")));
+        addText([] { return std::string("Miter"); }, kLabel, 36.0f);
+        addNumber(
+            state, damage, 42, {kMinMiterLimit, kMaxMiterLimit, 0.5, ""},
             [&state] { return static_cast<double>(state.style.miterLimit); },
             [&state](double v) { styleedit::setMiterLimit(state, state, static_cast<float>(v)); });
     }
@@ -55,21 +66,18 @@ private:
         box.addChild(t);
         bar_.addChild(std::move(box));
     }
-    void add(AppState& state, DamagePoller& damage, const std::string& name, NumberSpec spec, std::function<float()> get,
-             std::function<void(float)> set, std::function<double()> value, std::function<void(double)> setValue)
+    void addNumber(AppState& state, DamagePoller& damage, float width, NumberSpec spec, std::function<double()> value,
+                   std::function<void(double)> setValue)
     {
-        addText([name] { return name; }, Color{170, 170, 175}, name.size() > 4 ? 74.0f : 34.0f);
-        const auto begin = [&state] { styleedit::beginGesture(state); };
-        const auto end = [&state] { styleedit::endGesture(state); };
-        bar_.addChild(makeSlider(damage, 140, std::move(get), std::move(set), begin, end));
-        bar_.addChild(makeNumberField(damage, 58, ring_, std::move(spec),
+        bar_.addChild(makeNumberField(damage, width, ring_, std::move(spec),
                                       {.get = std::move(value),
                                        .set = std::move(setValue),
-                                       .begin = begin,
-                                       .end = end,
+                                       .begin = [&state] { styleedit::beginGesture(state); },
+                                       .end = [&state] { styleedit::endGesture(state); },
                                        .release = [&state] { state.releaseFocus(); },
                                        .units = [&state] { return state.units; }}));
     }
+    static constexpr Color kLabel{170, 170, 175};
     NumberRing ring_ = makeNumberRing();
     View bar_;
 };

@@ -6,15 +6,19 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <utility>
 #include <vector>
 #include "core/document/clip.hpp"
 #include "core/document/shape_transform.hpp"
+#include "core/document/stroke_geometry.hpp"
 #include "core/raster/blend.hpp"
 #include "core/raster/stroker.hpp"
 
 namespace raster
 {
+inline constexpr double kMaxDashCount = 1e6;
+
 // What color a pixel of an area gets.
 class Source
 {
@@ -101,22 +105,31 @@ inline Area fillArea(const std::vector<Path>& paths, ShapeFillRule rule, double 
     return area;
 }
 
-inline Area strokeArea(const std::vector<Path>& paths, const ShapeStyle& style, double scale)
+// `origin` is taken from the shape's paths; `s` must already have its gradients
+// fitted.
+inline Area strokeArea(const Shape& s, double scale, Point origin)
 {
     Area area;
-    const double width = static_cast<double>(style.strokeWidth) * scale;
-    if (!(width > 0))
-        return area;
-    Stroker stroker(area, style, width);
-    for (const Path& path : paths)
+    const Affine place = Affine::translation(origin * -1.0);
+    for (const StrokePart& part : strokeParts(s))
     {
-        const Polyline line = flattened(path, scale);
-        if (style.dash <= 0.0f)
-            stroker.add(line);
-        else
-            for (const Polyline& dash : dashed(line, static_cast<double>(style.dash) * scale,
-                                               static_cast<double>(dashGapOf(style)) * scale))
-                stroker.add(dash);
+        const double width = static_cast<double>(part.width) * scale;
+        if (!(width > 0))
+            continue;
+        ShapeStyle pen = s.style;
+        pen.join = part.join;
+        Stroker stroker(area, pen, width);
+        for (const Path& path : transformed(part.paths.get(), place))
+        {
+            std::optional<std::vector<Path>> dashes;
+            if (!part.dashes.empty())
+                dashes = dashing::cut(path, part.dashes, static_cast<double>(part.dashOffset), false, kMaxDashCount);
+            if (dashes)
+                for (const Path& dash : *dashes)
+                    stroker.add(flattened(dash, scale));
+            else // solid, or too fine to see
+                stroker.add(flattened(path, scale));
+        }
     }
     area.seal();
     return area;
@@ -128,8 +141,9 @@ inline void addShape(std::vector<Step>& out, const Shape& shape, double scale, P
     const std::vector<Path>& drawn = held.get();
     if (std::none_of(drawn.begin(), drawn.end(), [](const Path& p) { return p.anchors.size() >= 2; }))
         return;
-    Shape s = shape;
-    fitGradients(s);
+    Shape fitted = shape;
+    fitGradients(fitted);
+    Shape s = fitted;
     transformShape(s, Affine::translation(origin * -1.0)); // the artboard's corner becomes (0, 0)
     const std::vector<Path> paths = transformed(drawn, Affine::translation(origin * -1.0));
     const bool blended = s.style.blend != BlendMode::Normal; // fill and stroke together
@@ -139,7 +153,7 @@ inline void addShape(std::vector<Step>& out, const Shape& shape, double scale, P
         out.push_back({Step::Kind::Paint, fillArea(paths, drawnFillRule(s), scale),
                        Source(*s.style.fill, s.style.opacity, scale)});
     if (s.style.stroke)
-        out.push_back({Step::Kind::Paint, strokeArea(paths, s.style, scale),
+        out.push_back({Step::Kind::Paint, strokeArea(fitted, scale, origin),
                        Source(*s.style.stroke, s.style.opacity, scale)});
     if (blended)
         out.push_back({Step::Kind::LayerEnd, {}, {}});

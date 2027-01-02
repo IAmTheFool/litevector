@@ -90,19 +90,39 @@ inline void strokeStyle(Context& ctx, const Decls& d, const Affine& ctm, ShapeSt
         return; // solid
     if (dashes.size() % 2 != 0)
         dashes.insert(dashes.end(), dashes.begin(), dashes.end()); // as SVG repeats an odd list
-    for (std::size_t i = 2; i < dashes.size(); ++i)
-        if (dashes[i] != dashes[i % 2])
-        {
-            ctx.report.add("dash pattern"); // only one dash and gap exist
-            break;
-        }
-    if (dashes[1] <= 0)
+    std::size_t count = 2; // the shortest stretch that repeats
+    const auto repeats = [&dashes](std::size_t n)
+    {
+        for (std::size_t i = n; i < dashes.size(); ++i)
+            if (dashes[i] != dashes[i % n])
+                return false;
+        return dashes.size() % n == 0;
+    };
+    while (count < dashes.size() && !repeats(count))
+        count += 2;
+    if (count > 6)
+    {
+        ctx.report.add("dash pattern"); // three dash and gap pairs exist
+        count = 6;
+    }
+    bool gaps = false;
+    for (std::size_t i = 1; i < count; i += 2)
+        gaps = gaps || dashes[i] > 0;
+    if (!gaps)
         return; // no gaps: solid
-    // A dash of 0 means solid here, so SVG's dots (0 long) get a very short one.
-    st.dash = static_cast<float>(std::clamp(dashes[0] * scale, 0.01, 1e6));
-    st.gap = static_cast<float>(std::min(dashes[1] * scale, 1e6));
-    if (length(prop(d, "stroke-dashoffset", "0")).value_or(0.0) != 0.0)
-        ctx.report.add("dash offset");
+    // A dash of 0 means solid here (or no pair), and a gap of 0 "as long as the
+    // dash", so SVG's 0 becomes a very short one.
+    float* const slots[] = {&st.dash, &st.gap, &st.dash2, &st.gap2, &st.dash3, &st.gap3};
+    double period = 0;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        *slots[i] = static_cast<float>(std::clamp(dashes[i] * scale, 0.01, 1e6));
+        period += static_cast<double>(*slots[i]);
+    }
+    double offset = std::fmod(length(prop(d, "stroke-dashoffset", "0"), ctx.diagonal()).value_or(0.0) * scale, period);
+    if (offset < 0)
+        offset += period;
+    st.dashOffset = static_cast<float>(std::min(offset, 1e6));
 }
 } // namespace detail
 

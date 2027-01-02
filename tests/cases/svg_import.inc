@@ -190,15 +190,31 @@ TEST_CASE("SVG import: stroke settings and opacity", "[svg][import]")
 
 TEST_CASE("SVG import: dashes LiteVector cannot hold", "[svg][import]")
 {
-    const auto r = imported("<path d='M0 0H10' stroke='red' stroke-dasharray='4 2 1 2' stroke-dashoffset='1'/>"
+    const auto r = imported("<path d='M0 0H10' stroke='red' stroke-dasharray='4 2 1 2 3 1 5 5' stroke-dashoffset='1'/>"
                             "<path d='M0 0H10' stroke='red' stroke-dasharray='0 5'/>"
                             "<path d='M0 0H10' stroke='red' stroke-dasharray='5 0'/>");
     const auto s = r.document.shapes();
     REQUIRE(s[0].style.dash == 4.0f);
     REQUIRE(r.report.count("dash pattern") == 1);
-    REQUIRE(r.report.count("dash offset") == 1);
+    REQUIRE(s[0].style.dashOffset == 1.0f);
     REQUIRE(s[1].style.dash == Catch::Approx(0.01f)); // dots stay dots
     REQUIRE(s[2].style.dash == 0.0f);                 // no gaps: solid
+}
+
+TEST_CASE("SVG import: dash pairs and a negative offset", "[svg][import][stroke]")
+{
+    const auto r = imported("<path d='M0 0H10' stroke='red' stroke-dasharray='4 2 1 2' stroke-dashoffset='-1'/>"
+                            "<path d='M0 0H10' stroke='red' stroke-dasharray='3 1 3 1 3 1 3 1'/>");
+    const auto s = r.document.shapes();
+    REQUIRE(s[0].style.dash == 4.0f);
+    REQUIRE(s[0].style.gap == 2.0f);
+    REQUIRE(s[0].style.dash2 == 1.0f);
+    REQUIRE(s[0].style.gap2 == 2.0f);
+    REQUIRE(s[0].style.dash3 == 0.0f);
+    REQUIRE(s[0].style.dashOffset == 8.0f); // the same place in a pattern of 9
+    REQUIRE(s[1].style.dash == 3.0f);
+    REQUIRE(s[1].style.dash2 == 0.0f); // one pair, repeated
+    REQUIRE(r.report.count("dash pattern") == 0);
 }
 
 TEST_CASE("SVG import: the style cascade", "[svg][import]")

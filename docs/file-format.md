@@ -15,7 +15,7 @@ LITEVECTOR1
 L <visible> <locked> <name> <childCount>
 Y <visible> <locked> <name> <r> <g> <b> <print> <template> <dim> <childCount>
 G <visible> <locked> <name> <childCount>
-S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint> <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
+S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint> <strokeWidth> <cap> <join> <miterLimit> <align> <fitDashes> <dashOffset> <dash> <gap> <dash2> <gap2> <dash3> <gap3> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
 <closed> <anchorCount>
 <x> <y> <inX> <inY> <outX> <outY> <flags>
 <x> <y> <inX> <inY> <outX> <outY> <flags>
@@ -57,6 +57,10 @@ The path itself is always stored in full. `live` is only read when the path stil
 | `cap` | line cap: `0` butt, `1` round, `2` square | `0`, `1` or `2`; anything else rejects the file |
 | `join` | line join: `0` miter, `1` round, `2` bevel | `0`, `1` or `2`; anything else rejects the file |
 | `miterLimit` | a miter corner longer than this many stroke widths is bevelled | finite number, 1 or more |
+| `align` | stroke of a closed path: `0` center, `1` inside, `2` outside | `0`, `1` or `2` |
+| `fitDashes` | `1` centres a dash on every corner and path end | `0` or `1` |
+| `dashOffset` | how far into the dash pattern a path starts | finite number, 0 or more |
+| `dash2` `gap2` `dash3` `gap3` | two more pairs; a pair whose dash is `0` is left out | finite numbers, 0 or more |
 | `dash` | length of a dash in document units; `0` is a solid line | finite number, 0 or more |
 | `gap` | space between dashes; `0` means the same as `dash` | finite number, 0 or more |
 | `opacity` | multiplies the alpha of the fill and the stroke | 0 to 1 (clamped on read) |
@@ -165,7 +169,7 @@ Opening a `.svg` file reads it into a new, unsaved drawing (`src/io/svg_import/`
 Skipped and reported: text, images, filters, masks, markers, patterns,
 `foreignObject`, animation, CSS @-rules and selectors with combinators.
 Approximated and reported: elliptical or off-center radial gradients, spread
-methods, more than one dash and gap, dash offset, unevenly scaled strokes, a
+methods, more than three dash and gap pairs, unevenly scaled strokes, a
 clip path made of several shapes. Compressed `.svgz` files are not read.
 
 ### Guides (optional trailing section)

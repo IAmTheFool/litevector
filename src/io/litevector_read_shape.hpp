@@ -101,21 +101,26 @@ inline bool readPath(textnum::TokenReader& t, Path& path)
 
 inline bool readShape(textnum::TokenReader& t, Shape& s)
 {
-    int rule = 0, cap = 0, join = 0;
+    int rule = 0, cap = 0, join = 0, align = 0, fit = 0;
     std::size_t pathCount = 0;
     float opacity = 1.0f;
     if (!t.readInt(rule) || !readPaint(t, s.style.fill) ||
         !readPaint(t, s.style.stroke) || !t.readReal(s.style.strokeWidth) || s.style.strokeWidth < 0.0f ||
-        !t.readInt(cap) || !t.readInt(join) || !t.readReal(s.style.miterLimit) || !t.readReal(s.style.dash) ||
-        !t.readReal(s.style.gap) || !t.readReal(opacity) || !t.readSize(pathCount))
+        !t.readInt(cap) || !t.readInt(join) || !t.readReal(s.style.miterLimit) || !t.readInt(align) ||
+        !t.readInt(fit) || !t.readReal(s.style.dashOffset) || !t.readReal(s.style.dash) || !t.readReal(s.style.gap) ||
+        !t.readReal(s.style.dash2) || !t.readReal(s.style.gap2) || !t.readReal(s.style.dash3) ||
+        !t.readReal(s.style.gap3) || !t.readReal(opacity) || !t.readSize(pathCount))
         return false;
-    if (rule < 0 || rule > 1 || cap < 0 || cap > 2 || join < 0 || join > 2)
+    if (rule < 0 || rule > 1 || cap < 0 || cap > 2 || join < 0 || join > 2 || align < 0 || align > 2 || fit < 0 || fit > 1)
         return false; // a value this version does not know: refuse, never guess
-    if (s.style.miterLimit < kMinMiterLimit || s.style.dash < 0.0f || s.style.gap < 0.0f)
+    if (s.style.miterLimit < kMinMiterLimit || s.style.dashOffset < 0.0f ||
+        std::min({s.style.dash, s.style.gap, s.style.dash2, s.style.gap2, s.style.dash3, s.style.gap3}) < 0.0f)
         return false;
     s.fillRule = static_cast<ShapeFillRule>(rule);
     s.style.cap = static_cast<StrokeCap>(cap);
     s.style.join = static_cast<StrokeJoin>(join);
+    s.style.align = static_cast<StrokeAlign>(align);
+    s.style.fitDashes = fit != 0;
     s.style.opacity = std::clamp(opacity, 0.0f, 1.0f);
     if (!readLive(t, s.live))
         return false;

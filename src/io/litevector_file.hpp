@@ -33,7 +33,8 @@
 //   S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask)
 //   H <visible> <locked> <name> <opacity> <childCount>    (a see-through G)
 //   B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode)
-//     <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape
+//     <strokeWidth> <cap> <join> <miterLimit> <align> <fitDashes> <dashOffset>
+//     <dash> <gap> <dash2> <gap2> <dash3> <gap3> <opacity> <pathCount>   a shape
 //   <closed> <anchorCount>                       one line per path of a shape,
 //   <x> <y> <inX> <inY> <outX> <outY> <flags>    then one per anchor; flags 2 and 3
 //     are followed by <radius> <cornerType> (a live corner)
@@ -138,7 +139,14 @@ inline void putShapeBody(std::ostream& out, const Shape& s)
     out.put(' ');
     textnum::putInt(out, static_cast<int>(s.style.join));
     out.put(' ');
-    for (const float v : {s.style.miterLimit, s.style.dash, s.style.gap})
+    textnum::putReal(out, s.style.miterLimit);
+    out.put(' ');
+    textnum::putInt(out, static_cast<int>(s.style.align));
+    out.put(' ');
+    textnum::putInt(out, s.style.fitDashes ? 1 : 0);
+    out.put(' ');
+    for (const float v : {s.style.dashOffset, s.style.dash, s.style.gap, s.style.dash2, s.style.gap2, s.style.dash3,
+                          s.style.gap3})
     {
         textnum::putReal(out, v);
         out.put(' ');

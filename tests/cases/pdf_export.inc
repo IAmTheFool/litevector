@@ -44,12 +44,12 @@ TEST_CASE("PDF: every object is where the cross-reference table says", "[pdf]")
 TEST_CASE("PDF: a shape is a path, filled then stroked, on a page in points", "[pdf]")
 {
     const std::string file = pdfOf("<rect x='10' y='20' width='30' height='40' fill='#f00' stroke='#00f' "
-                                   "stroke-width='4' stroke-linecap='round' stroke-dasharray='6 2'/>");
+                                   "stroke-width='4' stroke-linecap='round' stroke-dasharray='5 2'/>");
     REQUIRE(pdfHas(file, "/MediaBox [0 0 150 75]"));
     REQUIRE(pdfHas(file, "0.75 0 0 -0.75 0 75 cm"));
     REQUIRE(pdfHas(file, "1 0 0 rg\n10 20 m\n40 20 l\n40 60 l\n10 60 l\n"));
     REQUIRE(pdfHas(file, "h\nf\nQ\n"));
-    REQUIRE(pdfHas(file, "0 0 1 RG\n4 w 1 J 0 j 4 M\n[6 2] 0 d\n"));
+    REQUIRE(pdfHas(file, "0 0 1 RG\n4 w 1 J 0 j 4 M\n[5 2] 0 d\n"));
     REQUIRE(pdfHas(file, "h\nS\nQ\n"));
     REQUIRE_FALSE(pdfHas(file, "/Image"));
     REQUIRE_FALSE(pdfHas(file, "/Font"));

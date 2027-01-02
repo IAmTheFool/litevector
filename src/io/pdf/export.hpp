@@ -16,6 +16,7 @@
 #include "core/document/clip.hpp"
 #include "core/document/drawing.hpp"
 #include "core/document/shape_transform.hpp"
+#include "core/document/stroke_geometry.hpp"
 #include "io/litevector_read.hpp"
 #include "io/pdf/paint.hpp"
 
@@ -48,14 +49,18 @@ inline bool putPaths(Content& c, const std::vector<Path>& paths)
     return any;
 }
 
-inline void putStrokeStyle(Content& c, const ShapeStyle& st)
+// Width, join and dashes of one part of a stroke, with the shape's cap and miter.
+inline void putStrokeStyle(Content& c, const ShapeStyle& st, const StrokePart& part)
 {
     const int cap = st.cap == StrokeCap::Round ? 1 : (st.cap == StrokeCap::Square ? 2 : 0);
-    const int join = st.join == StrokeJoin::Round ? 1 : (st.join == StrokeJoin::Bevel ? 2 : 0);
-    c.op(num(st.strokeWidth) + " w " + std::to_string(cap) + " J " + std::to_string(join) + " j " + num(st.miterLimit) +
+    const int join = part.join == StrokeJoin::Round ? 1 : (part.join == StrokeJoin::Bevel ? 2 : 0);
+    c.op(num(part.width) + " w " + std::to_string(cap) + " J " + std::to_string(join) + " j " + num(st.miterLimit) +
          " M");
-    if (st.dash > 0.0f)
-        c.op('[' + num(st.dash) + ' ' + num(dashGapOf(st)) + "] 0 d");
+    std::string dashes;
+    for (const float v : part.dashes)
+        dashes += (dashes.empty() ? "" : " ") + num(v);
+    if (!dashes.empty())
+        c.op('[' + dashes + "] " + num(part.dashOffset) + " d");
 }
 
 // Fill and stroke are painted one after the other, each with its own alpha, as
@@ -85,9 +90,13 @@ inline void putShape(Painter& painter, Content& out, const Shape& shape)
     {
         c.op("q");
         painter.set(c, *st.stroke, st.opacity, true);
-        putStrokeStyle(c, st);
-        putPaths(c, geometry.get());
-        c.op("S");
+        for (StrokePart& part : strokeParts(s))
+        {
+            joinStartDashes(part);
+            putStrokeStyle(c, st, part);
+            if (putPaths(c, part.paths.get()))
+                c.op("S");
+        }
         c.op("Q");
     }
     if (blended)

@@ -4,6 +4,7 @@
 #include "liteui.hpp"
 #include "core/document/shape.hpp"
 #include "core/document/shape_transform.hpp"
+#include "core/document/stroke_geometry.hpp"
 #include "ui/color_convert.hpp"
 #include "ui/to_float.hpp"
 
@@ -139,13 +140,24 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
     if (s.style.stroke)
     {
         setPaint(ctx, s, *s.style.stroke, s.style.opacity * dim, true);
-        ctx.setLineWidth(s.style.strokeWidth);
         ctx.setLineCap(toCanvasCap(s.style.cap));
-        ctx.setLineJoin(toCanvasJoin(s.style.join));
         ctx.setMiterLimit(s.style.miterLimit);
-        if (s.style.dash > 0.0f)
-            ctx.setLineDash({s.style.dash, dashGapOf(s.style)});
-        ctx.stroke();
+        for (StrokePart& part : strokeParts(s))
+        {
+            joinStartDashes(part);
+            if (!plainStroke(s.style) || !s.style.fill || s.style.dash > 0.0f) // else the path filled above
+            {
+                ctx.beginPath();
+                for (const Path& path : part.paths)
+                    addPath(ctx, path);
+            }
+            ctx.setLineWidth(part.width);
+            ctx.setLineJoin(toCanvasJoin(part.join));
+            ctx.setLineDash(part.dashes);
+            ctx.setLineDashOffset(part.dashOffset);
+            ctx.stroke();
+        }
         ctx.setLineDash({}); // whatever is drawn next is solid
+        ctx.setLineDashOffset(0);
     }
 }

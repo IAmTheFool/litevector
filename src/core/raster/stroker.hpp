@@ -7,7 +7,6 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
-#include <utility>
 #include <vector>
 #include "core/document/path.hpp"
 #include "core/document/shape.hpp"
@@ -17,7 +16,6 @@
 namespace raster
 {
 inline constexpr double kFlatness = 0.1; // pixels
-inline constexpr double kMaxDashCount = 1e6;
 
 struct Vertex
 {
@@ -54,51 +52,6 @@ inline Polyline flattened(const Path& path, double scale)
     }
     if (out.closed && out.points.size() > 1 && distance(out.points.front().at, out.points.back().at) <= 1e-9)
         out.points.pop_back();
-    return out;
-}
-
-// The dashes of a line, each an open line. The pattern starts where it does.
-inline std::vector<Polyline> dashed(const Polyline& line, double dash, double gap)
-{
-    std::vector<Vertex> points = line.points;
-    if (line.closed && !points.empty())
-        points.push_back(points.front());
-    double total = 0;
-    for (std::size_t i = 1; i < points.size(); ++i)
-        total += distance(points[i - 1].at, points[i].at);
-    if (!(dash + gap > 0) || total / (dash + gap) > kMaxDashCount)
-        return {line}; // too fine to see: solid
-    std::vector<Polyline> out;
-    Polyline current;
-    bool on = true;
-    double left = dash;
-    for (std::size_t i = 1; i < points.size(); ++i)
-    {
-        const Point a = points[i - 1].at, b = points[i].at;
-        const double length = distance(a, b);
-        double at = 0;
-        while (at < length)
-        {
-            const double step = std::min(left, length - at);
-            if (on)
-            {
-                if (current.points.empty())
-                    current.points.push_back({lerp(a, b, at / length), false});
-                const bool whole = at + step >= length;
-                current.points.push_back({lerp(a, b, (at + step) / length), whole && points[i].corner});
-            }
-            at += step;
-            left -= step;
-            if (left > 1e-9)
-                break;
-            if (on && !current.points.empty())
-                out.push_back(std::exchange(current, {}));
-            on = !on;
-            left = on ? dash : gap;
-        }
-    }
-    if (!current.points.empty())
-        out.push_back(std::move(current));
     return out;
 }
 

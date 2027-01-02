@@ -20,6 +20,12 @@ Drawing richDrawing()
     line.style.miterLimit = 7.5f;
     line.style.dash = 6.0f;
     line.style.gap = 2.5f;
+    line.style.dash2 = 1.0f;
+    line.style.gap3 = 3.5f;
+    line.style.dash3 = 0.5f;
+    line.style.dashOffset = 4.25f;
+    line.style.align = StrokeAlign::Outside;
+    line.style.fitDashes = true;
     Shape pen;
     pen.subpaths.emplace_back();
     pen.subpaths.front().anchors.push_back(Anchor{{0, 0}, {-3, 1}, {3, -1}, true});
@@ -50,7 +56,7 @@ std::string fileWith(const std::string& nodes, int children = 1)
     return "LITEVECTOR1\n1\n0 0 10 10 0 \n1\nL 1 0 0  " + std::to_string(children) + "\n" + nodes;
 }
 // A shape node (no name) with this header (fill rule, fill, stroke, width, cap, join,
-// miter limit, dash, gap, opacity, path count), then this path line and these anchors.
+// miter limit, align, fit, dash offset, three dash and gap pairs, opacity, path count), then this path line and these anchors.
 std::string shapeNode(const std::string& header, const std::string& pathLine = "0 2")
 {
     return "S 1 0 0  " + header + " 0\n" + pathLine + "\n0 0 0 0 0 0 0\n0 0 0 0 0 0 0\n";
@@ -74,7 +80,7 @@ TEST_CASE("litevector writes the exact documented bytes", "[io][litevector]")
             "0 0 640 480 10 Artboard 1\n"
             "1\n"
             "L 1 0 7 Layer 1 1\n"
-            "S 1 0 0  0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 4 0 0 0.5 1 0\n"
+            "S 1 0 0  0 1 1 2 3 255 0 0 0 0 255 1.5 1 2 4 0 0 0 0 0 0 0 0 0 0.5 1 0\n"
             "1 4\n"
             "0 0 0 0 0 0 0\n"
             "10 0 0 0 0 0 0\n"
@@ -182,23 +188,36 @@ TEST_CASE("litevector refuses values this version does not know", "[io][litevect
     // header: fill rule, fill, stroke, width, cap, join, miter limit, dash, gap, opacity, path count; then the path line
     auto file = [&](const std::string& header, const std::string& pathLine = "0 2")
     { return fileWith(shapeNode(header, pathLine)); };
-    REQUIRE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1")).has_value());
-    REQUIRE(parsed(file("1 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1")).has_value());                  // even-odd
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1", "2 2")).has_value());     // closed flag 2
-    REQUIRE_FALSE(parsed(file("2 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1")).has_value());            // fill rule 2
-    REQUIRE_FALSE(parsed(file("0 2 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1")).has_value());            // fill flag 2
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 3 0 4 0 0 1 1")).has_value());            // cap 3
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 3 4 0 0 1 1")).has_value());            // join 3
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 -2 0 0 4 0 0 1 1")).has_value());           // negative width
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 nan 0 0 4 0 0 1 1")).has_value());
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 0.5 0 0 1 1")).has_value());        // miter limit below 1
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 -1 0 1 1")).has_value());          // negative dash
-    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 -1 1 1")).has_value());          // negative gap
+    REQUIRE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());
+    REQUIRE(parsed(file("1 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());                  // even-odd
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1", "2 2")).has_value());     // closed flag 2
+    REQUIRE_FALSE(parsed(file("2 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());            // fill rule 2
+    REQUIRE_FALSE(parsed(file("0 2 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());            // fill flag 2
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 3 0 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());            // cap 3
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 3 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());            // join 3
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 -2 0 0 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());           // negative width
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 nan 0 0 4 0 0 0 0 0 0 0 0 0 1 1")).has_value());
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 0.5 0 0 0 0 0 0 0 0 0 1 1")).has_value());        // miter limit below 1
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 -1 0 0 0 0 0 1 1")).has_value());          // negative dash
+    REQUIRE_FALSE(parsed(file("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 -1 0 0 0 0 1 1")).has_value());          // negative gap
+}
+
+TEST_CASE("litevector refuses bad stroke settings", "[io][litevector][stroke]")
+{
+    // align, fit, offset, three pairs
+    const auto file = [](const std::string& stroke)
+    { return fileWith(shapeNode("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 " + stroke + " 1 1")); };
+    REQUIRE(parsed(file("2 1 3 1 2 3 4 5 6")).has_value());
+    REQUIRE_FALSE(parsed(file("3 0 0 0 0 0 0 0 0")).has_value());  // align 3
+    REQUIRE_FALSE(parsed(file("0 2 0 0 0 0 0 0 0")).has_value());  // fit 2
+    REQUIRE_FALSE(parsed(file("0 0 -1 0 0 0 0 0 0")).has_value()); // negative offset
+    REQUIRE_FALSE(parsed(file("0 0 0 0 0 0 -1 0 0")).has_value()); // negative gap2
+    REQUIRE_FALSE(parsed(file("0 0 0 0 0 0 0 -1 0")).has_value()); // negative dash3
 }
 
 TEST_CASE("litevector refuses a tree that breaks the rules", "[io][litevector][group]")
 {
-    const std::string shape = shapeNode("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1");
+    const std::string shape = shapeNode("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1");
     REQUIRE(parsed(fileWith(shape)).has_value());
     REQUIRE(parsed(fileWith("G 1 0 0  1\n" + shape)).has_value());
     REQUIRE_FALSE(parsed(fileWith("G 1 0 0  0\n")).has_value());            // an empty group
@@ -223,7 +242,7 @@ TEST_CASE("litevector refuses a tree nested deeper than kMaxDepth", "[io][liteve
         std::string nodes;
         for (int i = 0; i < groups; ++i)
             nodes += "G 1 0 0  1\n";
-        return fileWith(nodes + shapeNode("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1"));
+        return fileWith(nodes + shapeNode("0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1"));
     };
     // layer 1, groups 2..n+1, the shape n+2
     REQUIRE(parsed(nested(kMaxDepth - 2)).has_value());
@@ -233,7 +252,7 @@ TEST_CASE("litevector refuses a tree nested deeper than kMaxDepth", "[io][liteve
 
 TEST_CASE("litevector clamps colors and opacity instead of refusing", "[io][litevector]")
 {
-    const auto l = parsed(fileWith("S 1 0 0  0 1 999 -5 300 255 0 0 0 0 255 2 0 0 4 0 0 7 1 0\n0 0\n"));
+    const auto l = parsed(fileWith("S 1 0 0  0 1 999 -5 300 255 0 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 7 1 0\n0 0\n"));
     REQUIRE(l.has_value());
     REQUIRE(must(l).shapes()[0].style.fill == Rgba8{255, 0, 255, 255});
     REQUIRE(must(l).shapes()[0].style.opacity == 1.0f);
@@ -265,7 +284,7 @@ TEST_CASE("litevector does not trust huge counts", "[io][litevector]")
     REQUIRE_FALSE(parsed("LITEVECTOR1\n1\n0 0 10 10 0 \n99999999999\n").has_value());
     REQUIRE_FALSE(parsed("LITEVECTOR1\n99999999999\n").has_value());
     REQUIRE_FALSE(parsed(fileWith("G 1 0 0  4000000000\n")).has_value());
-    REQUIRE_FALSE(parsed(fileWith("S 1 0 0  0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 1 1 0\n0 4000000000\n")).has_value());
+    REQUIRE_FALSE(parsed(fileWith("S 1 0 0  0 1 0 0 0 255 1 0 0 0 255 2 0 0 4 0 0 0 0 0 0 0 0 0 1 1 0\n0 4000000000\n")).has_value());
 }
 
 TEST_CASE("litevector save then load, and a failed save leaves the old file alone", "[io][litevector][file]")
@@ -317,7 +336,7 @@ TEST_CASE("litevector rewrites a file byte for byte", "[io][litevector]")
                             "0 0 640 480 10 Artboard 1\n"
                             "1\n"
                             "L 1 0 7 Layer 1 1\n"
-                            "S 1 0 0  0 0 0 0 0 255 1 20 20 20 255 12.5 0 0 7.5 6 2.5 0.35 1 0\n"
+                            "S 1 0 0  0 0 0 0 0 255 1 20 20 20 255 12.5 0 0 7.5 1 1 4.25 6 2.5 1 0 0.5 3.5 0.35 1 0\n"
                             "0 2\n"
                             "0.1 -7 0 0 0 0 0\n"
                             "1e+06 3.3333333 0 0 0 0 0\n";

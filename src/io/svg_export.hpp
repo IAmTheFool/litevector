@@ -8,6 +8,7 @@
 #include "core/document/drawing.hpp"
 #include "core/document/shape_transform.hpp"
 #include "io/litevector_read.hpp"
+#include "io/svg_export_stroke.hpp"
 #include "io/text_numbers.hpp"
 
 // SVG export: the page as the viewBox, each shape as one <path>, in drawing order.
@@ -20,48 +21,6 @@ namespace svg
 {
 namespace detail
 {
-template <std::floating_point T>
-void putNumber(std::ostream& out, T v)
-{
-    textnum::putReal(out, v);
-}
-
-inline void putPoint(std::ostream& out, Point p)
-{
-    putNumber(out, p.x);
-    out.put(' ');
-    putNumber(out, p.y);
-}
-
-// "M x y" then one L or C per segment, and Z for a closed path.
-inline void putPathData(std::ostream& out, const Path& path)
-{
-    if (path.anchors.empty())
-        return;
-    out << 'M';
-    putPoint(out, path.anchors[0].pos);
-    for (std::size_t i = 0; i < path.segmentCount(); ++i)
-    {
-        const Cubic c = path.segment(i);
-        if (c.isStraight())
-        {
-            out << " L";
-            putPoint(out, c.p3);
-        }
-        else
-        {
-            out << " C";
-            putPoint(out, c.p1);
-            out.put(' ');
-            putPoint(out, c.p2);
-            out.put(' ');
-            putPoint(out, c.p3);
-        }
-    }
-    if (path.closed)
-        out << " Z";
-}
-
 // Whether any path of the shape has two anchors; a shape without one is left out,
 // as the canvas draws nothing for it.
 inline bool hasLine(const Shape& s)
@@ -71,20 +30,8 @@ inline bool hasLine(const Shape& s)
     return std::any_of(paths.begin(), paths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
 }
 
-// The path data of every path of the shape, one after the other.
-inline void putShapeData(std::ostream& out, const Shape& s)
-{
-    bool first = true;
-    for (const Path& path : drawnPaths(s))
-    {
-        if (path.anchors.empty())
-            continue;
-        if (!first)
-            out.put(' ');
-        putPathData(out, path);
-        first = false;
-    }
-}
+// The path data of every path of the shape.
+inline void putShapeData(std::ostream& out, const Shape& s) { putPathList(out, drawnPaths(s).inExpression()); }
 
 inline void putHex(std::ostream& out, const Rgba8& c)
 {
@@ -95,15 +42,6 @@ inline void putHex(std::ostream& out, const Rgba8& c)
         out.put(kDigits[v >> 4]);
         out.put(kDigits[v & 15]);
     }
-}
-
-inline const char* capName(StrokeCap c)
-{
-    return c == StrokeCap::Round ? "round" : (c == StrokeCap::Square ? "square" : "butt");
-}
-inline const char* joinName(StrokeJoin j)
-{
-    return j == StrokeJoin::Round ? "round" : (j == StrokeJoin::Bevel ? "bevel" : "miter");
 }
 
 // The gradient as a <defs> entry called `id`, in document units.
@@ -175,33 +113,48 @@ inline void putShape(std::ostream& out, const Shape& shape, std::size_t index)
         putGradient(out, *st.fill->gradient(), fillId, st.opacity);
     if (st.stroke && st.stroke->gradient())
         putGradient(out, *st.stroke->gradient(), strokeId, st.opacity);
-    out << "  <path d=\"";
-    putShapeData(out, s);
-    out << "\"" << (drawnFillRule(s) == ShapeFillRule::EvenOdd ? " fill-rule=\"evenodd\"" : "") << ' ';
-    putPaintAttribute(out, "fill", st.fill, fillId, st.opacity);
-    out << "\" ";
-    putPaintAttribute(out, "stroke", st.stroke, strokeId, st.opacity);
-    if (st.stroke)
+    const bool blended = st.blend != BlendMode::Normal;
+    const char* rule = drawnFillRule(s) == ShapeFillRule::EvenOdd ? " fill-rule=\"evenodd\"" : "";
+    if (plainStroke(st) || !st.stroke) // one element
     {
-        out << "\" stroke-width=\"";
-        putNumber(out, st.strokeWidth);
-        out << "\" stroke-linecap=\"" << capName(st.cap) << "\" stroke-linejoin=\"" << joinName(st.join);
-        if (st.miterLimit != kDefaultMiterLimit)
-        {
-            out << "\" stroke-miterlimit=\"";
-            putNumber(out, st.miterLimit);
-        }
-        if (st.dash > 0.0f)
-        {
-            out << "\" stroke-dasharray=\"";
-            putNumber(out, st.dash);
-            out.put(' ');
-            putNumber(out, dashGapOf(st));
-        }
+        out << "  <path d=\"";
+        putShapeData(out, s);
+        out << '"' << rule << ' ';
+        putPaintAttribute(out, "fill", st.fill, fillId, st.opacity);
+        out << "\" ";
+        putPaintAttribute(out, "stroke", st.stroke, strokeId, st.opacity);
+        if (st.stroke)
+            putStrokeAttributes(out, st, strokeParts(s).front());
+        if (blended)
+            out << "\" style=\"mix-blend-mode:" << blendInfo(st.blend).css;
+        out << "\"/>\n";
+        return;
     }
-    if (st.blend != BlendMode::Normal)
-        out << "\" style=\"mix-blend-mode:" << blendInfo(st.blend).css;
-    out << "\"/>\n";
+    // The line runs elsewhere than the outline that is filled: one element each,
+    // grouped when they have to blend as one.
+    if (blended)
+        out << "  <g style=\"mix-blend-mode:" << blendInfo(st.blend).css << "\">\n";
+    if (st.fill)
+    {
+        out << "  <path d=\"";
+        putShapeData(out, s);
+        out << '"' << rule << ' ';
+        putPaintAttribute(out, "fill", st.fill, fillId, st.opacity);
+        out << "\"/>\n";
+    }
+    for (const StrokePart& part : strokeParts(s))
+    {
+        if (part.paths.empty())
+            continue;
+        out << "  <path d=\"";
+        putPathList(out, part.paths.get());
+        out << "\" fill=\"none\" ";
+        putPaintAttribute(out, "stroke", st.stroke, strokeId, st.opacity);
+        putStrokeAttributes(out, st, part);
+        out << "\"/>\n";
+    }
+    if (blended)
+        out << "  </g>\n";
 }
 
 // Opens the group of a layer step: its opacity and blend mode. One with neither

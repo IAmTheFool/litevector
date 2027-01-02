@@ -18,7 +18,8 @@ inline std::optional<Bounds> paintBounds(const Shape& s)
     if (box && s.style.stroke)
     {
         const float reach = s.style.join == StrokeJoin::Miter ? std::max(s.style.miterLimit, 1.5f) : 1.5f;
-        box = box->expanded(static_cast<double>(s.style.strokeWidth * 0.5f * reach));
+        const float sides = s.style.align == StrokeAlign::Center ? 0.5f : 1.0f;
+        box = box->expanded(static_cast<double>(s.style.strokeWidth * sides * reach));
     }
     return box;
 }

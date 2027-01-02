@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <optional>
 #include <set>
+#include "core/document/stroke_geometry.hpp"
 #include "core/document/clip.hpp"
 #include "core/document/drawing.hpp"
 #include "core/document/path_geometry.hpp"
@@ -43,7 +44,7 @@ inline bool nearPaths(const std::vector<Path>& paths, Point p, double reach)
 // Whether a click at `p` could hit the shape at all.
 inline bool mayHit(const Shape& s, Point p, double tolerance)
 {
-    const double reach = tolerance + (s.style.stroke ? static_cast<double>(s.style.strokeWidth) / 2 : 0.0);
+    const double reach = tolerance + (s.style.stroke ? strokeReach(s) : 0.0);
     return nearPaths(outlinePaths(s).inExpression(), p, reach) || (isFrameText(s) && nearPaths(drawnPaths(s).inExpression(), p, reach));
 }
 
@@ -97,8 +98,11 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
         }
         const DrawnPaths drawn = drawnPaths(s);
         const bool onFill = s.style.fill && pathsContain(drawn.get(), drawnFillRule(s), p);
-        const bool onStroke =
-            s.style.stroke && distanceToPaths(drawn.get(), p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
+        bool onStroke = false;
+        if (s.style.stroke)
+            for (const StrokePart& part : strokeParts(s, false)) // dashes count as a whole line
+                onStroke = onStroke ||
+                           distanceToPaths(part.paths.get(), p) <= static_cast<double>(part.width) / 2 + tolerance;
         if (onFill || onStroke || (isFrameText(s) && onPathLine(s, p, tolerance))) // a frame also by its path
             return s.id;
     }

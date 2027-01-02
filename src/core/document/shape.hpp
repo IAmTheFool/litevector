@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 #include "core/color/rgba.hpp"
 #include "core/document/live_shape.hpp"
@@ -24,6 +25,13 @@ enum class StrokeJoin : std::uint8_t
     Round = 1,
     Bevel = 2,
 };
+// Where the stroke lies on a closed path. An open path is always centred.
+enum class StrokeAlign : std::uint8_t
+{
+    Center = 0,
+    Inside = 1,
+    Outside = 2,
+};
 
 inline constexpr float kMinStrokeWidth = 0.5f; // document units
 inline constexpr float kMaxStrokeWidth = 100.0f;
@@ -32,11 +40,13 @@ inline constexpr float kDefaultMiterLimit = 4.0f; // SVG's default
 inline constexpr float kMinMiterLimit = 1.0f;
 inline constexpr float kMaxMiterLimit = 20.0f;
 inline constexpr float kMaxDash = 100.0f; // a dash or a gap, in document units
+inline constexpr float kMaxDashOffset = 6 * kMaxDash; // the longest pattern
 
 // The look of a shape: an optional fill, an optional stroke, and how the stroke
 // is drawn. Each color has its own alpha (see-through colors), and `opacity`
 // scales the alpha of both. A miter corner longer than `miterLimit` times the
-// width is bevelled. The stroke is dashed when `dash` is above 0.
+// width is bevelled. The stroke is dashed when `dash` is above 0, with up to two
+// more dash and gap pairs after the first (a pair whose dash is 0 is left out).
 // How a shape or group mixes with what is under it: the separable modes of CSS
 // and SVG. The order is that of liteui's LayerBlend and of the file format.
 enum class BlendMode : std::uint8_t
@@ -81,12 +91,31 @@ struct ShapeStyle
     float gap = 0.0f;  // space between dashes; 0 means the same as `dash`
     float opacity = 1.0f;
     BlendMode blend = BlendMode::Normal;
+    StrokeAlign align = StrokeAlign::Center;
+    float dash2 = 0.0f, gap2 = 0.0f; // a gap of 0 means the same as its dash
+    float dash3 = 0.0f, gap3 = 0.0f;
+    float dashOffset = 0.0f; // how far into the pattern a path starts
+    // Stretches the pattern so that a dash is centred on every corner and path
+    // end. The offset is not used then.
+    bool fitDashes = false;
 
     friend bool operator==(const ShapeStyle&, const ShapeStyle&) = default;
 };
 
 // The gap a dashed stroke is drawn with.
 inline float dashGapOf(const ShapeStyle& s) { return s.gap > 0.0f ? s.gap : s.dash; }
+
+// Dash, gap, dash, gap... as it is drawn; empty for a solid line.
+inline std::vector<float> dashPatternOf(const ShapeStyle& s)
+{
+    if (!(s.dash > 0.0f))
+        return {};
+    std::vector<float> out{s.dash, dashGapOf(s)};
+    for (const auto& [dash, gap] : {std::pair{s.dash2, s.gap2}, std::pair{s.dash3, s.gap3}})
+        if (dash > 0.0f)
+            out.insert(out.end(), {dash, gap > 0.0f ? gap : dash});
+    return out;
+}
 
 // One drawn object: one or more paths (a compound path: a donut is two) and its
 // look. The paths are filled together by `fillRule`; each is stroked on its own.

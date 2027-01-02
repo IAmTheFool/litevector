@@ -356,3 +356,4 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/bounds_paste.inc"
 #include "cases/sublayers.inc"
 #include "cases/layer_arrange.inc"
+#include "cases/stroke.inc"
