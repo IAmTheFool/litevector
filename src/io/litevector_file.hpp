@@ -34,7 +34,8 @@
 //   B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode)
 //     <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape
 //   <closed> <anchorCount>                       one line per path of a shape,
-//   <x> <y> <inX> <inY> <outX> <outY> <smooth>   then one per anchor
+//   <x> <y> <inX> <inY> <outX> <outY> <flags>    then one per anchor; flags 2 and 3
+//     are followed by <radius> <cornerType> (a live corner)
 // and after the last layer, each left out when empty, the guides (G) and the
 // swatches (W), then the saved selections (N). A saved selection names nodes by
 // their place in the file: the first layer is 2, and each node after it (parents

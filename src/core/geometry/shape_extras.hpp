@@ -10,15 +10,6 @@
 // geometry in document units.
 namespace shape
 {
-// How a rectangle's corner is cut. The .litevector format holds these numbers
-// plus 1: never renumber.
-enum class CornerType : std::uint8_t
-{
-    Round = 0,    // a quarter circle bulging out
-    Inverted = 1, // a quarter circle around the corner, biting in
-    Chamfer = 2,  // a straight cut
-};
-
 struct Corner
 {
     double radius = 0; // 0: a sharp corner, whatever the type

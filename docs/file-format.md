@@ -17,8 +17,8 @@ Y <visible> <locked> <name> <r> <g> <b> <print> <template> <dim> <childCount>
 G <visible> <locked> <name> <childCount>
 S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint> <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount> <live> [<width> <height> <radius> <count> <innerPercent> <a> <b> <c> <d> <e> <f>]
 <closed> <anchorCount>
-<x> <y> <inX> <inY> <outX> <outY> <smooth>
-<x> <y> <inX> <inY> <outX> <outY> <smooth>
+<x> <y> <inX> <inY> <outX> <outY> <flags>
+<x> <y> <inX> <inY> <outX> <outY> <flags>
 ...
 ```
 
@@ -62,8 +62,9 @@ The path itself is always stored in full. `live` is only read when the path stil
 | `opacity` | multiplies the alpha of the fill and the stroke | 0 to 1 (clamped on read) |
 | `anchorCount` | anchors in this path | whole number |
 | `x y` | the anchor's position in document units (not scaled by zoom) | finite numbers |
+| `flags` | 1: the anchor is smooth; 2: it has a live corner, and `radius cornerType` follow on the same line | `0` to `3` |
+| `radius cornerType` | the live corner, only with flags 2 or 3; type 1 round, 2 inverted, 3 chamfer | radius above 0; type `1` to `3` |
 | `inX inY`, `outX outY` | the two Bézier handles as **offsets from the anchor**; `0 0` means "no handle" | finite numbers |
-| `smooth` | `1`: the handles are kept on one line (dragging one turns the other); `0`: a corner | `0` or `1` |
 
 The tree must keep the rules of `architecture.md` rule 24: a layer holds layers, groups and
 shapes, a group holds groups and shapes and is never empty, a shape holds nothing, and it

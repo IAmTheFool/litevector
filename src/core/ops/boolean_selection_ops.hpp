@@ -64,7 +64,7 @@ inline CombineOutcome combineShapes(Drawing& d, Selection& sel, BooleanOp op)
         for (const Path& p : s.subpaths)
             if (!p.closed)
                 return CombineOutcome::OpenPath;
-        operands.push_back({s.subpaths, s.fillRule});
+        operands.push_back({livecorner::rounded(s.subpaths), s.fillRule});
     }
 
     std::optional<std::vector<Path>> result;

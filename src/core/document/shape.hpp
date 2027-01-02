@@ -8,6 +8,7 @@
 #include "core/document/paint.hpp"
 #include "core/document/path.hpp"
 #include "core/document/text_object.hpp"
+#include "core/geometry/live_corners.hpp"
 
 // How the ends and the corners of a stroke look. The numbers are part of the
 // .litevector format (version 1): never renumber.
@@ -112,13 +113,42 @@ struct Shape
 // Whether the shape is a frame with text in or along it.
 inline bool isFrameText(const Shape& s) { return s.text.has_value() && s.text->flow != TextFlow::Point; }
 
+// A shape's drawn paths: either its own (borrowed, no copy) or ones derived from
+// them. Keep it in a local while using get().
+class DrawnPaths
+{
+public:
+    explicit DrawnPaths(const std::vector<Path>& source) : borrowed_(&source) {}
+    explicit DrawnPaths(std::vector<Path>&& derived) : owned_(std::move(derived)) {}
+    const std::vector<Path>& get() const& { return borrowed_ ? *borrowed_ : owned_; }
+    const std::vector<Path>& get() const&& = delete; // would dangle
+    // For passing straight to a function: valid until the end of the full expression.
+    const std::vector<Path>& inExpression() const { return get(); }
+    auto begin() const { return get().begin(); }
+    auto end() const { return get().end(); }
+    bool empty() const { return get().empty(); }
+
+private:
+    const std::vector<Path>* borrowed_ = nullptr;
+    std::vector<Path> owned_;
+};
+
+// The shape's own paths with their live corners applied. For a frame text this is
+// the frame, not the letters.
+inline DrawnPaths outlinePaths(const Shape& s)
+{
+    if (!livecorner::any(s.subpaths))
+        return DrawnPaths(s.subpaths);
+    return DrawnPaths(livecorner::rounded(s.subpaths));
+}
+
 // What is painted, exported and clicked: the letters of a frame text, else the
-// shape's own paths.
-inline const std::vector<Path>& drawnPaths(const Shape& s)
+// shape's own paths with their live corners applied.
+inline DrawnPaths drawnPaths(const Shape& s)
 {
     if (s.text.has_value() && s.text->flow != TextFlow::Point)
-        return s.text->glyphs;
-    return s.subpaths;
+        return DrawnPaths(s.text->glyphs);
+    return outlinePaths(s);
 }
 
 inline ShapeFillRule drawnFillRule(const Shape& s) { return isFrameText(s) ? ShapeFillRule::NonZero : s.fillRule; }

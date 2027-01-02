@@ -44,13 +44,13 @@ inline bool nearPaths(const std::vector<Path>& paths, Point p, double reach)
 inline bool mayHit(const Shape& s, Point p, double tolerance)
 {
     const double reach = tolerance + (s.style.stroke ? static_cast<double>(s.style.strokeWidth) / 2 : 0.0);
-    return nearPaths(s.subpaths, p, reach) || (isFrameText(s) && nearPaths(drawnPaths(s), p, reach));
+    return nearPaths(outlinePaths(s).inExpression(), p, reach) || (isFrameText(s) && nearPaths(drawnPaths(s).inExpression(), p, reach));
 }
 
 // Whether the point is on the shape's path line, within `tolerance`.
 inline bool onPathLine(const Shape& s, Point p, double tolerance)
 {
-    return distanceToPaths(s.subpaths, p) <= tolerance;
+    return distanceToPaths(outlinePaths(s).inExpression(), p) <= tolerance;
 }
 
 // The topmost shape the point is on (see HitMode). Shapes that are hidden or locked
@@ -80,9 +80,10 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
                 return s.id;
             continue;
         }
-        const bool onFill = s.style.fill && pathsContain(drawnPaths(s), drawnFillRule(s), p);
+        const DrawnPaths drawn = drawnPaths(s);
+        const bool onFill = s.style.fill && pathsContain(drawn.get(), drawnFillRule(s), p);
         const bool onStroke =
-            s.style.stroke && distanceToPaths(drawnPaths(s), p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
+            s.style.stroke && distanceToPaths(drawn.get(), p) <= static_cast<double>(s.style.strokeWidth) / 2 + tolerance;
         if (onFill || onStroke || (isFrameText(s) && onPathLine(s, p, tolerance))) // a frame also by its path
             return s.id;
     }

@@ -39,7 +39,7 @@ public:
         switch (id)
         {
         case ToolId::Select: return "drag: move   handles: scale   outside a corner: rotate   Shift/Alt: constrain";
-        case ToolId::DirectSelect: return "click an anchor or segment, drag it or its handles   Alt+click: smooth / corner";
+        case ToolId::DirectSelect: return "click an anchor or segment, drag it or its handles   Alt+click: smooth / corner   drag a ring: round (Alt+click: type)";
         case ToolId::GroupSelect: return "click: one shape   click again: its group   Shift: add / remove   drag: move";
         case ToolId::Lasso: return "drag around anchors or across segments   Shift: add   Alt: take out";
         case ToolId::MagicWand: return "click: select all that look alike   Shift: add   Alt: take out";

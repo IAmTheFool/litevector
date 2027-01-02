@@ -13,7 +13,8 @@
 // too large only costs time, too small leaves traces on the canvas.
 inline std::optional<Bounds> paintBounds(const Shape& s)
 {
-    auto box = pathsBounds(drawnPaths(s));
+    const DrawnPaths drawn = drawnPaths(s);
+    auto box = pathsBounds(drawn.get());
     if (box && s.style.stroke)
     {
         const float reach = s.style.join == StrokeJoin::Miter ? std::max(s.style.miterLimit, 1.5f) : 1.5f;

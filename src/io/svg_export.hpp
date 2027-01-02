@@ -66,7 +66,8 @@ inline void putPathData(std::ostream& out, const Path& path)
 // as the canvas draws nothing for it.
 inline bool hasLine(const Shape& s)
 {
-    const std::vector<Path>& paths = drawnPaths(s);
+    const DrawnPaths drawn = drawnPaths(s);
+    const std::vector<Path>& paths = drawn.get();
     return std::any_of(paths.begin(), paths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
 }
 

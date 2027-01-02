@@ -73,7 +73,8 @@ TEST_CASE("Create Outlines: frame text gives its letters, not its frame", "[text
     r.drag({0, 0}, {100, 100});
     r.type("abc");
     r.state.finishTool();
-    const std::vector<Path> letters = drawnPaths(r.only());
+    const DrawnPaths drawn = drawnPaths(r.only());
+    const std::vector<Path> letters = drawn.get();
     editcmd::createOutlines(r.state);
     const auto& shapes = r.state.drawing.shapes();
     REQUIRE(shapes.size() == 3);

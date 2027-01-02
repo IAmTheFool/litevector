@@ -34,7 +34,7 @@ inline bool insideClips(const Document& doc, NodeId id, Point p)
     const Node* n = findNode(doc, id);
     for (n = n ? findNode(doc, n->parent) : nullptr; n; n = findNode(doc, n->parent))
         if (const Shape* mask = clipMaskOf(doc, *n); mask && mask->id != id && isVisible(doc, mask->id) &&
-                                                     !pathsContain(mask->subpaths, mask->fillRule, p))
+                                                     !pathsContain(outlinePaths(*mask).inExpression(), mask->fillRule, p))
             return false;
     return true;
 }

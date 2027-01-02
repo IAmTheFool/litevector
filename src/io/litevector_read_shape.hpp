@@ -68,8 +68,19 @@ inline bool readPaint(textnum::TokenReader& t, std::optional<Paint>& out)
 
 inline bool readAnchor(textnum::TokenReader& t, Anchor& a)
 {
-    return t.readReal(a.pos.x) && t.readReal(a.pos.y) && t.readReal(a.in.x) && t.readReal(a.in.y) &&
-           t.readReal(a.out.x) && t.readReal(a.out.y) && readFlag(t, a.smooth);
+    int flags = 0; // 1: smooth, 2: a live corner follows (its radius and type)
+    if (!(t.readReal(a.pos.x) && t.readReal(a.pos.y) && t.readReal(a.in.x) && t.readReal(a.in.y) &&
+          t.readReal(a.out.x) && t.readReal(a.out.y) && t.readInt(flags)) ||
+        flags < 0 || flags > 3)
+        return false;
+    a.smooth = (flags & 1) != 0;
+    if ((flags & 2) == 0)
+        return true;
+    int type = 0;
+    if (!t.readReal(a.radius) || !t.readInt(type) || !(a.radius > 0) || !std::isfinite(a.radius) || type < 1 || type > 3)
+        return false;
+    a.corner = static_cast<shape::CornerType>(type - 1);
+    return true;
 }
 
 inline bool readPath(textnum::TokenReader& t, Path& path)

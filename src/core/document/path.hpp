@@ -18,6 +18,18 @@ enum class ShapeFillRule : std::uint8_t
     EvenOdd = 1,
 };
 
+namespace shape
+{
+// How a corner is cut, of a live rectangle or of any anchor. The .litevector
+// format holds these numbers plus 1: never renumber.
+enum class CornerType : std::uint8_t
+{
+    Round = 0,    // a quarter circle bulging out
+    Inverted = 1, // a quarter circle around the corner, biting in
+    Chamfer = 2,  // a straight cut
+};
+} // namespace shape
+
 // One anchor point of a path. `in` and `out` are the two Bézier handles as
 // OFFSETS from `pos` (not positions), so moving an anchor moves its handles with
 // it and a corner without handles is just two zero offsets.
@@ -29,6 +41,10 @@ struct Anchor
     Point in;  // offset of the handle toward the previous anchor
     Point out; // offset of the handle toward the next anchor
     bool smooth = false;
+    // Live corners (core/geometry/live_corners.hpp): how far this corner is
+    // rounded in the drawn path. The anchor itself stays sharp; 0 is no rounding.
+    double radius = 0;
+    shape::CornerType corner = shape::CornerType::Round;
 
     friend constexpr bool operator==(const Anchor&, const Anchor&) = default;
 };

@@ -30,7 +30,11 @@ struct FrameRig : TextRig
     }
 };
 
-Bounds drawnInk(const Shape& s) { return pathsBounds(drawnPaths(s)).value_or(Bounds{}); }
+Bounds drawnInk(const Shape& s)
+{
+    const DrawnPaths drawn = drawnPaths(s);
+    return pathsBounds(drawn.get()).value_or(Bounds{});
+}
 
 std::vector<std::string> linesOf(const std::string& text, const std::vector<Path>& frame)
 {

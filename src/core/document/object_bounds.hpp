@@ -23,11 +23,12 @@ struct ObjectBox
 
 inline std::optional<Bounds> shapeBounds(const Shape& s, bool preview)
 {
-    auto box = pathsBounds(s.subpaths);
+    auto box = pathsBounds(outlinePaths(s).inExpression());
     if (!box || !preview || !s.style.stroke || s.clipping)
         return box;
     // The real outline, so miters, caps and dashes are measured, not guessed.
-    if (const auto outline = stroke::outline(drawnPaths(s), s.style))
+    const DrawnPaths drawn = drawnPaths(s);
+    if (const auto outline = stroke::outline(drawn.get(), s.style))
         return unitedBounds(box, pathsBounds(*outline));
     return box->expanded(static_cast<double>(s.style.strokeWidth) / 2);
 }
@@ -49,7 +50,7 @@ inline std::optional<ObjectBox> objectBox(const Document& doc, NodeId id, bool p
         return std::nullopt;
     if (const Shape* s = std::get_if<Shape>(&n->content))
     {
-        const auto geometry = pathsBounds(s->subpaths);
+        const auto geometry = pathsBounds(outlinePaths(*s).inExpression());
         const auto visible = shapeBounds(*s, preview);
         if (!geometry || !visible || !isEditable(doc, id))
             return std::nullopt;
@@ -59,7 +60,7 @@ inline std::optional<ObjectBox> objectBox(const Document& doc, NodeId id, bool p
     for (NodeId c : n->children)
         all = uniteBoxes(all, objectBox(doc, c, preview));
     if (const Shape* mask = clipMaskOf(doc, *n); all && mask && isVisible(doc, mask->id))
-        if (const auto box = pathsBounds(mask->subpaths))
+        if (const auto box = pathsBounds(outlinePaths(*mask).inExpression()))
             return ObjectBox{*box, *box}; // a mask's stroke is not drawn
     return all;
 }

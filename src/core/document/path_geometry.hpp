@@ -52,8 +52,10 @@ inline std::optional<Bounds> pathBounds(const Path& path)
 inline Path transformed(const Path& path, const Affine& m)
 {
     Path out = path;
+    const double scale = std::sqrt(std::fabs(m.a * m.d - m.b * m.c)); // corner radii grow with the shape
     for (Anchor& a : out.anchors)
     {
+        a.radius *= scale;
         a.pos = m.apply(a.pos);
         a.in = m.applyVector(a.in);
         a.out = m.applyVector(a.out);

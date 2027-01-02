@@ -67,6 +67,25 @@ inline bool read(ToolOptions& o, const Shape& s)
     return true;
 }
 
+// Live corners survive a change of options: anchor by anchor while their number
+// stays, else (more or fewer sides) when all of them were rounded alike.
+inline void keepCorners(Path& next, const Path& old)
+{
+    if (old.anchors.empty())
+        return;
+    const Anchor& first = old.anchors.front();
+    const bool alike = std::all_of(old.anchors.begin(), old.anchors.end(),
+                                   [&](const Anchor& a) { return a.radius == first.radius && a.corner == first.corner; });
+    const bool same = old.anchors.size() == next.anchors.size();
+    if (!same && !alike)
+        return;
+    for (std::size_t i = 0; i < next.anchors.size(); ++i)
+    {
+        next.anchors[i].radius = old.anchors[same ? i : 0].radius;
+        next.anchors[i].corner = old.anchors[same ? i : 0].corner;
+    }
+}
+
 // Gives the shape the options of its kind and makes its path again, in the same
 // place, size and angle. False (nothing changed) when the shape is not live or the
 // tool is not the one for its kind.
@@ -99,7 +118,9 @@ inline bool write(Shape& s, ToolId tool, const ToolOptions& o)
         break;
     }
     s.live = l;
-    s.subpaths = {livePath(l)};
+    Path next = livePath(l);
+    keepCorners(next, s.subpaths.front());
+    s.subpaths = {std::move(next)};
     return true;
 }
 } // namespace liveopt

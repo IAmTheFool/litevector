@@ -14,7 +14,7 @@ inline std::optional<Bounds> clippedBounds(const Document& doc, const Shape& s, 
     const Node* n = findNode(doc, s.id);
     for (n = n ? findNode(doc, n->parent) : nullptr; box && n; n = findNode(doc, n->parent))
         if (const Shape* mask = clipMaskOf(doc, *n); mask && mask->id != s.id && isVisible(doc, mask->id))
-            if (const auto m = pathsBounds(mask->subpaths))
+            if (const auto m = pathsBounds(outlinePaths(*mask).inExpression()))
             {
                 if (!box->intersects(*m))
                     return std::nullopt;

@@ -54,7 +54,7 @@ inline OutlineOutcome outlineStrokes(Drawing& d, Selection& sel)
         const Shape& before = *d.find(id);
         if (!detail::hasStroke(before))
             continue;
-        std::optional<std::vector<Path>> paths = stroke::outline(before.subpaths, before.style);
+        std::optional<std::vector<Path>> paths = stroke::outline(livecorner::rounded(before.subpaths), before.style);
         if (!paths)
             return OutlineOutcome::Failed;
         if (paths->empty())

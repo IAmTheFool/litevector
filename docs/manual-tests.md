@@ -221,3 +221,11 @@ On a machine that has never built LiteVector:
 - Select a rectangle, pick TL, TR, BR, BL in turn, and set a radius and type for each.
 - Drag the Pie end slider on a selected ellipse: one undo step.
 - Save, close, reopen: the ellipse and rectangle options still change them.
+
+## Live corners (step 14.2)
+
+- Draw a rectangle and a Pen zigzag; with Direct Select, drag a ring inward: the corners round; drag back: sharp. Each drag is one undo step.
+- Select one anchor: only its ring shows and only that corner changes.
+- Alt+click a ring: inverted, chamfer, round.
+- Save, reopen, and export SVG, PNG and PDF: all match the canvas.
+- Zoom far in and out; scale and rotate a rounded shape with Select.

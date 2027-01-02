@@ -8,6 +8,7 @@
 #include "core/geometry/shape_geometry.hpp"
 #include "core/ops/anchor_ops.hpp"
 #include "core/ops/selection_ops.hpp"
+#include "core/tools/corner_drag.hpp"
 #include "core/tools/snap_session.hpp"
 #include "core/tools/tool.hpp"
 
@@ -21,6 +22,9 @@
 //   drag a handle            reshapes the curve; a smooth anchor keeps its
 //                            handles in line, Alt breaks them apart
 //   drag a shape             moves the whole selected shape
+//   drag a corner widget     rounds the selected corners, or all of the shape's
+//                            (back to the corner: sharp); Alt+click changes the
+//                            type: round, inverted, chamfer
 //   drag empty space         marquee: selects the anchors inside the box
 //
 // It works on shapes, not on groups: a press first replaces a selected group by its
@@ -45,6 +49,11 @@ public:
             mode_ = Mode::Handle;
             handle_ = *h;
             ctx.drawing.beginEdit({h->anchor.shape});
+            return;
+        }
+        if (const auto press = corners_.press(ctx, p, tol, info.mods.alt); press != CornerDrag::Press::Miss)
+        {
+            mode_ = press == CornerDrag::Press::Drag ? Mode::Corner : Mode::None;
             return;
         }
         if (const auto ref = hitSelectedAnchor(ctx.drawing, ctx.selection, p, tol))
@@ -117,6 +126,8 @@ public:
         moved_ = true;
         if (mode_ == Mode::Handle)
             dragHandle(ctx, p, info);
+        else if (mode_ == Mode::Corner)
+            corners_.drag(ctx, p - start_);
         else
         {
             if (info.mods.shift)
@@ -138,7 +149,7 @@ public:
     unsigned previewRevision() const override { return rev_ + snap_.revision(); }
 
 private:
-    enum class Mode { None, Anchors, Shapes, Handle, Marquee };
+    enum class Mode { None, Anchors, Shapes, Handle, Corner, Marquee };
 
     static bool onAnchor(const Shape& s, Point p, double tolerance)
     {
@@ -249,6 +260,7 @@ private:
     Point start_;
     bool moved_ = false;
     HandleHit handle_;
+    CornerDrag corners_;
     std::vector<NodeId> initialShapes_;
     std::vector<AnchorRef> initialAnchors_;
     std::optional<Bounds> marquee_;

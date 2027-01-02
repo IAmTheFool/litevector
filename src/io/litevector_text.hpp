@@ -36,7 +36,15 @@ inline void putPath(std::ostream& out, const Path& path)
             textnum::putReal(out, v);
             out.put(' ');
         }
-        textnum::putInt(out, a.smooth ? 1 : 0);
+        const bool rounded = a.radius > 0;
+        textnum::putInt(out, (a.smooth ? 1 : 0) + (rounded ? 2 : 0));
+        if (rounded) // anchors without a live corner are written as they always were
+        {
+            out.put(' ');
+            textnum::putReal(out, a.radius);
+            out.put(' ');
+            textnum::putInt(out, static_cast<int>(a.corner) + 1);
+        }
         out.put('\n');
     }
 }

@@ -133,8 +133,8 @@ inline std::optional<std::vector<Region>> regionsOf(const Drawing& d, const std:
     for (const NodeId id : ids)
     {
         const Shape& s = *d.find(id);
-        const BooleanOperand shape{s.subpaths, s.fillRule};
-        const Bounds box = detail::boxOf(s.subpaths);
+        const BooleanOperand shape{livecorner::rounded(s.subpaths), s.fillRule};
+        const Bounds box = detail::boxOf(livecorner::rounded(s.subpaths));
         std::vector<Region> next;
         for (Region& r : regions)
         {
@@ -200,9 +200,9 @@ inline bool applyRegions(Drawing& d, Selection& sel, const std::vector<NodeId>& 
     for (const NodeId id : ids)
     {
         const Shape& s = *d.find(id);
-        const BooleanOperand shape{s.subpaths, s.fillRule};
+        const BooleanOperand shape{livecorner::rounded(s.subpaths), s.fillRule};
         std::optional<std::vector<Path>> shared;
-        if (detail::boxOf(s.subpaths).intersects(box))
+        if (detail::boxOf(livecorner::rounded(s.subpaths)).intersects(box))
         {
             shared = detail::apply(shape, area, BooleanOp::Intersect);
             if (!shared)

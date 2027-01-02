@@ -167,6 +167,8 @@ inline void paintOverlays(CanvasContext& ctx, const PageGeometry& pg, const Draw
         overlay_paint::selectionBox(ctx, d, sel, px, previewBounds);
     else if (toolShowsAnchors(tool))
         overlay_paint::anchorsAndHandles(ctx, d, sel, px);
+    if (tool == ToolId::DirectSelect)
+        overlay_paint::cornerWidgets(ctx, d, sel, px);
     else if (tool == ToolId::Gradient)
         overlay_paint::gradientLine(ctx, d, sel, strokeTarget, px);
     overlay_paint::toolOverlay(ctx, toolOv, outlineMode, px);

@@ -18,7 +18,8 @@ namespace outlines_detail
 {
 inline Letters lettersOf(const Shape& s, const TextObject& t, const GlyphOutliner* fonts)
 {
-    const std::vector<Path>& kept = drawnPaths(s);
+    const DrawnPaths held = drawnPaths(s);
+    const std::vector<Path>& kept = held.get();
     Letters laid;
     if (fonts && t.flow == TextFlow::Point)
         for (const PlacedGlyph& g : fonts->outline(t.text, t.font).glyphs)
@@ -51,7 +52,8 @@ inline Subtree outlined(const Node& node, const Shape& text, Letters letters, bo
     // A mask has to stay one shape.
     if (letters.size() < 2 || !groupFits || text.clipping)
     {
-        whole.subpaths = drawnPaths(text);
+        const DrawnPaths glyphs = drawnPaths(text);
+        whole.subpaths = glyphs.get();
         return Subtree{0, node.info, std::move(whole), {}};
     }
     // Opacity and blend go to the group, or overlapping letters would show them.

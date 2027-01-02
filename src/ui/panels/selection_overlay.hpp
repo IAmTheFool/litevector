@@ -2,6 +2,7 @@
 #include "liteui.hpp"
 #include "core/document/drawing.hpp"
 #include "core/document/selection.hpp"
+#include "core/ops/corner_ops.hpp"
 #include "core/ops/selection_ops.hpp"
 #include "core/tools/select_handles.hpp"
 #include "ui/color_convert.hpp"
@@ -60,7 +61,7 @@ inline void selectionOutlines(CanvasContext& ctx, const Drawing& d, const Select
         {
             ctx.setStrokeColor(layerColor(d, id));
             ctx.beginPath(); // its own path, which for a frame text is not the letters
-            for (const Path& path : s->subpaths)
+            for (const Path& path : outlinePaths(*s)) // as drawn
                 addPath(ctx, path);
             ctx.stroke();
         }
@@ -71,7 +72,7 @@ inline void selectionOutlines(CanvasContext& ctx, const Drawing& d, const Select
         {
             ctx.setStrokeColor(layerColor(d, id));
             ctx.beginPath();
-            for (const Path& path : s->subpaths)
+            for (const Path& path : outlinePaths(*s))
                 addPath(ctx, path);
             ctx.stroke();
         }
@@ -121,6 +122,26 @@ inline void anchorsAndHandles(CanvasContext& ctx, const Drawing& d, const Select
             for (std::size_t i = 0; i < path.anchors.size(); ++i)
                 square(ctx, path.anchors[i].pos, 7.0f, px, sel.hasAnchor(AnchorRef{s.id, sp, i}) ? color : kWhite, color);
         }
+    }
+}
+
+// The Direct Selection tool's corner widgets: a ring with a dot.
+inline void cornerWidgets(CanvasContext& ctx, const Drawing& d, const Selection& sel, float px)
+{
+    for (const cornerops::Widget& w : cornerops::widgets(d, sel, 1.0 / static_cast<double>(px)))
+    {
+        const Color color = layerColor(d, w.anchor.shape);
+        ctx.beginPath();
+        ctx.arc(toF(w.at.x), toF(w.at.y), 4.5f * px, 0, 6.2831853f);
+        ctx.setFillColor(kWhite);
+        ctx.fill();
+        ctx.setStrokeColor(color);
+        ctx.setLineWidth(px);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(toF(w.at.x), toF(w.at.y), 1.5f * px, 0, 6.2831853f);
+        ctx.setFillColor(color);
+        ctx.fill();
     }
 }
 

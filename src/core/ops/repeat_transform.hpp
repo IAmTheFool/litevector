@@ -69,7 +69,7 @@ namespace repeat_detail
 inline void boundsOf(const Subtree& t, std::optional<Bounds>& all)
 {
     if (const Shape* s = std::get_if<Shape>(&t.content))
-        all = unitedBounds(all, pathsBounds(s->subpaths));
+        all = unitedBounds(all, pathsBounds(outlinePaths(*s).inExpression()));
     for (const Subtree& c : t.children)
         boundsOf(c, all);
 }
@@ -79,7 +79,7 @@ inline bool place(Shape& s, const Affine& m, bool scaleStrokes)
 {
     transformShape(s, m, scaleStrokes);
     bool ok = true;
-    if (const auto b = pathsBounds(s.subpaths))
+    if (const auto b = pathsBounds(outlinePaths(s).inExpression()))
         for (const double v : {b->x0, b->y0, b->x1, b->y1})
             ok = ok && std::fabs(v) <= kFarthest;
     return ok;
@@ -134,7 +134,7 @@ inline Outcome perform(Drawing& d, Selection& sel, const Repeat& r, NodeId paren
         std::vector<Shape> shapes = selops::selectedShapes(d, one);
         std::optional<Bounds> box;
         for (const Shape& s : shapes)
-            box = unitedBounds(box, pathsBounds(s.subpaths));
+            box = unitedBounds(box, pathsBounds(outlinePaths(s).inExpression()));
         const Affine m = affineFor(box);
         for (Shape& s : shapes)
         {

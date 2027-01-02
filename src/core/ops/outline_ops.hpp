@@ -25,9 +25,10 @@ inline SimplifyResult simplify(Drawing& d, const Selection& sel, double toleranc
         bool shorter = false;
         for (Path& path : s.subpaths)
         {
-            result.before += path.anchors.size();
-            Path next = pathsimplify::simplify(path, tolerance);
-            shorter = shorter || next.anchors.size() < path.anchors.size();
+            const Path drawn = livecorner::rounded(path); // what is seen is what is simplified
+            result.before += drawn.anchors.size();
+            Path next = pathsimplify::simplify(drawn, tolerance);
+            shorter = shorter || next.anchors.size() < drawn.anchors.size();
             path = std::move(next);
             result.after += path.anchors.size();
         }
@@ -136,6 +137,7 @@ inline std::size_t offsetShapes(Drawing& d, Selection& sel, double amount)
     for (NodeId id : structure::editableShapes(d.document(), sel.shapeIds(d.document())))
     {
         Shape s = *d.find(id);
+        s.subpaths = livecorner::rounded(s.subpaths);
         s.subpaths = detail::offsetPaths(s, amount);
         s.live.reset();
         s.clipping = false; // the new outline is never a mask

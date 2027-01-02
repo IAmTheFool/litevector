@@ -124,7 +124,8 @@ inline Area strokeArea(const std::vector<Path>& paths, const ShapeStyle& style, 
 
 inline void addShape(std::vector<Step>& out, const Shape& shape, double scale, Point origin)
 {
-    const std::vector<Path>& drawn = drawnPaths(shape);
+    const DrawnPaths held = drawnPaths(shape);
+    const std::vector<Path>& drawn = held.get();
     if (std::none_of(drawn.begin(), drawn.end(), [](const Path& p) { return p.anchors.size() >= 2; }))
         return;
     Shape s = shape;
@@ -155,7 +156,7 @@ inline std::vector<Step> buildScene(const Document& doc, double scale, Point ori
         case PaintStep::Kind::Shape: detail::addShape(out, *step.shape, scale, origin); break;
         case PaintStep::Kind::ClipBegin:
             out.push_back({Step::Kind::ClipBegin,
-                           detail::fillArea(transformed(step.shape->subpaths, Affine::translation(origin * -1.0)),
+                           detail::fillArea(transformed(outlinePaths(*step.shape).inExpression(), Affine::translation(origin * -1.0)),
                                             step.shape->fillRule, scale),
                            {}});
             break;

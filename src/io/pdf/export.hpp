@@ -62,7 +62,8 @@ inline void putStrokeStyle(Content& c, const ShapeStyle& st)
 // on the canvas (PDF's "fill and stroke" operator composites them differently).
 inline void putShape(Painter& painter, Content& out, const Shape& shape)
 {
-    const std::vector<Path>& drawn = drawnPaths(shape);
+    const DrawnPaths held = drawnPaths(shape);
+    const std::vector<Path>& drawn = held.get();
     if (std::none_of(drawn.begin(), drawn.end(), [](const Path& p) { return p.anchors.size() >= 2; }))
         return;
     Shape s = shape;
@@ -71,11 +72,12 @@ inline void putShape(Painter& painter, Content& out, const Shape& shape)
     const bool blended = st.blend != BlendMode::Normal; // fill and stroke mix as one picture
     Content group;
     Content& c = blended ? group : out;
+    const DrawnPaths geometry = drawnPaths(s);
     if (st.fill)
     {
         c.op("q");
         painter.set(c, *st.fill, st.opacity, false);
-        putPaths(c, drawnPaths(s));
+        putPaths(c, geometry.get());
         c.op(drawnFillRule(s) == ShapeFillRule::EvenOdd ? "f*" : "f");
         c.op("Q");
     }
@@ -84,7 +86,7 @@ inline void putShape(Painter& painter, Content& out, const Shape& shape)
         c.op("q");
         painter.set(c, *st.stroke, st.opacity, true);
         putStrokeStyle(c, st);
-        putPaths(c, drawnPaths(s));
+        putPaths(c, geometry.get());
         c.op("S");
         c.op("Q");
     }
@@ -110,7 +112,8 @@ inline std::size_t putArtwork(Painter& painter, const Document& doc)
         {
             Content& c = stack.back();
             c.op("q");
-            if (!putPaths(c, drawnPaths(*step.shape)))
+            const DrawnPaths mask = drawnPaths(*step.shape);
+            if (!putPaths(c, mask.get()))
                 c.op("0 0 0 0 re"); // an empty mask hides everything
             c.op(step.shape->fillRule == ShapeFillRule::EvenOdd ? "W* n" : "W n");
             break;

@@ -65,7 +65,8 @@ inline void setPaint(CanvasContext& ctx, const Shape& s, const Paint& paint, flo
 // Whether any path of the shape has two anchors, so that something can be drawn.
 inline bool drawable(const Shape& s)
 {
-    const std::vector<Path>& paths = drawnPaths(s);
+    const DrawnPaths drawn = drawnPaths(s);
+    const std::vector<Path>& paths = drawn.get();
     return std::any_of(paths.begin(), paths.end(), [](const Path& p) { return p.anchors.size() >= 2; });
 }
 

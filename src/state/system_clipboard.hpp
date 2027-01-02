@@ -126,7 +126,10 @@ inline bool pasteForeign(AppState& s, NodeId parent)
     measure.addSubtrees(items);
     std::optional<Bounds> box;
     for (const Shape& shape : measure.shapes())
-        box = unitedBounds(box, pathsBounds(drawnPaths(shape)));
+    {
+        const DrawnPaths drawn = drawnPaths(shape);
+        box = unitedBounds(box, pathsBounds(drawn.get()));
+    }
     const ViewGeometry view = s.viewport.geometry();
     const Point middle = s.viewport.toDoc(view.availW / 2, view.availH / 2);
     Point offset{};
