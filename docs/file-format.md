@@ -198,6 +198,10 @@ A shape with arrowheads has `A <start> <end> <startScale> <endScale> <tip>` in f
 
 SVG, PNG and PDF get the shortened line and the heads as filled paths, not SVG markers, so reimporting an SVG gives separate shapes.
 
+### Width profile
+
+A shape whose stroke width varies has `W <count> (<at> <left> <right>)...` in front of its line (after any `A`, before any `T` or `F`). `count` is 1 to 256. `at` is 0 to 1 of a path's length, in ascending order; `left` and `right` are 0 to 10 times half the stroke width.
+
 ### Compound shapes
 
 A compound shape's group line has `C` in front of it (before any `B`). A node whose operation is not Unite has `O <op>` first: 1 subtract, 2 intersect, 3 exclude. The result is not stored; it is rebuilt from the members. SVG, PNG and PDF get the result.

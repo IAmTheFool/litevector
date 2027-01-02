@@ -57,6 +57,7 @@ enum class ToolId
     Knife,
     BlobBrush,
     LivePaint,
+    Width,
     Count, // not a tool: how many there are
 };
 

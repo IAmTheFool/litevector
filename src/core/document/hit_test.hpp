@@ -105,7 +105,7 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
                            distanceToPaths(part.paths.get(), p) <= static_cast<double>(part.width) / 2 + tolerance;
         if (s.style.stroke && !onStroke)
         {
-            const std::vector<Path> heads = arrows::heads(s);
+            const std::vector<Path> heads = strokeFills(s, false);
             onStroke = !heads.empty() && (pathsContain(heads, ShapeFillRule::NonZero, p) ||
                                           distanceToPaths(heads, p) <= tolerance);
         }

@@ -43,17 +43,22 @@ Declares: `struct Rgba8`
 
 ## `src/core/document/`
 
+### `core/document/arrow_geometry.hpp` (224 lines)
+Arrowheads as geometry: the filled shapes at the ends of open paths, and the line shortened to meet them. stroke_geometry.hpp hands both to every output.
+
+Declares: `inset()`, `polygon()`, `unit()`, `placed()`, `measured()`, `pointAt()`, `unitVector()`, `struct Result`, `add()`, `hasArrowheads()`, `build()`, `heads()`
+
 ### `core/document/artboard_ops.hpp` (122 lines)
 Artboards: the pages of a document. They are rectangles in document units, in a list; artwork does not belong to one. Any change to the list is one command, so adding, deleting, moving, resizing and renaming are each one undo step.
 
 Declares: `artboardBounds()`, `artboardArea()`, `artboardIndex()`, `artboardAt()`, `nextArtboardName()`, `artboardBeside()`, `validArtboardName()`, `class SetArtboardsCommand`, `setArtboardsCommand()`
 
-### `core/document/artwork_cache.hpp` (148 lines)
+### `core/document/artwork_cache.hpp` (150 lines)
 What the artwork layer of the canvas paints: a copy of each paint step with its box, so that after an edit only the changed area is painted again, and only the shapes that reach into the area being painted are drawn.
 
 Declares: `paintBounds()`, `artworkBounds()`, `class ArtworkCache`
 
-### `core/document/clip.hpp` (131 lines)
+### `core/document/clip.hpp` (146 lines)
 Clipping masks. A group with a shape marked `clipping` among its own children shows its other members only inside that shape, the mask. The mask's own paint is kept but not drawn. Should there be several, the bottom one is the mask.
 
 Declares: `clipMaskOf()`, `isClipMask()`, `insideClips()`, `struct PaintStep`, `enum class PaintTarget`, `blendsBelow()`, `paintSteps()`
@@ -67,6 +72,16 @@ Declares: `class InsertNodesCommand`, `class RemoveNodesCommand`, `class ModifyS
 Compound paths: one shape that holds several paths and is filled as a whole, so that a path inside another is a hole. Make joins shapes into one, Release splits one up again. Like structure_ops.hpp these give the command that does it, or nothing when there is nothing to do.
 
 Declares: `editableShapes()`, `makeCompound()`, `insertBeside()`, `releaseCompound()`
+
+### `core/document/compound_shape.hpp` (182 lines)
+Compound shapes: a group marked `compound` is painted as one shape, made by applying each member's operation (NodeInfo::op) to what is below it, bottom first. The members are kept and stay editable. The result is cached in the group and rebuilt when a member differs from what it was built from, so no edit, undo or load has to remember to invalidate it.
+
+Declares: `struct CompoundResult`, `counts()`, `collect()`, `apply()`, `areaOf()`, `styleOf()`, `build()`, `compoundShapeOf()`, `enclosingCompoundShape()`
+
+### `core/document/compound_shape_ops.hpp` (118 lines)
+Make, change and Expand compound shapes. Like structure_ops.hpp these give the command that does it, or nothing when there is nothing to do. Release is Ungroup.
+
+Declares: `isCompoundGroup()`, `makeCompoundShape()`, `compoundMembers()`, `setCompoundOp()`, `expandCompounds()`
 
 ### `core/document/document.hpp` (271 lines)
 The part of a document that edits change: the tree of layers, groups and shapes, and the artboards. A plain value, so a copy is a snapshot (undo needs none, but saving on another thread does). Rules for the tree are in docs/document-model.md; validateDocument() (document_check.hpp) checks them.  The table has no order: never loop over `nodes` for anything that depends on order, walk the tree.
@@ -118,7 +133,7 @@ One undoable edit. apply() does it, revert() takes it back; both must leave the 
 
 Declares: `class Command`, `class History`
 
-### `core/document/hit_test.hpp` (186 lines)
+### `core/document/hit_test.hpp` (211 lines)
 What is under a point. All distances are in document units; a tool turns its screen tolerance (a few pixels) into these with the current zoom.
 
 Declares: `enum class HitMode`, `nearPaths()`, `mayHit()`, `onPathLine()`, `hitShape()`, `hitAnchor()`, `enum class HandleSide`, `struct HandleHit`, `struct SegmentHit`, `nearestSegment()`, `hitSelectedAnchor()`, `hitHandle()`, `shapeTouchesBounds()`
@@ -138,12 +153,27 @@ The document as the lines of the Layers panel: the top of the stack first, a lay
 
 Declares: `struct LayerRow`, `layerRowLabel()`, `lowered()`, `layerRows()`, `visibleRows()`
 
+### `core/document/live_paint.hpp` (40 lines)
+What a Live Paint group keeps: the gap setting and the colors given to faces and edges. A color is not tied to coordinates but to the path segments that bound what was painted, so it stays with its region when those paths are edited (live_paint_result.hpp finds the region again).
+
+Declares: `struct LiveSide`, `struct LiveColor`, `struct LivePaint`
+
+### `core/document/live_paint_ops.hpp` (138 lines)
+Make, paint, set the gap of and Expand Live Paint groups, as commands. Release is Ungroup.
+
+Declares: `isLivePaint()`, `makeLivePaint()`, `paintRegion()`, `setPaintGap()`, `expandLivePaint()`
+
+### `core/document/live_paint_result.hpp` (291 lines)
+The regions and edges of a Live Paint group, which of them each kept color belongs to, and the shapes the group is painted as. Cached in the group and rebuilt when a member or a color changes.
+
+Declares: `struct LivePaintResult`, `members()`, `segments()`, `within()`, `sortUnique()`, `alike()`, `match()`, `middleOf()`, `build()`, `livePaintOf()`, `enclosingLivePaint()`, `faceAt()`, `edgeAt()`
+
 ### `core/document/live_shape.hpp` (95 lines)
 What a shape was made from, kept so the tool's options can still be changed after it is drawn: a rectangle with its corners, an ellipse or a pie, a regular polygon, a star. The shape's one path is always `placement` applied to a canonical shape built from the numbers here (livePath). The tools set it when they draw; everything that moves or reshapes the whole shape keeps `placement` in step (shape_transform.hpp); an edit to single anchors drops it, and a shape whose path no longer matches is just a path (isLive in shape_transform.hpp checks).  The numbers of LiveKind are part of the .litevector format: never renumber (io/litevector_live.hpp: record 5 is a rectangle too).
 
 Declares: `enum class LiveKind`, `struct LiveShape`, `uniformCorners()`, `plainCorners()`, `liveSane()`, `livePath()`
 
-### `core/document/node.hpp` (111 lines)
+### `core/document/node.hpp` (128 lines)
 The pieces of the document tree (docs/document-model.md). Layers, groups and shapes are nodes; the document holds them in a table and each node lists its children by id, bottom first.
 
 Declares: `struct Root`, `struct Layer`, `struct Group`, `struct NodeInfo`, `struct Node`, `struct Artboard`, `struct Subtree`, `subtreeHeight()`, `isShape()`, `isGroup()`, `isLayer()`, `isRoot()`, `canContain()`
@@ -201,17 +231,17 @@ One anchor of one path of one shape.
 
 Declares: `struct AnchorRef`, `class Selection`
 
-### `core/document/shape.hpp` (154 lines)
+### `core/document/shape.hpp` (217 lines)
 How the ends and the corners of a stroke look. The numbers are part of the .litevector format (version 1): never renumber.
 
-Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `enum class BlendMode`, `struct BlendModeInfo`, `blendInfo()`, `struct ShapeStyle`, `dashGapOf()`, `struct Shape`, `isFrameText()`, `class DrawnPaths`, `outlinePaths()`, `drawnPaths()`, `drawnFillRule()`
+Declares: `enum class StrokeCap`, `enum class StrokeJoin`, `enum class StrokeAlign`, `enum class Arrowhead`, `enum class ArrowTip`, `enum class BlendMode`, `struct BlendModeInfo`, `blendInfo()`, `struct ShapeStyle`, `dashGapOf()`, `dashPatternOf()`, `struct Shape`, `isFrameText()`, `class DrawnPaths`, `outlinePaths()`, `drawnPaths()`, `drawnFillRule()`
 
 ### `core/document/shape_list.hpp` (66 lines)
 The shapes of a drawing in drawing order, bottom first, as a read-only list that looks like a vector of shapes: size(), [], front(), back(), begin(), end(). It holds pointers into the document, so it is valid until the next edit (as an iterator into a vector would be). Groups and layers are not in it; see Drawing::document().
 
 Declares: `class ShapeList`
 
-### `core/document/shape_transform.hpp` (106 lines)
+### `core/document/shape_transform.hpp` (111 lines)
 Moving a whole shape, and asking whether it still is what it was made from.
 
 Declares: `fitGradients()`, `unplaceGradients()`, `isText()`, `textOf()`, `transformShape()`, `near()`, `isLive()`, `liveOf()`
@@ -220,6 +250,11 @@ Declares: `fitGradients()`, `unplaceGradients()`, `isText()`, `textOf()`, `trans
 The box of the part of a shape that shows through the masks above it.
 
 Declares: `clippedBounds()`, `gatherSnapTargets()`
+
+### `core/document/stroke_geometry.hpp` (225 lines)
+What has to be stroked, centred, to draw a shape's stroke. The canvas, the SVG, PDF and PNG output, hit testing and Outline Stroke all ask here, so that alignment and fitted dashes are the same in each.
+
+Declares: `struct StrokePart`, `plainStroke()`, `lineReach()`, `strokeReach()`, `aligned()`, `joinStartDashes()`, `strokeFills()`, `strokeParts()`
 
 ### `core/document/structure_commands.hpp` (198 lines)
 The commands that change the shape of the tree without making or deleting nodes.
@@ -278,10 +313,20 @@ The geometry behind the Eraser, Path Eraser and Knife.
 
 Declares: `swept()`, `islands()`, `trim()`
 
+### `core/geometry/dashes.hpp` (199 lines)
+Cuts a path into its dashes, as paths. The rasterizer, Outline Stroke and dashes fitted to corners all use this one cutter.
+
+Declares: `lengths()`, `parameterAt()`, `struct Segment`, `extend()`, `turns()`, `cut()`
+
 ### `core/geometry/live_corners.hpp` (297 lines)
 Live corners: every anchor may carry a radius and a corner type, and the drawn path is derived from the sharp one. The source path is never changed, so a radius of 0 gives the corner back. A corner is an anchor where the path turns (an end of an open path never is). Each side is shortened by radius * tan(turn / 2), which for straight sides makes a true circular arc of that radius. Where two corners want more of a side than it has, both are shrunk until they fit.
 
 Declares: `struct Corner`, `any()`, `norm()`, `unit()`, `mix()`, `direction()`, `straight()`, `struct Lengths`, `measure()`, `part()`, `struct Plan`, `plan()`, `joint()`, `corners()`, `rounded()`
+
+### `core/geometry/offset_paths.hpp` (89 lines)
+Offsetting one path of a shape, knowing which side of it is filled. Used by Offset Path and by inside and outside stroke alignment.
+
+Declares: `sampled()`, `winding()`, `inside()`, `collapsed()`, `offsetOne()`
 
 ### `core/geometry/path_offset.hpp` (227 lines)
 A path drawn alongside another at a fixed distance. Each segment is offset on its own (sampled along its normal and fitted again); where two of them part at a corner a join is added, and where they cross they are cut back to the crossing. Loops made by curves tighter than the distance are NOT removed (that needs the path boolean work).
@@ -292,6 +337,11 @@ Declares: `enum class Join`, `normal()`, `cross()`, `struct Piece`, `offsetSegme
 Redraws a path with fewer anchors. Anchors where the path turns sharply stay where they are; each run between them is sampled and fitted again (curve_fit.hpp), never further than the tolerance from the samples.
 
 Declares: `startDirection()`, `endDirection()`, `simplify()`
+
+### `core/geometry/planar_faces.hpp` (295 lines)
+The regions that a set of paths, open or closed, cuts the plane into, and the stretches of path between crossings. Built on the boolean engine's cutting.
+
+Declares: `struct Segment`, `struct Face`, `struct Stretch`, `struct Faces`, `cut()`, `stepOf()`, `cycles()`, `signedArea()`, `pathOf()`, `stretches()`, `build()`
 
 ### `core/geometry/point.hpp` (21 lines)
 A position or an offset in document units. Plain data with the few operators the geometry code needs; nothing here knows about shapes or the UI.
@@ -328,10 +378,10 @@ Snapping: pulling a point (or the edges of a box being moved) to the nearest thi
 
 Declares: `struct SnapSettings`, `struct SnapTargets`, `sortTargets()`, `struct SnapMark`, `struct SnapResult`, `nearest()`, `onAxis()`, `snapPoint()`, `struct BoxSnap`, `snapBox()`
 
-### `core/geometry/stroke_outline.hpp` (147 lines)
+### `core/geometry/stroke_outline.hpp` (108 lines)
 The area a stroke paints, as closed paths: what Outline Stroke makes.
 
-Declares: `struct Run`, `runOf()`, `lengths()`, `parameterAt()`, `dashes()`, `addRun()`, `outline()`
+Declares: `struct Run`, `runOf()`, `addRun()`, `outline()`
 
 ### `core/geometry/stroke_pieces.hpp` (228 lines)
 The simple closed shapes a stroke is made of: a ribbon beside each segment, a wedge at each corner and a cap at each end. United, they are the stroke.
@@ -345,6 +395,16 @@ The tolerances of the curve arithmetic under the boolean engine, in one place.
 The transform each of the Rotate, Scale, Reflect and Shear tools makes from a drag: the pointer went from `start` to `cur`, around (or along an axis through) `origin`. Pure maths; core/tools/transform_tools.hpp does the gesture. `minDist` is how close to the origin counts as "on it" (a direction cannot be read from there): nothing is returned then, and the tool leaves the shapes as they were.
 
 Declares: `angleOf()`, `snapAngle()`, `rotate()`, `scale()`, `reflect()`, `shear()`
+
+### `core/geometry/variable_stroke.hpp` (271 lines)
+The area of a stroke whose width follows a profile, as closed paths that all run the same way: filled with the non-zero rule they are the stroke.
+
+Declares: `struct VariablePen`, `struct Measured`, `measure()`, `struct Station`, `station()`, `class Ribbon`, `endCap()`, `stretch()`, `variablePieces()`
+
+### `core/geometry/width_profile.hpp` (132 lines)
+A variable stroke width: points along a path, each with the width on either side as a multiple of half the stroke width. It depends neither on the path's length nor on the stroke width, so it can be applied to any other path. Before the first point and after the last the width runs to normal (1) at the end.
+
+Declares: `struct WidthPoint`, `valid()`, `widest()`, `knots()`, `slope()`, `factor()`, `sample()`, `insert()`, `swapSides()`, `struct Preset`, `presets()`
 
 ## `src/core/geometry/boolean/`
 
@@ -383,7 +443,7 @@ Turns the boundary edges of a result back into closed paths.
 
 Declares: `struct Step`, `steps()`, `heading()`, `loops()`, `inLine()`, `join()`, `simplify()`, `toPath()`, `sliver()`, `rebuild()`
 
-### `core/geometry/boolean/split.hpp` (297 lines)
+### `core/geometry/boolean/split.hpp` (298 lines)
 Cuts two operands into the edges of a Graph.
 
 Declares: `addOperand()`, `shrunk()`, `coincide()`, `snap()`, `awayFromEnds()`, `worthCutting()`, `findCuts()`, `cutEdges()`, `struct Frame`, `workingFrame()`, `sound()`, `buildAt()`, `buildGraph()`
@@ -449,6 +509,11 @@ Make and Release Compound Path on the selection (see compound_ops.hpp). The resu
 
 Declares: `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`
 
+### `core/ops/compound_shape_selection_ops.hpp` (68 lines)
+Compound shapes on the selection.
+
+Declares: `canCompoundShape()`, `canExpandCompoundShape()`, `compoundShape()`, `expandCompoundShape()`, `releaseCompoundShape()`
+
 ### `core/ops/corner_ops.hpp` (50 lines)
 The corner widgets of the Direct Selection tool: where they are, shared by the tool (to pick them) and the canvas (to draw them).
 
@@ -474,12 +539,17 @@ Connects the tool options to shapes that were drawn with them (LiveShape): readi
 
 Declares: `toolFor()`, `unitScale()`, `toolOf()`, `read()`, `keepCorners()`, `write()`
 
-### `core/ops/outline_ops.hpp` (154 lines)
+### `core/ops/live_paint_selection_ops.hpp` (58 lines)
+Live Paint on the selection.
+
+Declares: `hasLivePaint()`, `makeLivePaint()`, `releaseLivePaint()`, `expandLivePaint()`, `setPaintGap()`
+
+### `core/ops/outline_ops.hpp` (85 lines)
 Object > Simplify and Offset Path, on the selected shapes. Each is one undo step.
 
-Declares: `struct SimplifyResult`, `simplify()`, `sampled()`, `winding()`, `inside()`, `collapsed()`, `offsetPaths()`, `offsetShapes()`
+Declares: `struct SimplifyResult`, `simplify()`, `offsetPaths()`, `offsetShapes()`
 
-### `core/ops/outline_stroke_ops.hpp` (89 lines)
+### `core/ops/outline_stroke_ops.hpp` (95 lines)
 Outline Stroke: the stroke of each selected shape becomes a filled shape that can be edited and combined like any other.
 
 Declares: `enum class OutlineOutcome`, `hasStroke()`, `enclosesArea()`, `canOutlineStroke()`, `outlineStrokes()`
@@ -568,15 +638,15 @@ One artboard of a document as RGBA pixels, at any scale, without a window: what 
 
 Declares: `struct Options`, `struct Size`, `struct Image`, `pixelSize()`, `class Band`, `byteOf()`, `render()`
 
-### `core/raster/scene.hpp` (171 lines)
+### `core/raster/scene.hpp` (193 lines)
 A document as a list of things to paint at one scale: the same steps, in the same order, as the canvas and the SVG export walk (paintSteps), with every shape already turned into pixel polygons and its paint.
 
 Declares: `class Source`, `struct Step`, `fillArea()`, `strokeArea()`, `addShape()`, `buildScene()`
 
-### `core/raster/stroker.hpp` (212 lines)
+### `core/raster/stroker.hpp` (165 lines)
 A stroke as polygons: a quad along every piece of the flattened path, a wedge at every corner and a cap at every end, all turned the same way, so that a non-zero fill of them is their union. Works in pixel coordinates.
 
-Declares: `struct Vertex`, `struct Polyline`, `flattened()`, `dashed()`, `class Stroker`
+Declares: `struct Vertex`, `struct Polyline`, `flattened()`, `class Stroker`
 
 ### `core/raster/thumbnail.hpp` (66 lines)
 A small picture of one layer, group or shape, for its row in the Layers panel.
@@ -673,7 +743,7 @@ The Direct Selection tool's work on a corner widget. It acts on the selected cor
 
 Declares: `class CornerDrag`
 
-### `core/tools/cursor_art.hpp` (86 lines)
+### `core/tools/cursor_art.hpp` (88 lines)
 The mouse cursor of every tool, as data: one row per ToolId, in the same order. cursor_image.hpp turns a row into pixels.  `strokes` are polylines separated by spaces; a point is two hex digits (x, y) on a grid of 0..f.
 
 Declares: `enum class CursorKind`, `struct CursorArt`, `artInOrder()`, `cursorArt()`, `isDrawnCursor()`
@@ -728,6 +798,11 @@ The tools that share the Line tool's slot and look (no fill): arc, spiral and th
 
 Declares: `class LineLikeTool`, `class ArcTool`, `class SpiralTool`, `class GridTool`, `class RectGridTool`, `class PolarGridTool`
 
+### `core/tools/live_paint_tool.hpp` (61 lines)
+The Live Paint Bucket. A click fills the face under the pointer with the current fill, or paints an edge near it with the current stroke; Alt takes the color away. Clicking outside every Live Paint group makes one of the selection first.
+
+Declares: `class LivePaintTool`
+
 ### `core/tools/magic_wand_tool.hpp` (53 lines)
 Selects everything that looks like the shape clicked (see stylematch; the options bar says what is compared and how closely).  click a shape        selects it and every shape like it Shift+click          adds them to the selection Alt+click            takes them out of the selection click empty space    deselects (not with Shift or Alt)  It selects shapes, also ones inside groups. Hidden and locked shapes, clip masks (their paint is not drawn) and shapes outside an isolation root are left.
 
@@ -738,7 +813,7 @@ The move part of a drag by the Selection and Group Selection tools. With Alt the
 
 Declares: `class MoveDrag`
 
-### `core/tools/option_defs.hpp` (76 lines)
+### `core/tools/option_defs.hpp` (78 lines)
 The options each tool has, as a table: the options bar is built from it, and setOption() keeps a value inside the limits. To add an option: add the field to ToolOptions and one row here.
 
 Declares: `struct OptionDef`, `hasOptions()`, `setOption()`, `optionFraction()`
@@ -758,10 +833,15 @@ A Pencil stroke on a selected path changes that path: both ends along one path  
 
 Declares: `struct PencilReach`, `endNear()`, `redrawStretch()`, `pencilEdit()`
 
-### `core/tools/pencil_tool.hpp` (118 lines)
+### `core/tools/pencil_tool.hpp` (130 lines)
 Freehand drawing. While the button is down the stroke is shown as it was drawn; on release it becomes one shape of few smooth curves (curve_fit.hpp), as one undo step, and is selected. Ending near where it began closes it. The Smoothness option is how far (on screen) the curves may pass from the stroke: higher gives fewer anchors. A stroke too short to see makes nothing.
 
 Declares: `class PencilTool`
+
+### `core/tools/pressure_profile.hpp` (67 lines)
+The width profile of a stroke drawn with a pen. A middle pressure (0.5) is the stroke's own width, full pressure twice it; `amount` (0..1) scales how much that matters. Empty when the pressure hardly changed, as with a mouse.
+
+Declares: `pressureProfile()`
 
 ### `core/tools/scissors_tool.hpp` (87 lines)
 Cuts a path where it is clicked, on an anchor or anywhere along a segment. A closed path opens there. An open one becomes two: the second piece is a new shape just above, with the same look (other paths of a compound shape stay with the first). A click on an end does nothing but select; a click inside a shape selects it. Each cut is one undo step.
@@ -813,17 +893,17 @@ What the keys do in a text session. Included at the end of text_tool.hpp.
 
 Declares: `key()`
 
-### `core/tools/tool.hpp` (232 lines)
+### `core/tools/tool.hpp` (234 lines)
 The tools the toolbox offers. Add a new tool before `Count`; the table in core/tools/tool_registry.hpp (one row per tool, in this order) says the rest.
 
 Declares: `enum class ToolId`, `allTools()`, `toolShowsAnchors()`, `enum class PointerButton`, `struct PointerMods`, `struct PointerInfo`, `struct ToolContext`, `struct ToolOverlay`, `previewStyleFor()`, `class Tool`
 
-### `core/tools/tool_options.hpp` (44 lines)
+### `core/tools/tool_options.hpp` (45 lines)
 The settings of the tools that have any, kept in ToolState and handed to a tool in the ToolContext. They apply to the shapes drawn from now on, not to ones already drawn. option_defs.hpp says which tool has which, and the limits.
 
 Declares: `struct ToolOptions`
 
-### `core/tools/tool_registry.hpp` (194 lines)
+### `core/tools/tool_registry.hpp` (198 lines)
 Everything the app knows about each tool, in one table. To add a tool: write the class, add its id to ToolId (before Count), and add ONE row below, in the same order, naming the group it shares a slot with. The tool strip needs its icon in ui/panels/tool_strip.hpp; the compiler stops you if a row or an icon is missing, out of order, or reuses a shortcut (the same letter with and without Shift counts as two).
 
 Declares: `enum class ToolGroup`, `struct ToolInfo`, `makeTool()`, `rowsInOrder()`, `rowsComplete()`, `keysValidAndUnique()`, `toolName()`, `toolGroup()`, `groupTools()`, `toolShortcut()`, `toolKey()`
@@ -837,6 +917,11 @@ Declares: `class ToolSet`
 The Rotate, Scale, Reflect and Shear tools: transform the selection around a point the user places. A click puts the origin there (until then it is the middle of the selection, and it is forgotten when the selection changes); a drag builds a transform from where the button went down and where the pointer is (core/geometry/transform_gestures.hpp) and applies it to the selection's shapes as they were at the press, live. One drag is one undo step; Esc cancels. The pointer snaps like the other tools'. The four differ only in build().
 
 Declares: `class TransformTool`, `class RotateTool`, `class ScaleTool`, `class ReflectTool`, `class ShearTool`
+
+### `core/tools/width_tool.hpp` (298 lines)
+Shapes the width of a stroke. Drag on a stroked path to put a width point there and pull it wider or narrower. A point's two knobs change its width (Alt: that side only); its middle slides it along the path; Alt-click on the middle removes it. One drag is one undo step. Points are shared by all the paths of a shape.
+
+Declares: `class WidthTool`
 
 ## `src/core/units/`
 
@@ -911,8 +996,8 @@ Declares: `struct OpenedDocument`, `loadDocument()`
 
 Declares: `baseName()`, `isSvgName()`, `saveName()`, `exportName()`, `pngName()`, `pdfName()`, `artboardPaths()`
 
-### `io/litevector_file.hpp` (270 lines)
-The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children (sublayers too) Y <visible> <locked> <name> <r> <g> <b> <print> <template> <dim> <childCount> a layer whose options differ from the defaults G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) <strokeWidth> <cap> <join> <miterLimit> <dash> <gap> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <flags>    then one per anchor; flags 2 and 3 are followed by <radius> <cornerType> (a live corner) and after the last layer, each left out when empty, the guides (G) and the swatches (W), then the saved selections (N). A saved selection names nodes by their place in the file: the first layer is 2, and each node after it (parents before children) is one more. These are the ids the nodes get when read. A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
+### `io/litevector_file.hpp` (296 lines)
+The .litevector file: the artboards and the tree of layers, groups and shapes as plain whitespace-separated text, parents before their children, bottom first: LITEVECTOR1 <artboardCount> <x> <y> <width> <height> <name>              (one line per artboard) <layerCount> then each layer, and everything in it, as nodes: L <visible> <locked> <name> <childCount>     a layer, then its children (sublayers too) Y <visible> <locked> <name> <r> <g> <b> <print> <template> <dim> <childCount> a layer whose options differ from the defaults G <visible> <locked> <name> <childCount>     a group, then its children S <visible> <locked> <name> <fillRule> <fill paint> <stroke paint>   (M: a clipping mask) H <visible> <locked> <name> <opacity> <childCount>    (a see-through G) B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode) A ... before an S or M line (after B): its arrowheads (litevector_style_words.hpp) W ... before an S or M line (after A): its width profile <strokeWidth> <cap> <join> <miterLimit> <align> <fitDashes> <dashOffset> <dash> <gap> <dash2> <gap2> <dash3> <gap3> <opacity> <pathCount>   a shape <closed> <anchorCount>                       one line per path of a shape, <x> <y> <inX> <inY> <outX> <outY> <flags>    then one per anchor; flags 2 and 3 are followed by <radius> <cornerType> (a live corner) and after the last layer, each left out when empty, the guides (G) and the swatches (W), then the saved selections (N). A saved selection names nodes by their place in the file: the first layer is 2, and each node after it (parents before children) is one more. These are the ids the nodes get when read. A name is written as "<length in bytes> <the bytes>". Coordinates are in document units, the handles are offsets from their anchor. Numbers are written in the shortest form that reads back as exactly the same number, the same way on every machine (see io/text_numbers.hpp). The format is documented in docs/file-format.md. Depends on core/ only.
 
 Declares: `versionOf()`, `putChannels()`, `putPaint()`, `putName()`, `putShapeBody()`, `putNode()`, `writeDocument()`, `write()`
 
@@ -926,40 +1011,65 @@ Reading and saving .litevector files; the writer is in litevector_file.hpp.
 
 Declares: `struct Loaded`, `readName()`, `readNode()`, `readArtboard()`, `parse()`, `read()`, `saveAtomically()`, `save()`, `loadFile()`, `load()`
 
+### `io/litevector_read_compound.hpp` (39 lines)
+The words a compound shape adds in front of a node's line.
+
+Declares: `readCompoundWords()`, `markCompound()`
+
+### `io/litevector_read_group.hpp` (105 lines)
+The words that compound shapes and Live Paint add in front of a node's line.
+
+Declares: `struct GroupWords`, `readLiveColor()`, `readGroupWords()`, `markGroup()`
+
 ### `io/litevector_read_sections.hpp` (116 lines)
 The optional sections after the last layer of a .litevector file.
 
 Declares: `readGuides()`, `readSwatches()`, `readSavedSelections()`, `readSections()`
 
-### `io/litevector_read_shape.hpp` (133 lines)
+### `io/litevector_read_shape.hpp` (138 lines)
 Reading one shape of a .litevector file: its flags, colors, paths and (see litevector_file.hpp) what it was drawn as. Part of litevector_read.hpp.
 
 Declares: `readFlag()`, `readChannels()`, `readPaint()`, `readAnchor()`, `readPath()`, `readShape()`
+
+### `io/litevector_style_words.hpp` (101 lines)
+The words before a node's line in the .litevector format that set its style: "B <mode>", a blend mode other than Normal, then "A <start> <end> <startScale> <endScale> <tip>", a shape's arrowheads, then "W <count> (<at> <left> <right>)...", its width profile.
+
+Declares: `putArrowWords()`, `putWidthWords()`, `readWidths()`, `readStyleWords()`, `copyArrows()`
 
 ### `io/litevector_text.hpp` (122 lines)
 The text of a text shape: a prefix before its S or M line, T <text> <family> <size> <weight> <italic> <a> <b> <c> <d> <e> <f> with both strings as "<length in bytes> <the bytes>". A frame text has F instead, and after <f>: <flow> <start> <overflow> <count> and that many paths, its letters. The shape's own paths follow on its lines as for any shape, so no font is needed to open a file.
 
 Declares: `putString()`, `putPath()`, `putText()`, `readText()`
 
+### `io/litevector_write_group.hpp` (37 lines)
+P <tag> for a Live Paint member; V <gap> <count> and the colors for its group.
+
+Declares: `putLivePaintWords()`
+
 ### `io/litevector_write_selections.hpp` (53 lines)
 The saved selections section of a .litevector file.
 
 Declares: `numberNodes()`, `putSavedSelections()`
 
-### `io/preferences_file.hpp` (112 lines)
+### `io/preferences_file.hpp` (130 lines)
 The settings kept between runs, as "name=value" lines. Unknown names and bad values are ignored, so a damaged or newer file never stops the app.
 
 Declares: `struct Preferences`
 
-### `io/recovery.hpp` (165 lines)
+### `io/recovery.hpp` (167 lines)
 The recovery folder: copies of unsaved documents, kept so that a crash does not lose them. Each running LiteVector owns one "slot", held by a locked file; a copy whose slot nobody holds was left behind and can be offered at start.  <stem>.litevector  the document    <stem>.from  where it was saved, if ever <stem>.lock        locked while its owner runs
 
 Declares: `defaultDirectory()`, `class Slot`, `findLeftBehind()`
 
-### `io/svg_export.hpp` (278 lines)
+### `io/svg_export.hpp` (239 lines)
 SVG export: the page as the viewBox, each shape as one <path>, in drawing order. Colors are written as #rrggbb with separate fill-opacity and stroke-opacity (the shape's opacity times each color's alpha), which is how the canvas paints them. Shapes outside the page are written too; the viewBox crops them. Groups are not written, except as the <g> of a clipping mask, a see-through or a blended group. Numbers go through io/text_numbers.hpp, so the output is the same on every machine.
 
-Declares: `putNumber()`, `putPoint()`, `putPathData()`, `hasLine()`, `putShapeData()`, `putHex()`, `capName()`, `joinName()`, `putGradient()`, `putPaintAttribute()`, `putShape()`, `putLayerStart()`, `putClipStart()`, `writeSvg()`, `write()`, `toString()`, `save()`
+Declares: `hasLine()`, `putShapeData()`, `putHex()`, `putGradient()`, `putPaintAttribute()`, `putShape()`, `putLayerStart()`, `putClipStart()`, `writeSvg()`, `write()`, `toString()`, `save()`
+
+### `io/svg_export_stroke.hpp` (105 lines)
+The parts of the SVG export (svg_export.hpp) that write path data and how a stroke is drawn.
+
+Declares: `putNumber()`, `putPoint()`, `putPathData()`, `putPathList()`, `capName()`, `joinName()`, `putStrokeAttributes()`
 
 ### `io/text_numbers.hpp` (156 lines)
 Numbers in a text file, the same on every machine. The iostream operators follow the stream's locale: under one with digit grouping an int is written "1.056", under one with a decimal comma a float is read wrongly. Nothing here uses a locale: writing is std::to_chars and reading is std::from_chars on whole tokens, so what is written can always be read back.
@@ -968,7 +1078,7 @@ Declares: `putInt()`, `putSize()`, `putReal()`, `class TokenReader`
 
 ## `src/io/pdf/`
 
-### `io/pdf/export.hpp` (202 lines)
+### `io/pdf/export.hpp` (217 lines)
 PDF export: one page per artboard, everything as paths. The walk is paintSteps, the same as the canvas, the SVG export and the PNG rasterizer. The artwork is written once, as a form that every page places at its own artboard, so all numbers in it are document units. A unit is a CSS pixel (1/96 inch) and a PDF point 1/72 inch, hence the 0.75. Text is already outlines in the document, so no fonts are written. No page color is painted.
 
 Declares: `point()`, `putPaths()`, `putStrokeStyle()`, `putShape()`, `putArtwork()`, `boxAround()`, `write()`, `toString()`, `save()`
@@ -1025,7 +1135,7 @@ What an import had to leave out or approximate, counted by kind.
 
 Declares: `class Report`
 
-### `io/svg_import/shape_element.hpp` (134 lines)
+### `io/svg_import/shape_element.hpp` (154 lines)
 One SVG shape element as a LiteVector shape. Transforms are baked into the points; a stroke is scaled by the transform's average scale.
 
 Declares: `isShapeElement()`, `elementPaths()`, `inRange()`, `strokeStyle()`, `makeShape()`
@@ -1092,10 +1202,10 @@ The document being edited and where it lives on disk: the picture, what is selec
 
 Declares: `struct DocumentSession`
 
-### `state/edit_commands.hpp` (174 lines)
+### `state/edit_commands.hpp` (212 lines)
 The Edit and Object menu commands as functions of the state, so the menus, the shortcuts and the tests all run the same code. Each command is one undo step (or none, when it has nothing to do). `can...` say whether a command has anything to work on; the menus use them for the grey look and to guard the key.
 
-Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `pasteOwn()`, `pasteInFront()`, `pasteInBack()`, `pasteOnAllArtboards()`, `duplicate()`, `transformAndRemember()`, `nudge()`, `nudgeSteps()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `report()`, `combine()`, `pathfind()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
+Declares: `hasSelection()`, `canGroup()`, `canPaste()`, `canDelete()`, `selectAll()`, `deselect()`, `deleteSelection()`, `copy()`, `cut()`, `pasteAt()`, `paste()`, `pasteInPlace()`, `pasteOwn()`, `pasteInFront()`, `pasteInBack()`, `pasteOnAllArtboards()`, `duplicate()`, `transformAndRemember()`, `nudge()`, `nudgeSteps()`, `arrange()`, `group()`, `ungroup()`, `makeClip()`, `canReleaseClip()`, `releaseClip()`, `canMakeCompound()`, `canReleaseCompound()`, `makeCompound()`, `releaseCompound()`, `canCompoundShape()`, `canExpandCompoundShape()`, `compoundShape()`, `expandCompoundShape()`, `releaseCompoundShape()`, `hasLivePaint()`, `makeLivePaint()`, `releaseLivePaint()`, `expandLivePaint()`, `setPaintGap()`, `report()`, `combine()`, `pathfind()`, `canOutlineStroke()`, `outlineStroke()`, `canCreateOutlines()`, `createOutlines()`, `align()`, `flip()`, `rotate90()`, `join()`
 
 ### `state/file_jobs.hpp` (193 lines)
 The file operations of AppState with the slow part on a worker thread: writing a document out, parsing one in. They give the same results as AppState::saveFile and openFile (the same notices, the same dirty tracking), and with no pool installed (the unit tests) they run to the end before returning, so they are checked against those.  The rule that keeps them safe: a worker only ever holds a COPY (a snapshot to write, a path to read) and returns a value. Everything that touches the document, the view or the notice happens in the completion, on the UI thread, and the completion first checks that the document is still the one the job was started for.  - One job at a time. A second request is refused: false, a notice, and `onDone` is not called. - Save writes a snapshot, so the user can keep drawing. What they draw stays unsaved: the saved revision is the snapshot's, not the drawing's now. - Open replaces the document only if the user neither drew nor started a New one while the file loaded; otherwise it is dropped (Discarded). - `onDone(result)` runs on the UI thread, after the document was updated, and only if the job started.
@@ -1162,7 +1272,7 @@ File > Export PNG: the scale typed in the dialog, and the background job that dr
 
 Declares: `parseScale()`, `fits()`, `sizeText()`, `exportPngAsync()`, `exportAllPngAsync()`
 
-### `state/preferences.hpp` (74 lines)
+### `state/preferences.hpp` (76 lines)
 Carries the settings between the file and the state: load() at start, then sync() once per frame, which notes opened and saved files and writes the file when something changed.
 
 Declares: `class PreferencesStore`
@@ -1181,6 +1291,11 @@ Declares: `open()`, `recording()`, `record()`, `cancel()`
 What the status bar says about the state. Presentation, so it lives beside AppState and not in it: the state classes hold data and operations only.
 
 Declares: `zoomText()`, `cursorText()`, `statusText()`
+
+### `state/stroke_editing.hpp` (144 lines)
+The Stroke controls beyond width, cap, join and the first dash and gap. Like the rest of styleedit, each changes new shapes and the selection.
+
+Declares: `setWidthProfile()`, `profileName()`, `nextProfile()`, `toggleSavedProfile()`, `flipProfile()`, `offersWidths()`, `dashSlot()`, `setDashSlot()`, `setDashOffset()`, `setAlign()`, `setFitDashes()`, `setArrow()`, `setArrowScale()`, `setArrowTip()`, `swapArrows()`, `offersArrows()`
 
 ### `state/style_editing.hpp` (294 lines)
 Changing the look: the fill/stroke widget, the palette, the color picker and the stroke controls all come here. A change goes to the style new shapes get AND, when something is selected, to every selected shape, as one undo step.  A drag (a slider, the color picker's square) makes many changes that must be one step: beginGesture() opens the drawing's edit session on the selected shapes, each change replaces them live, endGesture() records the whole drag. A change made outside a gesture is its own step.
@@ -1207,7 +1322,7 @@ What the text bar, the keyboard and a double-click do, without UI.
 
 Declares: `tool()`, `useFonts()`, `editing()`, `type()`, `key()`, `sync()`, `editAt()`, `shownFont()`, `changeFont()`
 
-### `state/tool_state.hpp` (62 lines)
+### `state/tool_state.hpp` (64 lines)
 What the user draws with: the look new shapes get, which of its two colors the palette changes, the tools and which one is active, the colors used recently, and the clipboard.
 
 Declares: `struct ToolState`
@@ -1234,7 +1349,7 @@ The Align menu below its six alignments: the distributions and Align To.
 
 Declares: `addDistribute()`
 
-### `ui/app_menus.hpp` (284 lines)
+### `ui/app_menus.hpp` (286 lines)
 The menus of LiteVector: File, Edit, Select (select_menu.hpp), Object, Pathfinder, Align, View, Tool. Every command is here with its command name, whose key (core/input/commands.hpp) is shown, and bound by installShortcuts (window_bindings.hpp).  An item's `enabled` decides both the grey look and whether its key works: file commands   wait while a dialog is up (the New dialog, "Save changes?") undo / redo     wait while a dialog is up, and when there is nothing to undo tools, Delete   wait while any popup or dialog is up: the hex field types letters object commands wait until they have something to work on (a selection) The state is captured by reference: AppState outlives the menus.
 
 Declares: `showKey()`, `makeToolItem()`, `makeAppMenus()`
@@ -1259,12 +1374,17 @@ Between liteui's keys and the names a Chord uses (core/input/chord.hpp).
 
 Declares: `name()`, `key()`
 
+### `ui/live_paint_menu.hpp` (31 lines)
+The Live Paint items of the Object menu.
+
+Declares: `addLivePaintItems()`
+
 ### `ui/paint_log.hpp` (87 lines)
 Measuring the canvas (docs/performance.md). Off unless the environment variable LITEVECTOR_PAINT_LOG names a file. While on, the canvas repaints every frame, so that there is something to time without touching the app, and a line is added to the file for every 30 paints (or 5 seconds). With LITEVECTOR_PAINT_PAN as well (a percentage of the fitted zoom, above 100) the view pans by itself instead, and only what a pan repaints is timed.
 
 Declares: `class PaintLog`
 
-### `ui/pathfinder_menu.hpp` (43 lines)
+### `ui/pathfinder_menu.hpp` (56 lines)
 The Pathfinder menu: the boolean operations, the others, and Outline Stroke.
 
 Declares: `makePathfinderMenu()`
@@ -1336,6 +1456,11 @@ First toolbar: the fill/stroke widget (click to pick a color), None and Swap, th
 
 Declares: `class AppearanceBar`
 
+### `ui/panels/arrow_options.hpp` (84 lines)
+The arrowhead controls in the tool options bar: a head and its size for each end of an open path, a swap, and where the tip sits.
+
+Declares: `makeHeadButton()`, `makeArrowOptions()`
+
 ### `ui/panels/artboard_options.hpp` (48 lines)
 The artboard "panel": the options bar's content while the Artboard tool is chosen. Which artboard is active, and what can be done with it.
 
@@ -1371,7 +1496,7 @@ The canvas: fills everything under the toolbars, right of the tool strip. It set
 
 Declares: `class CanvasPanel`
 
-### `ui/panels/canvas_pointer.hpp` (243 lines)
+### `ui/panels/canvas_pointer.hpp` (246 lines)
 Pointer and Space-key handling for the canvas: decides whether a press pans, drags a scrollbar or goes to the active tool, and follows it until release.  left button           scrollbar, otherwise the active tool (pans instead with the Hand tool, or while Space is held) middle button         pan right button          a drag pans; a click opens the context menu
 
 Declares: `class CanvasPointer`
@@ -1426,7 +1551,7 @@ What an import left out or approximated, one kind per line, as a modal dialog (O
 
 Declares: `class ImportReportDialog`
 
-### `ui/panels/info_bar.hpp` (91 lines)
+### `ui/panels/info_bar.hpp` (93 lines)
 The status bar at the bottom: the document line on the left (title, size, zoom, shape count and selection), the pointer position in document units, and a hint for the active tool on the right. All of it is read live from AppState, so nothing is rebuilt.
 
 Declares: `class InfoBar`
@@ -1471,7 +1596,7 @@ The modal dialog of Object > Simplify and Offset Path (Overlay::PathDialog, zInd
 
 Declares: `class PathDialog`
 
-### `ui/panels/pathfinder_panel.hpp` (141 lines)
+### `ui/panels/pathfinder_panel.hpp` (143 lines)
 The Pathfinder operations and Outline Stroke.
 
 Declares: `class PathfinderPanel`
@@ -1501,7 +1626,7 @@ What is drawn over the picture for the selection, in the color of each object's 
 
 Declares: `layerColor()`, `square()`, `knob()`, `handleLine()`, `selectionOutlines()`, `selectionBox()`, `anchorsAndHandles()`, `cornerWidgets()`, `gradientLine()`
 
-### `ui/panels/shape_paint.hpp` (151 lines)
+### `ui/panels/shape_paint.hpp` (171 lines)
 Drawing one shape with the canvas path API: the one place that turns the document's paths and styles into liteui calls. The caller has already set up the translate/scale that maps document units onto the canvas.
 
 Declares: `toCanvasCap()`, `toCanvasJoin()`, `shapeColor()`, `toCanvasGradient()`, `setPaint()`, `drawable()`, `toCanvasFillRule()`, `addPath()`, `tracePath()`, `traceShape()`, `drawShape()`
@@ -1516,8 +1641,8 @@ Second toolbar: the stroke width and the opacity (a slider and a number box each
 
 Declares: `class StrokeBar`
 
-### `ui/panels/stroke_style_bar.hpp` (75 lines)
-Under the stroke bar (which is full at the default width): dash, gap and miter limit. As there, a change goes to new shapes and the selection, one undo step per drag.
+### `ui/panels/stroke_style_bar.hpp` (83 lines)
+Under the stroke bar (which is full at the default width): alignment, up to three dash and gap pairs, the dash offset, fitting to corners and the miter limit. As there, a change goes to new shapes and the selection.
 
 Declares: `class StrokeStyleBar`
 
@@ -1531,12 +1656,12 @@ The options bar while there is text to set: font, size, bold, italic. Shown with
 
 Declares: `showsTextOptions()`, `makeTextOptions()`
 
-### `ui/panels/tool_options_bar.hpp` (98 lines)
+### `ui/panels/tool_options_bar.hpp` (103 lines)
 Third toolbar: the options of the active tool, a slider and its value for each (corner radius and type, pie angles, polygon sides and so on). Built from kOptionDefs (core/tools/option_defs.hpp): every option has its controls here all the time and shows only while its tool is the active one, so the bar keeps its height. The values apply to shapes drawn from now on and to the selected shapes that were drawn with them (option_editing.hpp); with the Selection tool the bar shows the options of the selected shape.
 
 Declares: `class ToolOptionsBar`
 
-### `ui/panels/tool_strip.hpp` (210 lines)
+### `ui/panels/tool_strip.hpp` (213 lines)
 The icon of every tool: one row per ToolId, in the same order.
 
 Declares: `struct ToolIconRow`, `iconsComplete()`, `class ToolStrip`
@@ -1555,6 +1680,11 @@ Declares: `class TransformPanel`
 What the Magic Wand compares: a toggle for each, shown with that tool.
 
 Declares: `makeWandOptions()`
+
+### `ui/panels/width_options.hpp` (48 lines)
+The width profile controls in the tool options bar: the profile (a click picks the next), save or forget it, and flip it.
+
+Declares: `makeWidthOptions()`
 
 ## `src/ui/text/`
 
@@ -1653,15 +1783,19 @@ Icons of the tools that share the Line tool's slot.
 
 Declares: `arcIcon()`, `spiralIcon()`, `rectGridIcon()`, `polarGridIcon()`
 
-### `ui/widgets/tool_icons_pick.hpp` (34 lines)
+### `ui/widgets/tool_icons_pick.hpp` (49 lines)
 The icons of the tools that pick things out: Group Selection, Lasso, Magic Wand.
 
-Declares: `groupSelectIcon()`, `lassoIcon()`, `magicWandIcon()`
+Declares: `groupSelectIcon()`, `lassoIcon()`, `magicWandIcon()`, `livePaintIcon()`
 
 ### `ui/widgets/topbar.hpp` (142 lines)
 The window's top bar. The window has no native title bar (App passes hideTitlebar = true), so LiteVector draws its own:  [ File Edit View   title ........ drag area ........ ][-][□][x]  makeTopBar(title, leading, onDragPress) leading      a View placed before the title: the menu headers onDragPress  runs when the empty drag area is pressed, e.g. to close an open menu  Add it as the FIRST child of the column root. Dragging the empty part moves the window; a quick second press toggles maximize. The top and right 6px of the bar are left free: they are the window's resize handles.
 
 Declares: `maximizeGlyphFor()`, `maximizeGlyph()`, `makeCaptionButton()`, `makeTopBar()`
+
+### `ui/widgets/width_icon.hpp` (16 lines)
+
+Declares: `widthIcon()`
 
 ## `src/workers/`
 

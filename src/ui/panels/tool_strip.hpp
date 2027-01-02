@@ -14,6 +14,7 @@
 #include "ui/widgets/tool_icons.hpp"
 #include "ui/widgets/tool_icons_pick.hpp"
 #include "ui/widgets/tool_icons_lines.hpp"
+#include "ui/widgets/width_icon.hpp"
 
 // The icon of every tool: one row per ToolId, in the same order.
 struct ToolIconRow
@@ -59,6 +60,7 @@ inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::Knife, tool_icons::knifeIcon},
     {ToolId::BlobBrush, tool_icons::blobBrushIcon},
     {ToolId::LivePaint, tool_icons::livePaintIcon},
+    {ToolId::Width, tool_icons::widthIcon},
 }};
 
 namespace tool_strip_detail

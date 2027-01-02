@@ -64,6 +64,7 @@ inline constexpr std::array<CursorArt, kToolCount> kCursorArt{{
     {ToolId::Knife, CursorKind::Tip, "00e8b700 99"},
     {ToolId::BlobBrush, CursorKind::Tip, "0062fbbf2600 9bdd"},
     {ToolId::LivePaint, CursorKind::Tip, "007a70 7a4e 4e00 bdef"},
+    {ToolId::Width, CursorKind::Cross, "11f1f1 515f"},
 }};
 
 namespace cursor_detail

@@ -129,7 +129,10 @@ public:
             for (const PointerSample& smp : e.coalesced)
             {
                 const PointerSample local = e.toLocal(smp); // window -> this view's coords
-                tool.pointerMove(ctx, vp.toDoc(local.x, local.y), info);
+                PointerInfo each = info;
+                if (e.type == PointerType::Pen)
+                    each.pressure = smp.pressure;
+                tool.pointerMove(ctx, vp.toDoc(local.x, local.y), each);
             }
         }
     }

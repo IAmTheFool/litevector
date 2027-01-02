@@ -20,7 +20,7 @@ struct OptionDef
     bool length = false;               // a length in document units, shown in the preferred unit
 };
 
-inline constexpr std::array<OptionDef, 16> kOptionDefs{{
+inline constexpr std::array<OptionDef, 17> kOptionDefs{{
     {ToolId::MagicWand, "Tolerance", "%", 0, 100, [](const ToolOptions& o) { return static_cast<double>(o.wandTolerance); },
      [](ToolOptions& o, double v) { o.wandTolerance = static_cast<int>(v); }},
     {ToolId::Eraser, "Size", " px", 1, 200, [](const ToolOptions& o) { return static_cast<double>(o.eraserSize); },
@@ -29,6 +29,8 @@ inline constexpr std::array<OptionDef, 16> kOptionDefs{{
      [](ToolOptions& o, double v) { o.blobSize = static_cast<int>(v); }, true},
     {ToolId::Pencil, "Smoothness", " px", 1, 20, [](const ToolOptions& o) { return static_cast<double>(o.pencilSmoothness); },
      [](ToolOptions& o, double v) { o.pencilSmoothness = static_cast<int>(v); }},
+    {ToolId::Pencil, "Pen pressure", "%", 0, 100, [](const ToolOptions& o) { return static_cast<double>(o.pencilPressure); },
+     [](ToolOptions& o, double v) { o.pencilPressure = static_cast<int>(v); }},
     {ToolId::Rect, "Corner radius", " px", 0, 200, [](const ToolOptions& o) { return o.shownCorner().radius; },
      [](ToolOptions& o, double v) { o.editCorners([v](shape::Corner& c) { c.radius = v; }); }, true},
     {ToolId::Ellipse, "Pie start (°)", "", 0, 360, [](const ToolOptions& o) { return static_cast<double>(o.pieStart); },

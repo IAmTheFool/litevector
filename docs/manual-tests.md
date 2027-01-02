@@ -271,3 +271,13 @@ On a machine that has never built LiteVector:
 - Pen on a selected path: click a segment adds, click an anchor deletes, Shift draws.
 - Pen drag, then hold Alt: only the outgoing handle moves.
 - Pen: hover the first anchor: the closing segment shows.
+
+## Variable width (16.3)
+
+- Shift+W; drag out from the middle of a curve: it swells, and one undo removes the change.
+- Drag a knob (Alt: that side only), drag a point along the path, Alt-click a point to remove it.
+- Profile button: each preset, on a line, an ellipse and a rectangle. Flip a taper.
+- Save a custom profile, apply it to another path, restart the app: it is still listed.
+- With a pen: draw with the Pencil pressing harder and softer. With a mouse: the width stays even.
+- Save and reopen; export PNG, SVG and PDF: all match the canvas, also with a gradient stroke, dashes and arrowheads.
+- Zoom far in and drag a width on a long, curly path: watch for gaps and slow repaints.

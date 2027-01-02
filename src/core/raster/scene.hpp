@@ -132,7 +132,7 @@ inline Area strokeArea(const Shape& s, double scale, Point origin)
         }
     }
     if (s.style.strokeWidth > 0.0f)
-        for (const Path& head : transformed(arrows::heads(s), place))
+        for (const Path& head : transformed(strokeFills(s), place))
         {
             std::vector<Point> points;
             for (const Vertex& v : flattened(head, scale).points)

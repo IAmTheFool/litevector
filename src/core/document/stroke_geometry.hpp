@@ -8,6 +8,7 @@
 #include "core/document/shape.hpp"
 #include "core/geometry/dashes.hpp"
 #include "core/geometry/offset_paths.hpp"
+#include "core/geometry/variable_stroke.hpp"
 
 // What has to be stroked, centred, to draw a shape's stroke. The canvas, the
 // SVG, PDF and PNG output, hit testing and Outline Stroke all ask here, so that
@@ -29,13 +30,16 @@ inline constexpr double kMostFittedDashes = 1e5;
 // Whether the stroke is simply the shape's drawn paths with its style.
 inline bool plainStroke(const Shape& s)
 {
-    return s.style.align == StrokeAlign::Center && !(s.style.fitDashes && s.style.dash > 0.0f) && !hasArrowheads(s);
+    return s.style.align == StrokeAlign::Center && !(s.style.fitDashes && s.style.dash > 0.0f) && !hasArrowheads(s) &&
+           s.style.widths.empty();
 }
 
 // How far the line of the stroke reaches from the path, miter tips apart.
 inline double lineReach(const Shape& s)
 {
     const auto width = static_cast<double>(s.style.strokeWidth);
+    if (!s.style.widths.empty())
+        return width / 2 * width::widest(s.style.widths);
     if (s.style.align == StrokeAlign::Outside)
         return width;
     if (s.style.align == StrokeAlign::Inside)
@@ -156,12 +160,37 @@ inline void joinStartDashes(StrokePart& part)
     part.dashes.clear();
 }
 
+// The areas that are filled with the stroke's paint, non-zero: a stroke whose
+// width varies, and the arrowheads. Without `withDashes` as for strokeParts.
+inline std::vector<Path> strokeFills(const Shape& s, bool withDashes = true)
+{
+    const ShapeStyle& st = s.style;
+    std::vector<Path> heads = arrows::heads(s);
+    if (st.widths.empty() || !(st.strokeWidth > 0.0f))
+        return heads;
+    DrawnPaths line = drawnPaths(s);
+    if (hasArrowheads(s))
+        line = DrawnPaths(arrows::build(line.get(), st).line);
+    const stroke::VariablePen pen{static_cast<double>(st.strokeWidth) / 2,
+                                  st.widths,
+                                  st.cap,
+                                  st.join,
+                                  static_cast<double>(st.miterLimit),
+                                  withDashes ? dashPatternOf(st) : std::vector<float>{},
+                                  static_cast<double>(st.dashOffset)};
+    std::vector<Path> out = stroke::variablePieces(line.get(), pen);
+    out.insert(out.end(), heads.begin(), heads.end());
+    return out;
+}
+
 // The parts of the stroke of `s`, which must outlive them. Without `withDashes`
 // only where the line runs is asked for (hit testing).
 inline std::vector<StrokePart> strokeParts(const Shape& s, bool withDashes = true)
 {
     const ShapeStyle& st = s.style;
     std::vector<StrokePart> parts;
+    if (!st.widths.empty())
+        return parts; // all of it is area: strokeFills
     DrawnPaths line = drawnPaths(s);
     if (hasArrowheads(s)) // shortened to meet the heads (arrows::heads gives those)
         line = DrawnPaths(arrows::build(line.get(), st).line);

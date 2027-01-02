@@ -97,7 +97,7 @@ inline void putShape(Painter& painter, Content& out, const Shape& shape)
             if (putPaths(c, part.paths.get()))
                 c.op("S");
         }
-        if (const std::vector<Path> heads = arrows::heads(s); !heads.empty())
+        if (const std::vector<Path> heads = strokeFills(s); !heads.empty())
         {
             painter.set(c, *st.stroke, st.opacity, false);
             if (putPaths(c, heads))

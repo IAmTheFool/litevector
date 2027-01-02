@@ -153,7 +153,7 @@ inline void putShape(std::ostream& out, const Shape& shape, std::size_t index)
         putStrokeAttributes(out, st, part);
         out << "\"/>\n";
     }
-    if (const std::vector<Path> heads = arrows::heads(s); !heads.empty())
+    if (const std::vector<Path> heads = strokeFills(s); !heads.empty())
     {
         out << "  <path d=\"";
         putPathList(out, heads);

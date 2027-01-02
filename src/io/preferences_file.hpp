@@ -9,6 +9,7 @@
 #include <string>
 #include <system_error>
 #include <vector>
+#include "core/geometry/width_profile.hpp"
 #include "core/units/length.hpp"
 #include "io/litevector_file.hpp"
 
@@ -27,6 +28,7 @@ struct Preferences
     bool scaleStrokes = false;
     std::vector<std::string> keys; // changed shortcuts, as KeyMap::lines() wrote them
     bool previewBounds = false;
+    std::vector<WidthProfile> widthProfiles{}; // saved ones
 
     std::string text() const
     {
@@ -42,6 +44,13 @@ struct Preferences
             out << "dock=" << line << '\n';
         for (const std::string& line : keys)
             out << "key=" << line << '\n';
+        for (const WidthProfile& profile : widthProfiles)
+        {
+            out << "widthProfile=";
+            for (const WidthPoint& w : profile)
+                out << w.at << ' ' << w.left << ' ' << w.right << ' ';
+            out << '\n';
+        }
         return out.str();
     }
 
@@ -87,6 +96,15 @@ struct Preferences
                 flag(p.scaleStrokes);
             else if (name == "previewBounds")
                 flag(p.previewBounds);
+            else if (name == "widthProfile" && p.widthProfiles.size() < 20)
+            {
+                std::istringstream numbers(value);
+                WidthProfile profile;
+                for (WidthPoint w; profile.size() <= kMaxWidthPoints && numbers >> w.at >> w.left >> w.right;)
+                    profile.push_back(w);
+                if (!profile.empty() && width::valid(profile))
+                    p.widthProfiles.push_back(std::move(profile));
+            }
             else if (name == "key" && p.keys.size() < kMaxKeyLines)
                 p.keys.push_back(value);
             else if (name == "dock" && p.dock.size() < kMaxDockLines)

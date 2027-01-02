@@ -2,6 +2,7 @@
 #include <vector>
 #include "core/geometry/curve_fit.hpp"
 #include "core/tools/pencil_edit.hpp"
+#include "core/tools/pressure_profile.hpp"
 #include "core/tools/tool.hpp"
 #include "core/tools/tool_options.hpp"
 
@@ -16,21 +17,23 @@ public:
     void pointerDown(ToolContext& ctx, Point p, const PointerInfo& info) override
     {
         stroke_.clear();
+        pressure_.clear();
         if (ctx.insertParent() == 0)
             return; // a hidden or locked place takes no new shapes
         previewStyle_ = previewStyleFor(ctx.style);
         shift_ = info.mods.shift;
         stroke_.push_back(p);
-        context_ = {ctx.pxScale, ctx.options.pencilSmoothness};
+        pressure_.push_back(info.pressure);
+        context_ = {ctx.pxScale, ctx.options.pencilSmoothness, ctx.options.pencilPressure};
         length_ = 0;
         ++rev_;
     }
 
-    void pointerMove(ToolContext&, Point p, const PointerInfo&) override { add(p); }
+    void pointerMove(ToolContext&, Point p, const PointerInfo& info) override { add(p, info.pressure); }
 
     void pointerUp(ToolContext& ctx, Point p, const PointerInfo&) override
     {
-        add(p);
+        add(p, pressure_.empty() ? 0.5f : pressure_.back()); // a lifting pen reports none
         finish(ctx);
     }
 
@@ -88,6 +91,12 @@ protected:
         Shape s;
         s.subpaths = {curvefit::fit(stroke, tolerance, span, closed)};
         s.style = ctx.style;
+        if (WidthProfile widths = pressureProfile(stroke, pressure_, static_cast<float>(context_.pressure) / 100);
+            !widths.empty())
+        {
+            s.style.widths = std::move(widths);
+            s.style.align = StrokeAlign::Center;
+        }
         if (const NodeId parent = ctx.insertParent(); parent != 0 && s.subpaths[0].anchors.size() >= 2)
             ctx.selection.only(ctx.drawing.addShape(std::move(s), parent));
     }
@@ -98,18 +107,21 @@ private:
     {
         double pxScale = 1;
         int smoothness = 4;
+        int pressure = 100;
     };
 
-    void add(Point p)
+    void add(Point p, float pressure)
     {
         if (stroke_.empty() || distance(stroke_.back(), p) * context_.pxScale < 0.5)
             return;
         length_ += distance(stroke_.back(), p);
         stroke_.push_back(p);
+        pressure_.push_back(pressure);
         ++rev_;
     }
 
     std::vector<Point> stroke_; // empty: not drawing
+    std::vector<float> pressure_; // one for each point of the stroke
     double length_ = 0;
     bool shift_ = false;
     Context context_;

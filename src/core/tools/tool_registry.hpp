@@ -29,6 +29,7 @@
 #include "core/tools/text_tool.hpp"
 #include "core/tools/tool.hpp"
 #include "core/tools/transform_tools.hpp"
+#include "core/tools/width_tool.hpp"
 
 // Everything the app knows about each tool, in one table. To add a tool: write
 // the class, add its id to ToolId (before Count), and add ONE row below, in the
@@ -116,6 +117,7 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::Knife, "Knife", 'K', makeTool<KnifeTool>, ToolGroup::Scissors, true},
     {ToolId::BlobBrush, "Blob Brush", 'B', makeTool<BlobBrushTool>, ToolGroup::Pencil, true},
     {ToolId::LivePaint, "Live Paint Bucket", 'F', makeTool<LivePaintTool>, ToolGroup::ShapeBuilder, true},
+    {ToolId::Width, "Width", 'W', makeTool<WidthTool>, ToolGroup::Gradient, true},
 }};
 
 namespace tool_detail

@@ -62,6 +62,8 @@ inline void transformShape(Shape& s, const Affine& m, bool scaleStrokes = false)
             s.style.dashOffset = times(s.style.dashOffset, 0.0f, kMaxDashOffset);
         }
     }
+    if (m.a * m.d - m.b * m.c < 0) // mirrored: left is right now
+        width::swapSides(s.style.widths);
     const bool wasText = isText(s);
     s.subpaths = transformed(s.subpaths, m);
     for (auto* paint : {&s.style.fill, &s.style.stroke})

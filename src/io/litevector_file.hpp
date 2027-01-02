@@ -35,6 +35,7 @@
 //   H <visible> <locked> <name> <opacity> <childCount>    (a see-through G)
 //   B <mode> before an S, M, G or H line: its blend mode, 1 to 11 (BlendMode)
 //   A ... before an S or M line (after B): its arrowheads (litevector_style_words.hpp)
+//   W ... before an S or M line (after A): its width profile
 //     <strokeWidth> <cap> <join> <miterLimit> <align> <fitDashes> <dashOffset>
 //     <dash> <gap> <dash2> <gap2> <dash3> <gap3> <opacity> <pathCount>   a shape
 //   <closed> <anchorCount>                       one line per path of a shape,
@@ -186,7 +187,10 @@ inline void putNode(std::ostream& out, const Document& doc, const Node& n)
         out.put(' ');
     }
     if (shape)
+    {
         putArrowWords(out, shape->style);
+        putWidthWords(out, shape->style.widths);
+    }
     if (const TextObject* text = shape ? textOf(*shape) : nullptr)
         detail::putText(out, *text);
     const Layer* layer = std::get_if<Layer>(&n.content);

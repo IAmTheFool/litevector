@@ -67,6 +67,7 @@ public:
         case ToolId::Scale: return "click: set the origin   drag: scale from it   Shift: each way on its own";
         case ToolId::Reflect: return "click: set a point on the axis   drag: turn the mirror   Shift: 45 degree steps";
         case ToolId::Shear: return "click: set the origin   drag: slant sideways   Shift: slant up and down";
+        case ToolId::Width: return "drag on a stroke: widen or narrow   knobs: width (Alt: one side)   point: slide (Alt-click: remove)";
         case ToolId::Gradient: return "drag: new line / move an end   Shift: 45 degrees";
         case ToolId::AnchorPoint: return "click a segment: add   click an anchor: delete   drag it: curve   Alt+click: smooth / corner";
         case ToolId::LivePaint: return "click a face: fill it   an edge: stroke it   Alt: remove the color";

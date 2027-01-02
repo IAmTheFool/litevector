@@ -101,7 +101,7 @@ inline std::optional<std::vector<Path>> outline(const Shape& s)
             return std::nullopt;
         pieces.paths.insert(pieces.paths.end(), area->begin(), area->end());
     }
-    const std::vector<Path> heads = arrows::heads(s);
+    const std::vector<Path> heads = strokeFills(s);
     pieces.paths.insert(pieces.paths.end(), heads.begin(), heads.end());
     return boolean::compute(pieces, {}, BooleanOp::Unite);
 }

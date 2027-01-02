@@ -159,7 +159,7 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
         }
         ctx.setLineDash({}); // whatever is drawn next is solid
         ctx.setLineDashOffset(0);
-        if (const std::vector<Path> heads = arrows::heads(s); !heads.empty())
+        if (const std::vector<Path> heads = strokeFills(s); !heads.empty())
         {
             setPaint(ctx, s, *s.style.stroke, s.style.opacity * dim, false);
             ctx.beginPath();

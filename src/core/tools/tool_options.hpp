@@ -22,6 +22,7 @@ struct ToolOptions
     int eraserSize = 20;       // Eraser: the nib's width, document units
     int blobSize = 20;         // Blob Brush: its width, document units
     int pencilSmoothness = 4;  // Pencil tool: how far the curves may pass from the stroke, screen units
+    int pencilPressure = 100;  // Pencil tool: how much pen pressure changes the width, percent
     int wandTolerance = 12;    // Magic Wand: how far apart looks may be, percent
     bool wandFill = true;      // Magic Wand: what it compares (see stylematch)
     bool wandStroke = false;

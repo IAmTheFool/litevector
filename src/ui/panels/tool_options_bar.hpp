@@ -10,6 +10,7 @@
 #include "ui/panels/corner_options.hpp"
 #include "ui/panels/text_options.hpp"
 #include "ui/panels/wand_options.hpp"
+#include "ui/panels/width_options.hpp"
 #include "ui/widgets/bar.hpp"
 #include "ui/widgets/number_field.hpp"
 #include "ui/widgets/slider.hpp"
@@ -30,7 +31,8 @@ public:
         bar_.addChild(makeText([&state] { return std::string(toolName(optionedit::barTool(state, state))); }, Color{170, 170, 175}, 70));
         View none = makeText([] { return std::string("no options"); }, Color{110, 110, 115}, 100);
         none.style.display = [&state] { return hasOptions(optionedit::barTool(state, state)) || showsTextOptions(state) ||
-                               state.activeTool == ToolId::Artboard || styleedit::offersArrows(state, state.activeTool)
+                               state.activeTool == ToolId::Artboard || styleedit::offersArrows(state, state.activeTool) ||
+                               styleedit::offersWidths(state, state)
                            ? Display::None
                            : Display::Flex; };
         bar_.addChild(std::move(none));
@@ -47,6 +49,7 @@ public:
         bar_.addChild(makeTextOptions(state, damage, ring));
         bar_.addChild(makeArtboardOptions(state));
         bar_.addChild(makeArrowOptions(state, damage, ring));
+        bar_.addChild(makeWidthOptions(state));
     }
     ToolOptionsBar(const ToolOptionsBar&) = delete;
     ToolOptionsBar& operator=(const ToolOptionsBar&) = delete;

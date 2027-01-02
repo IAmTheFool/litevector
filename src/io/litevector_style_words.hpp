@@ -1,7 +1,8 @@
 #pragma once
 // The words before a node's line in the .litevector format that set its style:
 // "B <mode>", a blend mode other than Normal, then
-// "A <start> <end> <startScale> <endScale> <tip>", a shape's arrowheads.
+// "A <start> <end> <startScale> <endScale> <tip>", a shape's arrowheads, then
+// "W <count> (<at> <left> <right>)...", its width profile.
 #include <ostream>
 #include <string_view>
 #include "core/document/shape.hpp"
@@ -26,7 +27,34 @@ inline void putArrowWords(std::ostream& out, const ShapeStyle& st)
     out.put(' ');
 }
 
-// Reads the B and A words if `kind` is at one, into `blend` and `st`, and moves
+inline void putWidthWords(std::ostream& out, const WidthProfile& widths)
+{
+    if (widths.empty())
+        return;
+    out.write("W ", 2);
+    textnum::putInt(out, static_cast<int>(widths.size()));
+    out.put(' ');
+    for (const WidthPoint& w : widths)
+        for (const float v : {w.at, w.left, w.right})
+        {
+            textnum::putReal(out, v);
+            out.put(' ');
+        }
+}
+
+inline bool readWidths(textnum::TokenReader& t, WidthProfile& out)
+{
+    int count = 0;
+    if (!t.readInt(count) || count < 1 || count > static_cast<int>(kMaxWidthPoints))
+        return false;
+    out.resize(static_cast<std::size_t>(count));
+    for (WidthPoint& w : out)
+        if (!t.readReal(w.at) || !t.readReal(w.left) || !t.readReal(w.right))
+            return false;
+    return width::valid(out);
+}
+
+// Reads the B, A and W words if `kind` is at one, into `blend` and `st`, and moves
 // `word` and `kind` on to what follows them.
 inline bool readStyleWords(textnum::TokenReader& t, std::string_view& word, char& kind, int& blend, ShapeStyle& st)
 {
@@ -35,9 +63,14 @@ inline bool readStyleWords(textnum::TokenReader& t, std::string_view& word, char
         if (!t.readInt(blend) || blend < 1 || blend >= kBlendModeCount || !t.next(word) || word.size() != 1)
             return false;
         kind = word[0];
-        if (std::string_view("SMGHTFA").find(kind) == std::string_view::npos)
+        if (std::string_view("SMGHTFAW").find(kind) == std::string_view::npos)
             return false;
     }
+    const auto shapeWord = [](char k) { return k == 'S' || k == 'M' || k == 'T' || k == 'F'; };
+    const auto widths = [&]
+    { return readWidths(t, st.widths) && t.next(word) && word.size() == 1 && shapeWord(kind = word[0]); };
+    if (kind == 'W')
+        return widths();
     if (kind != 'A')
         return true;
     int start = 0, end = 0, tip = 0;
@@ -53,7 +86,7 @@ inline bool readStyleWords(textnum::TokenReader& t, std::string_view& word, char
     st.endArrow = static_cast<Arrowhead>(end);
     st.arrowTip = static_cast<ArrowTip>(tip);
     kind = word[0];
-    return kind == 'S' || kind == 'M' || kind == 'T' || kind == 'F';
+    return kind == 'W' ? widths() : shapeWord(kind);
 }
 
 inline void copyArrows(const ShapeStyle& from, ShapeStyle& to)
@@ -63,5 +96,6 @@ inline void copyArrows(const ShapeStyle& from, ShapeStyle& to)
     to.startArrowScale = from.startArrowScale;
     to.endArrowScale = from.endArrowScale;
     to.arrowTip = from.arrowTip;
+    to.widths = from.widths;
 }
 } // namespace litevector::detail

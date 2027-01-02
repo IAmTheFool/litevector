@@ -10,6 +10,7 @@
 #include "core/document/path.hpp"
 #include "core/document/text_object.hpp"
 #include "core/geometry/live_corners.hpp"
+#include "core/geometry/width_profile.hpp"
 
 // How the ends and the corners of a stroke look. The numbers are part of the
 // .litevector format (version 1): never renumber.
@@ -128,6 +129,9 @@ struct ShapeStyle
     Arrowhead startArrow = Arrowhead::None, endArrow = Arrowhead::None;
     float startArrowScale = 1.0f, endArrowScale = 1.0f;
     ArrowTip arrowTip = ArrowTip::AtEnd;
+    // A width that varies along each path (width_profile.hpp). Such a stroke is
+    // centred, and its dashes are not fitted to corners.
+    WidthProfile widths{};
 
     friend bool operator==(const ShapeStyle&, const ShapeStyle&) = default;
 };
