@@ -115,7 +115,7 @@ inline void putShape(std::ostream& out, const Shape& shape, std::size_t index)
         putGradient(out, *st.stroke->gradient(), strokeId, st.opacity);
     const bool blended = st.blend != BlendMode::Normal;
     const char* rule = drawnFillRule(s) == ShapeFillRule::EvenOdd ? " fill-rule=\"evenodd\"" : "";
-    if (plainStroke(st) || !st.stroke) // one element
+    if (plainStroke(s) || !st.stroke) // one element
     {
         out << "  <path d=\"";
         putShapeData(out, s);
@@ -151,6 +151,14 @@ inline void putShape(std::ostream& out, const Shape& shape, std::size_t index)
         out << "\" fill=\"none\" ";
         putPaintAttribute(out, "stroke", st.stroke, strokeId, st.opacity);
         putStrokeAttributes(out, st, part);
+        out << "\"/>\n";
+    }
+    if (const std::vector<Path> heads = arrows::heads(s); !heads.empty())
+    {
+        out << "  <path d=\"";
+        putPathList(out, heads);
+        out << "\" ";
+        putPaintAttribute(out, "fill", st.stroke, strokeId, st.opacity);
         out << "\"/>\n";
     }
     if (blended)

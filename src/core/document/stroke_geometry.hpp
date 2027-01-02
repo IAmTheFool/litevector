@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <utility>
 #include <vector>
+#include "core/document/arrow_geometry.hpp"
 #include "core/document/shape.hpp"
 #include "core/geometry/dashes.hpp"
 #include "core/geometry/offset_paths.hpp"
@@ -26,13 +27,13 @@ struct StrokePart
 inline constexpr double kMostFittedDashes = 1e5;
 
 // Whether the stroke is simply the shape's drawn paths with its style.
-inline bool plainStroke(const ShapeStyle& s)
+inline bool plainStroke(const Shape& s)
 {
-    return s.align == StrokeAlign::Center && !(s.fitDashes && s.dash > 0.0f);
+    return s.style.align == StrokeAlign::Center && !(s.style.fitDashes && s.style.dash > 0.0f) && !hasArrowheads(s);
 }
 
-// How far the stroke reaches from the path, miter tips apart.
-inline double strokeReach(const Shape& s)
+// How far the line of the stroke reaches from the path, miter tips apart.
+inline double lineReach(const Shape& s)
 {
     const auto width = static_cast<double>(s.style.strokeWidth);
     if (s.style.align == StrokeAlign::Outside)
@@ -42,6 +43,18 @@ inline double strokeReach(const Shape& s)
             if (p.closed)
                 return isFrameText(s) ? width / 2 : 0.0;
     return width / 2;
+}
+
+// The same with the arrowheads.
+inline double strokeReach(const Shape& s)
+{
+    double reach = lineReach(s);
+    if (hasArrowheads(s))
+    {
+        const float scale = std::max(s.style.startArrowScale, s.style.endArrowScale);
+        reach = std::max(reach, arrows::kReach * static_cast<double>(s.style.strokeWidth * scale));
+    }
+    return reach;
 }
 
 namespace strokedetail
@@ -149,10 +162,13 @@ inline std::vector<StrokePart> strokeParts(const Shape& s, bool withDashes = tru
 {
     const ShapeStyle& st = s.style;
     std::vector<StrokePart> parts;
+    DrawnPaths line = drawnPaths(s);
+    if (hasArrowheads(s)) // shortened to meet the heads (arrows::heads gives those)
+        line = DrawnPaths(arrows::build(line.get(), st).line);
     if (st.align == StrokeAlign::Center)
-        parts.push_back({drawnPaths(s), st.strokeWidth, st.join, {}, 0});
+        parts.push_back({std::move(line), st.strokeWidth, st.join, {}, 0});
     else
-        parts = strokedetail::aligned(drawnPaths(s).inExpression(), st);
+        parts = strokedetail::aligned(line.get(), st);
     const std::vector<float> pattern = withDashes ? dashPatternOf(st) : std::vector<float>{};
     if (pattern.empty())
         return parts;

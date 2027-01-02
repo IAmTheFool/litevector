@@ -145,7 +145,7 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
         for (StrokePart& part : strokeParts(s))
         {
             joinStartDashes(part);
-            if (!plainStroke(s.style) || !s.style.fill || s.style.dash > 0.0f) // else the path filled above
+            if (!plainStroke(s) || !s.style.fill || s.style.dash > 0.0f) // else the path filled above
             {
                 ctx.beginPath();
                 for (const Path& path : part.paths)
@@ -159,5 +159,13 @@ inline void drawShape(CanvasContext& ctx, const Shape& s, bool outline, float px
         }
         ctx.setLineDash({}); // whatever is drawn next is solid
         ctx.setLineDashOffset(0);
+        if (const std::vector<Path> heads = arrows::heads(s); !heads.empty())
+        {
+            setPaint(ctx, s, *s.style.stroke, s.style.opacity * dim, false);
+            ctx.beginPath();
+            for (const Path& head : heads)
+                addPath(ctx, head);
+            ctx.fill(toCanvasFillRule(ShapeFillRule::NonZero));
+        }
     }
 }

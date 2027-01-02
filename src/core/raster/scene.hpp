@@ -131,6 +131,14 @@ inline Area strokeArea(const Shape& s, double scale, Point origin)
                 stroker.add(flattened(path, scale));
         }
     }
+    if (s.style.strokeWidth > 0.0f)
+        for (const Path& head : transformed(arrows::heads(s), place))
+        {
+            std::vector<Point> points;
+            for (const Vertex& v : flattened(head, scale).points)
+                points.push_back(v.at);
+            area.add(points); // wound like the stroke's pieces: one union
+        }
     area.seal();
     return area;
 }

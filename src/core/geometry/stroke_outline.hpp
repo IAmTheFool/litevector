@@ -82,10 +82,10 @@ inline std::optional<std::vector<Path>> outline(const std::vector<Path>& paths, 
     return boolean::compute(pieces, {}, BooleanOp::Unite);
 }
 
-// The outline of a shape's stroke as it is drawn: aligned and dashed.
+// The outline of a shape's stroke as it is drawn: aligned, dashed and with its arrowheads.
 inline std::optional<std::vector<Path>> outline(const Shape& s)
 {
-    if (plainStroke(s.style))
+    if (plainStroke(s))
         return outline(drawnPaths(s).inExpression(), s.style);
     BooleanOperand pieces;
     for (const StrokePart& part : strokeParts(s))
@@ -101,6 +101,8 @@ inline std::optional<std::vector<Path>> outline(const Shape& s)
             return std::nullopt;
         pieces.paths.insert(pieces.paths.end(), area->begin(), area->end());
     }
+    const std::vector<Path> heads = arrows::heads(s);
+    pieces.paths.insert(pieces.paths.end(), heads.begin(), heads.end());
     return boolean::compute(pieces, {}, BooleanOp::Unite);
 }
 } // namespace stroke

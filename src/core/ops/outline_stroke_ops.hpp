@@ -71,6 +71,7 @@ inline OutlineOutcome outlineStrokes(Drawing& d, Selection& sel)
         line.style.dash3 = line.style.gap3 = line.style.dashOffset = 0.0f;
         line.style.align = StrokeAlign::Center;
         line.style.fitDashes = false;
+        line.style.startArrow = line.style.endArrow = Arrowhead::None; // they are paths now
         if (before.style.fill && detail::enclosesArea(before))
         {
             Shape body = before;

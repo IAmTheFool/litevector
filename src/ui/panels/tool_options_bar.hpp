@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include "liteui.hpp"
+#include "ui/panels/arrow_options.hpp"
 #include "core/tools/tool_registry.hpp"
 #include "state/app_state.hpp"
 #include "state/option_editing.hpp"
@@ -29,7 +30,7 @@ public:
         bar_.addChild(makeText([&state] { return std::string(toolName(optionedit::barTool(state, state))); }, Color{170, 170, 175}, 70));
         View none = makeText([] { return std::string("no options"); }, Color{110, 110, 115}, 100);
         none.style.display = [&state] { return hasOptions(optionedit::barTool(state, state)) || showsTextOptions(state) ||
-                               state.activeTool == ToolId::Artboard
+                               state.activeTool == ToolId::Artboard || styleedit::offersArrows(state, state.activeTool)
                            ? Display::None
                            : Display::Flex; };
         bar_.addChild(std::move(none));
@@ -45,6 +46,7 @@ public:
         bar_.addChild(makeWandOptions(state));
         bar_.addChild(makeTextOptions(state, damage, ring));
         bar_.addChild(makeArtboardOptions(state));
+        bar_.addChild(makeArrowOptions(state, damage, ring));
     }
     ToolOptionsBar(const ToolOptionsBar&) = delete;
     ToolOptionsBar& operator=(const ToolOptionsBar&) = delete;

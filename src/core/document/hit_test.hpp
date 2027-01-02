@@ -103,6 +103,12 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
             for (const StrokePart& part : strokeParts(s, false)) // dashes count as a whole line
                 onStroke = onStroke ||
                            distanceToPaths(part.paths.get(), p) <= static_cast<double>(part.width) / 2 + tolerance;
+        if (s.style.stroke && !onStroke)
+        {
+            const std::vector<Path> heads = arrows::heads(s);
+            onStroke = !heads.empty() && (pathsContain(heads, ShapeFillRule::NonZero, p) ||
+                                          distanceToPaths(heads, p) <= tolerance);
+        }
         if (onFill || onStroke || (isFrameText(s) && onPathLine(s, p, tolerance))) // a frame also by its path
             return s.id;
     }

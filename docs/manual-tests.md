@@ -1,5 +1,13 @@
 # Manual tests
 
+## Arrowheads (plan 16.2)
+
+- With the Line tool, pick Start and End heads and draw; draw with the Pen too. The controls also show for a selected open path, and not for a rectangle.
+- Step through all the heads on a straight and a curved path. Change each size, Swap, and Tip past end; each is one undo step.
+- Outline Stroke gives the same picture as before.
+- Export PNG, SVG and PDF: each looks like the canvas. Try a see-through stroke too.
+- A narrow window with the Spiral tool: note whether the options bar still fits.
+
 ## Stroke alignment and dashes (plan 16.1)
 
 - Select a rectangle, a star and a donut with a wide stroke. Center, Inside and Outside move the stroke; the fill does not change; each is one undo step.

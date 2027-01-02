@@ -33,6 +33,31 @@ enum class StrokeAlign : std::uint8_t
     Outside = 2,
 };
 
+// The head at an end of an open path. The numbers are part of the file format.
+enum class Arrowhead : std::uint8_t
+{
+    None = 0,
+    Triangle = 1,
+    Barbed = 2,
+    Open = 3,
+    Circle = 4,
+    Square = 5,
+    Diamond = 6,
+    Bar = 7,
+};
+inline constexpr int kArrowheadCount = 8;
+inline constexpr const char* kArrowheadNames[kArrowheadCount] = {"None",   "Triangle", "Barbed",  "Open",
+                                                                 "Circle", "Square",   "Diamond", "Bar"};
+// Where an arrowhead sits: its tip on the end of the path (the line is shortened
+// to meet it), or added beyond the end.
+enum class ArrowTip : std::uint8_t
+{
+    AtEnd = 0,
+    Beyond = 1,
+};
+inline constexpr float kMinArrowScale = 0.25f; // times the size that goes with the stroke width
+inline constexpr float kMaxArrowScale = 10.0f;
+
 inline constexpr float kMinStrokeWidth = 0.5f; // document units
 inline constexpr float kMaxStrokeWidth = 100.0f;
 inline constexpr float kMinOpacity = 0.05f; // the maximum is 1
@@ -98,6 +123,11 @@ struct ShapeStyle
     // Stretches the pattern so that a dash is centred on every corner and path
     // end. The offset is not used then.
     bool fitDashes = false;
+    // Heads on the ends of open paths, painted like the stroke and sized by its
+    // width. "Start" is the path's first anchor.
+    Arrowhead startArrow = Arrowhead::None, endArrow = Arrowhead::None;
+    float startArrowScale = 1.0f, endArrowScale = 1.0f;
+    ArrowTip arrowTip = ArrowTip::AtEnd;
 
     friend bool operator==(const ShapeStyle&, const ShapeStyle&) = default;
 };

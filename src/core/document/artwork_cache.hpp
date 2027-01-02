@@ -19,7 +19,8 @@ inline std::optional<Bounds> paintBounds(const Shape& s)
     {
         const float reach = s.style.join == StrokeJoin::Miter ? std::max(s.style.miterLimit, 1.5f) : 1.5f;
         const float sides = s.style.align == StrokeAlign::Center ? 0.5f : 1.0f;
-        box = box->expanded(static_cast<double>(s.style.strokeWidth * sides * reach));
+        const double line = static_cast<double>(s.style.strokeWidth * sides * reach);
+        box = box->expanded(std::max(line, strokeReach(s))); // strokeReach: the arrowheads
     }
     return box;
 }

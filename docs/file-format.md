@@ -192,6 +192,12 @@ A text box, filled shape or text on a path has `F` in place of `T`: the same fie
 
 A shape or group that does not use Normal has `B <mode>` in front of its line (`B 1 S 1 0 …`). `mode` is 1 multiply, 2 screen, 3 overlay, 4 darken, 5 lighten, 6 color-dodge, 7 color-burn, 8 hard-light, 9 soft-light, 10 difference, 11 exclusion.
 
+### Arrowheads
+
+A shape with arrowheads has `A <start> <end> <startScale> <endScale> <tip>` in front of its line (after any `B <mode>`, before any `T` or `F`). `start` is the head at a path's first anchor and `end` the one at its last: 0 none, 1 triangle, 2 barbed, 3 open, 4 circle, 5 square, 6 diamond, 7 bar (not both 0, or the word is left out). The scales are 0.25 to 10 times the size that goes with the stroke width. `tip` is 0 (on the end of the path) or 1 (beyond it). Only open paths show heads.
+
+SVG, PNG and PDF get the shortened line and the heads as filled paths, not SVG markers, so reimporting an SVG gives separate shapes.
+
 ### Compound shapes
 
 A compound shape's group line has `C` in front of it (before any `B`). A node whose operation is not Unite has `O <op>` first: 1 subtract, 2 intersect, 3 exclude. The result is not stored; it is rebuilt from the members. SVG, PNG and PDF get the result.

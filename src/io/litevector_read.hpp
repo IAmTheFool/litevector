@@ -1,4 +1,5 @@
 #pragma once
+#include "io/litevector_style_words.hpp"
 #include "io/litevector_read_group.hpp"
 #include "core/text/flow.hpp"
 #include "io/litevector_text.hpp"
@@ -67,14 +68,9 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
     GroupWords group;
     if (!readGroupWords(t, word, kind, out.info, group))
         return false;
-    if (kind == 'B') // the blend mode of the shape or group that follows
-    {
-        if (!t.readInt(blend) || blend < 1 || blend >= kBlendModeCount || !t.next(word) || word.size() != 1)
-            return false;
-        kind = word[0];
-        if (kind != 'S' && kind != 'M' && kind != 'G' && kind != 'H' && kind != 'T' && kind != 'F')
-            return false;
-    }
+    ShapeStyle arrows;
+    if (!readStyleWords(t, word, kind, blend, arrows)) // B and A: see litevector_style_words.hpp
+        return false;
     std::optional<TextObject> text;
     if (kind == 'T' || kind == 'F') // what the shape that follows was typed as
     {
@@ -93,6 +89,7 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
             return false;
         s.clipping = kind == 'M';
         s.style.blend = static_cast<BlendMode>(blend);
+        copyArrows(arrows, s.style); // the defaults when there was no A word
         if (text)
         {
             // Marks the letters as current, so they are not laid out again here
@@ -143,7 +140,6 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
     }
     return true;
 }
-
 inline bool readArtboard(textnum::TokenReader& t, Artboard& a)
 {
     constexpr int kFar = 10'000'000;
