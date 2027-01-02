@@ -31,4 +31,19 @@ inline void magicWandIcon(CanvasContext& c, float w, float h) // a wand and its 
     line(c, w * 0.28f, h * 0.10f, w * 0.28f, h * 0.48f);
     line(c, w * 0.09f, h * 0.29f, w * 0.47f, h * 0.29f);
 }
+
+// A tipped bucket with a drop.
+inline void livePaintIcon(CanvasContext& c, float w, float h)
+{
+    begin(c, kInk, 1.6f);
+    c.beginPath();
+    c.moveTo(w * 0.18f, h * 0.48f);
+    c.lineTo(w * 0.46f, h * 0.20f);
+    c.lineTo(w * 0.76f, h * 0.50f);
+    c.lineTo(w * 0.48f, h * 0.78f);
+    c.lineTo(w * 0.18f, h * 0.48f);
+    c.stroke();
+    begin(c, kAccent, 4.0f);
+    line(c, w * 0.82f, h * 0.62f, w * 0.82f, h * 0.80f);
+}
 } // namespace tool_icons

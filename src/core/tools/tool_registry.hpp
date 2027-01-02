@@ -14,6 +14,7 @@
 #include "core/tools/group_select_tool.hpp"
 #include "core/tools/hand_tool.hpp"
 #include "core/tools/lasso_tool.hpp"
+#include "core/tools/live_paint_tool.hpp"
 #include "core/tools/magic_wand_tool.hpp"
 #include "core/tools/pen_tool.hpp"
 #include "core/tools/curvature_tool.hpp"
@@ -114,6 +115,7 @@ inline constexpr std::array<ToolInfo, kToolCount> kToolInfos{{
     {ToolId::PathEraser, "Path Eraser", 'U', makeTool<PathEraserTool>, ToolGroup::Pencil, true},
     {ToolId::Knife, "Knife", 'K', makeTool<KnifeTool>, ToolGroup::Scissors, true},
     {ToolId::BlobBrush, "Blob Brush", 'B', makeTool<BlobBrushTool>, ToolGroup::Pencil, true},
+    {ToolId::LivePaint, "Live Paint Bucket", 'F', makeTool<LivePaintTool>, ToolGroup::ShapeBuilder, true},
 }};
 
 namespace tool_detail

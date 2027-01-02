@@ -1,5 +1,7 @@
 #pragma once
 #include <vector>
+#include "core/document/compound_shape.hpp"
+#include "core/document/live_paint_result.hpp"
 #include "core/document/path_geometry.hpp"
 #include "core/document/scope.hpp"
 
@@ -116,10 +118,23 @@ inline std::vector<PaintStep> paintSteps(const Document& doc, PaintTarget target
                              ((mask || isRoot(n->content)) && blendsBelow(doc, *n));
         if (layered)
             out.push_back({PaintStep::Kind::LayerBegin, nullptr, opacity, blend});
+        const Shape* whole = compoundShapeOf(doc, *n);
+        const LivePaintResult* live = livePaintOf(doc, *n);
+        if (live)
+        {
+            mask = nullptr;
+            for (const Shape& s : live->shapes)
+                out.push_back({PaintStep::Kind::Shape, &s, 1.0f, BlendMode::Normal, dimmed});
+        }
+        if (whole)
+        {
+            mask = nullptr;
+            out.push_back({PaintStep::Kind::Shape, whole, 1.0f, BlendMode::Normal, dimmed});
+        }
         if (mask)
             out.push_back({PaintStep::Kind::ClipBegin, mask});
         for (NodeId c : n->children)
-            if (!mask || c != mask->id)
+            if (!whole && !live && (!mask || c != mask->id))
                 self(self, c, dimmed);
         if (mask)
             out.push_back({PaintStep::Kind::ClipEnd, nullptr});

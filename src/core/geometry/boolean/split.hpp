@@ -60,7 +60,7 @@ inline bool coincide(const Cubic& a, const Cubic& b)
 // Moves the ends onto shared vertices, drops edges that shrank to nothing, and
 // makes one edge of those that lie on each other, adding up their windings. An
 // edge whose windings cancel bounds nothing and goes too.
-inline void snap(Graph& graph)
+inline void snap(Graph& graph, bool keepCancelled = false)
 {
     graph.vertices.clear();
     VertexPool pool(graph.vertices);
@@ -91,7 +91,8 @@ inline void snap(Graph& graph)
         into.windA += sign * e.windA;
         into.windB += sign * e.windB;
     }
-    std::erase_if(kept, [](const Edge& e) { return e.windA == 0 && e.windB == 0; });
+    if (!keepCancelled)
+        std::erase_if(kept, [](const Edge& e) { return e.windA == 0 && e.windB == 0; });
     graph.edges = std::move(kept);
 }
 

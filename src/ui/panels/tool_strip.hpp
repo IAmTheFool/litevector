@@ -58,6 +58,7 @@ inline constexpr std::array<ToolIconRow, kToolCount> kToolIcons{{
     {ToolId::PathEraser, tool_icons::pathEraserIcon},
     {ToolId::Knife, tool_icons::knifeIcon},
     {ToolId::BlobBrush, tool_icons::blobBrushIcon},
+    {ToolId::LivePaint, tool_icons::livePaintIcon},
 }};
 
 namespace tool_strip_detail

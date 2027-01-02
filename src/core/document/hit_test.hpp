@@ -74,6 +74,21 @@ inline std::optional<NodeId> hitShape(const Drawing& drawing, Point p, double to
         const Shape& s = shapes[i];
         if (!mayHit(s, p, tolerance) || !pickable(s) || !insideClips(doc, s.id, p))
             continue;
+        if (const LivePaintResult* live = enclosingLivePaint(doc, s.id))
+        {
+            // Members show no fill of their own: their lines and the painted faces count.
+            if (onPathLine(s, p, tolerance) || faceAt(*live, p, true))
+                return s.id;
+            continue;
+        }
+        if (const Shape* whole = enclosingCompoundShape(doc, s.id))
+        {
+            // A member is hit on its outline, or where it and the result overlap.
+            if (onPathLine(s, p, tolerance) || (pathsContain(drawnPaths(s).inExpression(), drawnFillRule(s), p) &&
+                                                pathsContain(whole->subpaths, whole->fillRule, p)))
+                return s.id;
+            continue;
+        }
         if (isClipMask(doc, s.id)) // its paint is not drawn: only its line is there
         {
             if (onPathLine(s, p, tolerance))

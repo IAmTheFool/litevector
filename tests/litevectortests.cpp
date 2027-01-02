@@ -3,6 +3,7 @@
 #include <numbers>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include "test_optional.hpp"
 
 #include <algorithm>
@@ -282,6 +283,8 @@ bool sameShapes(const A& a, const B& b)
 #include "cases/svg_import.inc"
 #include "cases/png_export.inc"
 #include "cases/artboards.inc"
+#include "cases/compound_shape.inc"
+#include "cases/live_paint.inc"
 #include "cases/gradient.inc"
 #include "cases/compound.inc"
 #include "cases/document_tree.inc"

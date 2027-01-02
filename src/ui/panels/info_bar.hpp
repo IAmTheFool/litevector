@@ -69,6 +69,7 @@ public:
         case ToolId::Shear: return "click: set the origin   drag: slant sideways   Shift: slant up and down";
         case ToolId::Gradient: return "drag: new line / move an end   Shift: 45 degrees";
         case ToolId::AnchorPoint: return "click a segment: add   click an anchor: delete   drag it: curve   Alt+click: smooth / corner";
+        case ToolId::LivePaint: return "click a face: fill it   an edge: stroke it   Alt: remove the color";
         case ToolId::Eyedropper: return "click a shape: take its look   Shift: front color only";
         case ToolId::Scissors: return "click a path or an anchor to cut it there";
         case ToolId::ShapeBuilder: return "select shapes first   drag across areas: merge   Alt+drag: remove   click: take one out";

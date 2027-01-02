@@ -188,6 +188,14 @@ A text box, filled shape or text on a path has `F` in place of `T`: the same fie
 
 A shape or group that does not use Normal has `B <mode>` in front of its line (`B 1 S 1 0 …`). `mode` is 1 multiply, 2 screen, 3 overlay, 4 darken, 5 lighten, 6 color-dodge, 7 color-burn, 8 hard-light, 9 soft-light, 10 difference, 11 exclusion.
 
+### Compound shapes
+
+A compound shape's group line has `C` in front of it (before any `B`). A node whose operation is not Unite has `O <op>` first: 1 subtract, 2 intersect, 3 exclude. The result is not stored; it is rebuilt from the members. SVG, PNG and PDF get the result.
+
+### Live Paint
+
+A Live Paint group line has `V <gap> <count>` and `count` colors in front: `F` or `E` (face or edge), the number of sides and `tag path segment side` for each, `x y width`, and a paint. Its shapes have `P <tag>` first. Regions are not stored; they are rebuilt.
+
 ### Saved selections (optional trailing section)
 
 After the swatches (or the guides, or the last layer) a file may end with its saved selections. Left out when there are none.

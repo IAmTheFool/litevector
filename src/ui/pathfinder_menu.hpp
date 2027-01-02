@@ -36,6 +36,19 @@ inline Menu makePathfinderMenu(AppState& state, const std::function<bool()>& noD
                                       [&state, noDialog] { return noDialog() && editcmd::canMakeCompound(state); });
 
     pathfinder.items.push_back(MenuItem::sep());
+    // Makes a compound shape, or changes the operation of the selected one.
+    for (const auto& c : kCombines)
+        pathfinder.items.emplace_back(std::string("Compound ") + c.name, "pathfinder.compound_" + commands::slug(c.name),
+                                      [&state, op = c.op] { editcmd::compoundShape(state, op); },
+                                      [&state, noDialog] { return noDialog() && editcmd::canCompoundShape(state); });
+    pathfinder.items.emplace_back("Release Compound Shape", "pathfinder.release_compound_shape",
+                                  [&state] { editcmd::releaseCompoundShape(state); },
+                                  [&state, noDialog] { return noDialog() && editcmd::canExpandCompoundShape(state); });
+    pathfinder.items.emplace_back("Expand Compound Shape", "pathfinder.expand_compound_shape",
+                                  [&state] { editcmd::expandCompoundShape(state); },
+                                  [&state, noDialog] { return noDialog() && editcmd::canExpandCompoundShape(state); });
+
+    pathfinder.items.push_back(MenuItem::sep());
     pathfinder.items.emplace_back("Outline Stroke", "pathfinder.outline_stroke", [&state] { editcmd::outlineStroke(state); },
                                   [&state, noDialog] { return noDialog() && editcmd::canOutlineStroke(state); });
     return pathfinder;

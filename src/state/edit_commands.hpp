@@ -1,4 +1,6 @@
 #pragma once
+#include "core/ops/compound_shape_selection_ops.hpp"
+#include "core/ops/live_paint_selection_ops.hpp"
 #include "core/ops/create_outlines_ops.hpp"
 #include "core/ops/boolean_selection_ops.hpp"
 #include "core/ops/clipboard_ops.hpp"
@@ -130,6 +132,42 @@ inline bool canMakeCompound(const AppState& s) { return selops::canMakeCompound(
 inline bool canReleaseCompound(const AppState& s) { return selops::canReleaseCompound(s.drawing, s.selection); }
 inline void makeCompound(AppState& s) { selops::makeCompound(s.drawing, s.selection); }
 inline void releaseCompound(AppState& s) { selops::releaseCompound(s.drawing, s.selection); }
+inline bool canCompoundShape(const AppState& s) { return selops::canCompoundShape(s.drawing, s.selection); }
+inline bool canExpandCompoundShape(const AppState& s) { return selops::canExpandCompoundShape(s.drawing, s.selection); }
+inline void compoundShape(AppState& s, BooleanOp op)
+{
+    if (!selops::compoundShape(s.drawing, s.selection, op))
+        s.notice.set("A compound shape needs closed paths and no clipping mask");
+}
+inline void expandCompoundShape(AppState& s)
+{
+    if (!selops::expandCompoundShape(s.drawing, s.selection))
+        s.notice.set("Nothing to expand: the result is empty");
+    s.pruneToDocument();
+}
+inline void releaseCompoundShape(AppState& s)
+{
+    selops::releaseCompoundShape(s.drawing, s.selection);
+    s.pruneToDocument();
+}
+inline bool hasLivePaint(const AppState& s) { return selops::hasLivePaint(s.drawing, s.selection); }
+inline void makeLivePaint(AppState& s)
+{
+    if (!selops::makeLivePaint(s.drawing, s.selection))
+        s.notice.set("Live Paint needs paths without clipping masks or compounds");
+}
+inline void releaseLivePaint(AppState& s)
+{
+    selops::releaseLivePaint(s.drawing, s.selection);
+    s.pruneToDocument();
+}
+inline void expandLivePaint(AppState& s)
+{
+    if (!selops::expandLivePaint(s.drawing, s.selection))
+        s.notice.set("Nothing to expand");
+    s.pruneToDocument();
+}
+inline void setPaintGap(AppState& s, float gap) { selops::setPaintGap(s.drawing, s.selection, gap); }
 // Unite, Subtract, Intersect, Exclude. The status bar says why when nothing
 // happens.
 inline void report(AppState& s, selops::CombineOutcome outcome)

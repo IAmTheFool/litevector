@@ -62,7 +62,9 @@ private:
         }
         else if (operations)
         {
-            if (*at < pathfindergrid::kOperations)
+            if (*at < pathfindergrid::kOperations && e.mods.alt)
+                editcmd::compoundShape(state_, kOps[static_cast<std::size_t>(*at)]);
+            else if (*at < pathfindergrid::kOperations)
                 editcmd::combine(state_, kOps[static_cast<std::size_t>(*at)]);
             else // the buttons are in the order of the enum
                 editcmd::pathfind(state_, static_cast<PathfinderOp>(*at - pathfindergrid::kOperations));

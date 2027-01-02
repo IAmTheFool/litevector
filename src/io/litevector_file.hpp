@@ -1,4 +1,5 @@
 #pragma once
+#include "io/litevector_write_group.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -159,6 +160,15 @@ inline void putNode(std::ostream& out, const Document& doc, const Node& n)
     const Group* group = std::get_if<Group>(&n.content);
     const bool faded = group && group->opacity < 1.0f;
     const BlendMode blend = shape ? shape->style.blend : (group ? group->blend : BlendMode::Normal);
+    if (n.info.op != BooleanOp::Unite) // O <operation>, in a compound
+    {
+        out.write("O ", 2);
+        textnum::putInt(out, static_cast<int>(n.info.op));
+        out.put(' ');
+    }
+    if (group && group->compound)
+        out.write("C ", 2);
+    putLivePaintWords(out, n, group, [&out](const std::optional<Paint>& p) { putPaint(out, p); });
     if (blend != BlendMode::Normal) // a word before the line: B <mode>
     {
         out.write("B ", 2);

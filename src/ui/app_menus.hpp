@@ -7,6 +7,7 @@
 #include "state/app_state.hpp"
 #include "state/edit_commands.hpp"
 #include "ui/align_menu.hpp"
+#include "ui/live_paint_menu.hpp"
 #include "ui/pathfinder_menu.hpp"
 #include "ui/select_menu.hpp"
 #include "ui/transform_menu.hpp"
@@ -186,6 +187,7 @@ inline std::vector<Menu> makeAppMenus(AppState& state)
     object.items.emplace_back("Release Compound Path", "object.release_compound", [&state] { editcmd::releaseCompound(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canReleaseCompound(state); });
     object.items.push_back(MenuItem::sep());
+    app_menus_detail::addLivePaintItems(object, state, noDialog);
     object.items.emplace_back("Create Outlines", "object.create_outlines", [&state] { editcmd::createOutlines(state); },
                               [&state, noDialog] { return noDialog() && editcmd::canCreateOutlines(state); });
     object.items.emplace_back("Join", "object.join", [&state] { editcmd::join(state); }, onSelection);

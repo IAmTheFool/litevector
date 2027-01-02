@@ -1,4 +1,5 @@
 #pragma once
+#include "io/litevector_read_group.hpp"
 #include "core/text/flow.hpp"
 #include "io/litevector_text.hpp"
 #include "io/litevector_file.hpp"
@@ -63,6 +64,9 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
         return false;
     char kind = word[0];
     int blend = 0;
+    GroupWords group;
+    if (!readGroupWords(t, word, kind, out.info, group))
+        return false;
     if (kind == 'B') // the blend mode of the shape or group that follows
     {
         if (!t.readInt(blend) || blend < 1 || blend >= kBlendModeCount || !t.next(word) || word.size() != 1)
@@ -122,7 +126,7 @@ inline bool readNode(textnum::TokenReader& t, const NodeContent& parent, int dep
     }
     else
         return false;
-    if (!canContain(parent, out.content))
+    if (!markGroup(out.content, group) || !canContain(parent, out.content))
         return false;
     if (isShape(out.content))
         return true;

@@ -2,11 +2,18 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <memory>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
+#include "core/document/live_paint.hpp"
 #include "core/document/node_id.hpp"
 #include "core/document/shape.hpp"
+#include "core/geometry/boolean/operand.hpp"
+
+struct CompoundResult;  // compound_shape.hpp
+struct LivePaintResult; // live_paint_result.hpp
 
 // The pieces of the document tree (docs/document-model.md). Layers, groups and
 // shapes are nodes; the document holds them in a table and each node lists its
@@ -38,7 +45,15 @@ struct Group // children, and how see-through they are as ONE picture
 {
     float opacity = 1.0f; // 0 to 1; on top of each member's own
     BlendMode blend = BlendMode::Normal;
-    friend bool operator==(const Group&, const Group&) = default;
+    bool compound = false; // painted as one shape (compound_shape.hpp)
+    // Derived from the members, so not part of the value.
+    mutable std::shared_ptr<const CompoundResult> cache{};
+    std::optional<LivePaint> live{}; // set: a Live Paint group
+    mutable std::shared_ptr<const LivePaintResult> liveCache{};
+    friend bool operator==(const Group& a, const Group& b)
+    {
+        return a.opacity == b.opacity && a.blend == b.blend && a.compound == b.compound && a.live == b.live;
+    }
 };
 
 // What every node has.
@@ -47,6 +62,8 @@ struct NodeInfo
     std::string name; // may be empty
     bool visible = true;
     bool locked = false;
+    BooleanOp op = BooleanOp::Unite; // in a compound group: how it joins what is below
+    std::uint32_t paintTag = 0;      // in a Live Paint group: what colors know it by
     friend bool operator==(const NodeInfo&, const NodeInfo&) = default;
 };
 

@@ -56,6 +56,7 @@ enum class ToolId
     PathEraser,
     Knife,
     BlobBrush,
+    LivePaint,
     Count, // not a tool: how many there are
 };
 
